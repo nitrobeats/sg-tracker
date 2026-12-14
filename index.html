@@ -449,6 +449,7 @@ function drawMap(){
       o+=`<line x1="${s.x}" y1="${-s.y}" x2="${ex}" y2="${-ey}" stroke="${M}" stroke-width="${2.5*k}"/><g data-k="t" style="cursor:grab"><circle cx="${t.x}" cy="${-t.y}" r="${22*k}" fill="transparent"/><rect x="${t.x-7*k}" y="${-t.y-7*k}" width="${14*k}" height="${14*k}" fill="${M}" stroke="#fff" stroke-width="${2*k}" transform="rotate(45 ${t.x} ${-t.y})"/></g>`}
     else o+=`<line x1="${s.x}" y1="${-s.y}" x2="${t.x}" y2="${-t.y}" stroke="${M}" stroke-width="${1.5*k}" stroke-dasharray="${4*k} ${4*k}"/><g data-k="t" style="cursor:grab"><circle cx="${t.x}" cy="${-t.y}" r="${22*k}" fill="transparent"/><circle cx="${t.x}" cy="${-t.y}" r="${10*k}" fill="none" stroke="${M}" stroke-width="${3*k}"/><path d="M${t.x-15*k} ${-t.y}h${10*k}M${t.x+5*k} ${-t.y}h${10*k}M${t.x} ${-t.y-15*k}v${10*k}M${t.x} ${-t.y+5*k}v${10*k}" stroke="${M}" stroke-width="${2.5*k}"/></g>`;
   }
+  if(ti!=null){const s=h.shots[ti],t=tgt(h,ti);o+=`<text x="${t.x+14*k}" y="${-t.y+4*k}" font-size="${11*k}" fill="#fff">${Math.round(dist(s,t))} yds</text>`}
   // balls
   h.shots.forEach((s,i)=>{
     const sel=S.sel===i,d=dist(s,h.pin),x=s.x,y=-s.y,r=(sel?10:8.5)*k;
@@ -461,8 +462,8 @@ function toYd(e){if(useG(H()))return gPx(e);const svg=$('#map');const p=new DOMP
 function tip(e){
   const t=$('#tip'),h=H(),mw=$('#mw').getBoundingClientRect();
   let main,sub='';
-  if(drag.k==='t'){const s=h.shots[drag.ti],tg=s.tgt;main='Target · '+Math.round(dist(s,tg))+' yds';sub=isLineT(h,drag.ti)?'Aim line off the tee':(Math.round(dist(tg,h.pin))+' yds from the pin')}
-  else if(drag.k==='pin'){const l=h.shots.at(-1);main=fmtD(l.lie,dist(l,h.pin))+' from ball';sub='Tee to pin '+Math.round(dist(h.shots[0],h.pin))+' yds'}
+  if(drag.k==='t'){t.hidden=true;return}
+  if(drag.k==='pin'){const l=h.shots.at(-1);main=fmtD(l.lie,dist(l,h.pin))+' from ball';sub='Tee to pin '+Math.round(dist(h.shots[0],h.pin))+' yds'}
   else{
     const i=+drag.k,s=h.shots[i],d=dist(s,h.pin);
     const hz=i>0&&hazAt(s,h);
@@ -661,12 +662,13 @@ function drawMapG(){
   if(GM.fit&&!drag){GM.fit=false;fitG()}
 }
 function tIcon(line){const M='#ff4fd8';const svg=line?`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><rect x="6" y="6" width="12" height="12" fill="${M}" stroke="#fff" stroke-width="2" transform="rotate(45 12 12)"/></svg>`:`<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36"><circle cx="18" cy="18" r="9" fill="none" stroke="${M}" stroke-width="3"/><path d="M3 18h10M23 18h10M18 3v10M18 23v10" stroke="${M}" stroke-width="2.5"/></svg>`;
-  const z=line?24:36;return{url:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(svg),anchor:new google.maps.Point(z/2,z/2),scaledSize:new google.maps.Size(z,z)}}
+  const z=line?24:36;return{url:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(svg),anchor:new google.maps.Point(z/2,z/2),scaledSize:new google.maps.Size(z,z),labelOrigin:new google.maps.Point(z+20,z/2)}}
 function updLinesG(){const h=H(),pts=h.shots.map(s=>toLL(h,s));
   const ti=activeT(h);
   if(ti==null){GM.tl.setPath([]);GM.tm.setVisible(false)}
   else{const s=h.shots[ti],t=tgt(h,ti),ln=isLineT(h,ti);let e=t;if(ln){const d=dist(s,t)||1,D=Math.max(d+60,330);e={x:s.x+(t.x-s.x)/d*D,y:s.y+(t.y-s.y)/d*D}}
-    GM.tl.setOptions({strokeWeight:ln?3:1.5});GM.tl.setPath([toLL(h,s),toLL(h,e)]);GM.tm.setVisible(true);if(!drag||drag.k!=='t')GM.tm.setPosition(toLL(h,t));if(GM.tmLine!==ln){GM.tmLine=ln;GM.tm.setIcon(tIcon(ln))}}if(h.holed)pts.push(toLL(h,h.pin));GM.path.setPath(pts);
+    GM.tl.setOptions({strokeWeight:ln?3:1.5});GM.tl.setPath([toLL(h,s),toLL(h,e)]);GM.tm.setVisible(true);if(!drag||drag.k!=='t')GM.tm.setPosition(toLL(h,t));if(GM.tmLine!==ln){GM.tmLine=ln;GM.tm.setIcon(tIcon(ln))}
+    GM.tm.setLabel({text:Math.round(dist(s,t))+' yds',color:'#ffffff',fontSize:'12px',fontWeight:'700'})}if(h.holed)pts.push(toLL(h,h.pin));GM.path.setPath(pts);
   GM.aim.setPath(h.holed?[]:[toLL(h,h.shots.at(-1)),toLL(h,h.pin)]);
   if(drag&&drag.id!=='g'){GM.mk.forEach((m,i)=>m.setPosition(toLL(h,h.shots[i])))}}
 function bindMapG(){
