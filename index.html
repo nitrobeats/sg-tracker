@@ -234,7 +234,7 @@ function courseHole(cid,i){const g=geo({cid,ci:i}),c=COURSES[cid];const pin={x:g
 function calc(h){
   const rows=h.shots.map((s,i)=>{
     const d=dist(s,h.pin),e=E(s.lie,d);
-    const cat=s.lie==='green'?'putt':(i===0&&h.par>=4)?'ott':d<=30?'arg':'app';
+    const cat=s.lie==='green'?'putt':(i===0&&h.par>=4)?'ott':d<=50?'arg':'app';
     return{i,d,e,cat,lie:s.lie,pen:s.pen||0};
   });
   rows.forEach((r,i)=>{const nx=i+1<rows.length?rows[i+1].e:(h.holed?0:null);r.sg=nx==null?null:r.e-nx-1-r.pen});
