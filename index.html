@@ -95,6 +95,15 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .help{font-size:14px;color:var(--mute);margin:10px 0 0}
 .hnote{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:var(--card);font-size:15px}
 .hbar .chips button{min-height:40px}
+.plinfo{position:absolute;left:10px;right:76px;top:58px;z-index:5;display:grid;gap:6px;pointer-events:none}
+.plinfo>*{pointer-events:auto}
+.pli{background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-radius:14px;padding:8px 12px;display:grid;gap:2px;font-size:14px;box-shadow:0 1px 8px #0002;justify-self:start}
+.pli small{color:var(--mute)}
+.plc{display:flex;gap:6px;overflow-x:auto}
+.plc button{min-height:44px;padding:2px 10px;display:grid;line-height:1.1;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 6px #0002;flex:none}
+.plc button small{font-size:11px;font-weight:600;color:var(--mute)}.plc button.on{background:var(--deep);color:#fff}.plc button.on small{color:#fff}
+#pmap{width:100%;height:100%;display:block;touch-action:none}
+
 .hero .ghost{background:var(--card);color:var(--deep)}
 .dtgo{width:100%;min-height:60px;font-size:20px;margin:6px 0 14px}
 .dtset{display:grid;gap:8px}
@@ -413,17 +422,17 @@ $('#home').addEventListener('click',e=>{e.preventDefault();go('rounds')});
 
 function render(){
   document.querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===S.view));
-  document.body.classList.toggle('playing',S.view==='hole'||S.view==='dtplay');if(S.view!=='hole')document.body.classList.remove('putting');
-  ({rounds:vRounds,new:vNew,hole:vHole,summary:vSummary,stats:vStats,dt:vDT,dtplay:vDTPlay}[S.view]||vRounds)();
+  document.body.classList.toggle('playing',S.view==='hole'||S.view==='dtplay'||S.view==='plan');if(S.view!=='hole')document.body.classList.remove('putting');
+  ({rounds:vRounds,new:vNew,hole:vHole,summary:vSummary,stats:vStats,dt:vDT,dtplay:vDTPlay,plan:vPlan}[S.view]||vRounds)();
 }
 
 /* ---------- rounds list ---------- */
 function vRounds(){
   const list=rounds.map(r=>{const c=roundCalc(r);const sc=c.played?c.strokes-c.par:null;
     return`<button class="rc" data-r="${esc(r.id)}"><b>${esc(r.course||'Untitled course')}</b><span class="big ${cls(c.tot)}">${c.played?f2(c.tot):'–'}</span><small>${esc(r.date)} · ${c.played}/${r.holes.length} holes${sc!=null?` · ${c.strokes} (${sc>0?'+':''}${sc===0?'E':sc})`:''}</small></button>`}).join('');
-  app.innerHTML=`<section class="hero"><div class="wrap"><h1>Strokes gained, shot by shot</h1><p>Drag each shot onto the hole. The distance to the pin updates as you drag, and every shot is scored against an approximate PGA Tour baseline.</p><div class="row" style="margin-top:0"><button class="pri" id="nb">Start a round</button><button id="dtb" class="ghost">Dispersion testing</button></div></div></section>
+  app.innerHTML=`<section class="hero"><div class="wrap"><h1>Strokes gained, shot by shot</h1><p>Drag each shot onto the hole. The distance to the pin updates as you drag, and every shot is scored against an approximate PGA Tour baseline.</p><div class="row" style="margin-top:0"><button class="pri" id="nb">Start a round</button><button id="dtb" class="ghost">Dispersion testing</button><button id="plb" class="ghost">Plan round</button></div></div></section>
   <div class="wrap"><h2>Your rounds</h2>${rounds.length?`<div class="cards">${list}</div>`:`<p class="note">No rounds yet.</p>`}${rounds.some(r=>r.id==='demo-dunes-72')?'':`<div class="row"><button id="smp">Load demo round (72 at the Dunes)</button></div>`}</div>`;
-  $('#nb').onclick=()=>go('new');$('#dtb').onclick=()=>{dtTab.t='play';go('dt')};
+  $('#nb').onclick=()=>go('new');$('#dtb').onclick=()=>{dtTab.t='play';go('dt')};$('#plb').onclick=()=>{PL.h=null;go('plan')};
   if($('#smp'))$('#smp').onclick=()=>{try{const r=JSON.parse($('#demo-round').textContent);r.upd=Date.now();rounds.unshift(r);persist(r);S.rid=r.id;go('summary')}catch(e){}};
   app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{S.rid=b.dataset.r;S.mode='hole';go('hole')});
 }
@@ -1272,6 +1281,139 @@ function dtResults(){
 function dtBindResults(){
   app.querySelectorAll('#dtss [data-s]').forEach(b=>b.onclick=()=>{dtTab.sess=b.dataset.s;vDT()});
   app.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const id=b.dataset.del;if(dtTab.del!==id){dtTab.del=id;vDT();return}DT.sessions=DT.sessions.filter(s=>s.id!==id);dtTab.del=null;if(dtTab.sess===id)dtTab.sess='all';dtSave();vDT()});
+}
+
+/* ---------- plan round: strokes gained optimizer ---------- */
+const DEMO_BAG=[['D',290,.065,.035],['3',262,.065,.038],['H',238,.065,.04],['4',222,.062,.042],['5',208,.061,.041],['6',195,.06,.04],['7',182,.058,.039],['8',169,.057,.039],['9',156,.056,.039],['P',143,.055,.039],['G',128,.055,.04],['S',110,.058,.044],['L',90,.065,.05]];
+const TAIL_P=.04,TAIL_M=2.5,NS=300;
+const PL={cid:'dunes',ci:0,h:null,ball:null,lie:'auto',aim:null,club:null,res:null,src:'demo',sheet:false,job:0};
+const ZS=(()=>{let s=12345;const r=()=>(s=(s*16807)%2147483647)/2147483647;const a=[];for(let i=0;i<NS;i++){const u1=Math.max(r(),1e-9),u2=r(),m=Math.sqrt(-2*Math.log(u1));a.push([m*Math.cos(2*Math.PI*u2),m*Math.sin(2*Math.PI*u2),r()<TAIL_P?TAIL_M:1])}return a})();
+const LIEC=['ob','water','green','sand','fairway','rough','recovery'];
+const RAS={};
+function raster(h){
+  const key=h.cid+':'+h.ci;if(RAS[key])return RAS[key];const G=geo(h);
+  const xs=G.line.map(p=>p[0]),ys=G.line.map(p=>p[1]);const x0=Math.floor(Math.min(...xs)-90),x1=Math.ceil(Math.max(...xs)+90),y0=-40,y1=Math.ceil(Math.max(...ys)+70);
+  const W=x1-x0,HH=y1-y0,a=new Uint8Array(W*HH);
+  const bb=pl=>{let a0=1e9,b0=1e9,a1=-1e9,b1=-1e9;for(const[x,y] of pl){if(x<a0)a0=x;if(x>a1)a1=x;if(y<b0)b0=y;if(y>b1)b1=y}return[a0,b0,a1,b1]};
+  const L=k=>G.f[k].map(pl=>({pl,b:bb(pl)})).filter(o=>o.b[2]>=x0&&o.b[0]<=x1&&o.b[3]>=y0&&o.b[1]<=y1);
+  const F={green:L('green'),bunker:L('bunker'),fw:L('fairway').concat(L('tee')),water:L('water'),wood:L('wood')};
+  const inA=(arr,p)=>{for(const o of arr)if(p.x>=o.b[0]&&p.x<=o.b[2]&&p.y>=o.b[1]&&p.y<=o.b[3]&&inPoly(p,o.pl))return true;return false};
+  const p={x:0,y:0};
+  for(let j=0;j<HH;j++)for(let i=0;i<W;i++){p.x=x0+i+.5;p.y=y0+j+.5;let c;
+    if(!inPoly(p,G.bnd))c=0;else if(inA(F.green,p))c=2;else if(inA(F.bunker,p))c=3;else if(inA(F.fw,p))c=4;else if(inA(F.water,p))c=1;else if(inA(F.wood,p))c=6;else c=5;a[j*W+i]=c}
+  return RAS[key]={x0,y0,W,H:HH,a};
+}
+const rAt=(R,x,y)=>{const i=Math.floor(x-R.x0),j=Math.floor(y-R.y0);return i<0||j<0||i>=R.W||j>=R.H?0:R.a[j*R.W+i]};
+function eAt(R,h,x,y){const c=rAt(R,x,y),d=Math.hypot(x-h.pin.x,y-h.pin.y);if(c===2)return E('green',d);
+  let e=E(c<2?'rough':LIEC[c],d);
+  if(d<=50&&c!==6){const ux=(h.pin.x-x)/(d||1),uy=(h.pin.y-y)/(d||1);let v=.5;for(let t=0;t<=d;t+=1)if(rAt(R,x+ux*t,y+uy*t)===2){v=Math.min(1,t/(d||1));break}e+=ssiAdj(v)}
+  return e}
+function outcome(R,h,st,eSt,x,y){const c=rAt(R,x,y);
+  if(c===0)return eSt+1;
+  if(c===1){const L=Math.hypot(st.x-x,st.y-y)||1,ux=(st.x-x)/L,uy=(st.y-y)/L;let t=0;while(t<L&&rAt(R,x+ux*t,y+uy*t)===1)t+=1;t=Math.min(L,t+2);return eAt(R,h,x+ux*t,y+uy*t)+1}
+  return eAt(R,h,x,y)}
+function evalAim(R,h,st,eSt,aim,cl){
+  const dx=aim.x-st.x,dy=aim.y-st.y,D=Math.hypot(dx,dy)||1,ux=dx/D,uy=dy/D,rx=uy,ry=-ux,sl=cl.lat*D,sd=cl.lon*D,bl=(cl.bl||0)*D,bd=(cl.bd||0)*D;let tot=0;
+  for(const[z1,z2,m] of ZS){const la=bl+sl*z1*m,lo=bd+sd*z2*m;tot+=outcome(R,h,st,eSt,aim.x+ux*lo+rx*la,aim.y+uy*lo+ry*la)}
+  return eSt-tot/NS-1}
+function dtFit(){
+  const sh=DT.sessions.flatMap(s=>s.shots),ap=sh.filter(s=>s.type==='app'),out={};
+  if(ap.length>=8){const rL=ap.map(s=>s.right/s.target),rD=ap.map(s=>s.long/s.target);out.app={lat:sdv(rL),lon:sdv(rD),bl:avg(rL),bd:avg(rD),n:ap.length}}
+  out.tee={};TEEBAG.forEach(c=>{const a=sh.filter(s=>s.type==='tee'&&s.club===c);if(a.length>=5){const d=avg(a.map(s=>s.dist));out.tee[c]={d,lat:sdv(a.map(s=>s.right))/d,lon:sdv(a.map(s=>s.dist))/d,bl:avg(a.map(s=>s.right))/d,n:a.length}}});
+  return out}
+function bag(){
+  const b=DEMO_BAG.map(([c,d,lat,lon])=>({c,d,lat,lon,bl:0,bd:0}));
+  if(PL.src!=='mine')return b;const f=dtFit();
+  return b.map(x=>{const t=f.tee[x.c];if(t)return{c:x.c,d:Math.round(t.d),lat:t.lat,lon:t.lon,bl:t.bl,bd:0,mine:true};if(f.app&&!['D','3','H','5W'].includes(x.c))return{...x,lat:f.app.lat,lon:f.app.lon,bl:f.app.bl,bd:f.app.bd,mine:true};return x});
+}
+function clubFor(B,D){const s=B.slice().sort((a,b)=>a.d-b.d);for(const c of s)if(c.d>=D-4)return c;return null}
+const plTee=()=>PL.ball.x*PL.ball.x+PL.ball.y*PL.ball.y<1&&PL.h.par>=4;
+function plLie(){if(PL.lie!=='auto')return PL.lie;if(PL.ball.x*PL.ball.x+PL.ball.y*PL.ball.y<1)return'tee';const c=rAt(raster(PL.h),PL.ball.x,PL.ball.y);return c<2?'rough':LIEC[c]}
+function plStartE(){const d=dist(PL.ball,PL.h.pin),l=plLie();return E(l,d)}
+function planHole(ci){PL.ci=ci;PL.h=courseHole(PL.cid,ci);PL.ball={x:0,y:0};PL.lie='auto';PL.aim=null;PL.club=null;PL.res=null;PL.view=null}
+function plCompute(){
+  const job=++PL.job,h=PL.h,st=PL.ball,B=bag(),R=raster(h),eSt=plStartE(),dPin=dist(st,h.pin),maxD=Math.max(...B.map(c=>c.d))+5;
+  const res={tee:plTee(),cells:[],clubs:{},best:null,eSt,step:3};PL.res=res;PL.res.busy=true;
+  const pts=[];
+  if(res.tee){const base=defT(h,0),ang0=Math.atan2(base.x-st.x,base.y-st.y);
+    B.filter(c=>c.d>=180).forEach(c=>{const dth=2.5/c.d;for(let a=-0.35;a<=0.35;a+=dth){const an=ang0+a;pts.push({x:st.x+Math.sin(an)*c.d,y:st.y+Math.cos(an)*c.d,cl:c})}})}
+  else{const s=Math.max(2,Math.min(5,dPin/70));res.step=s;const ux=(h.pin.x-st.x)/(dPin||1),uy=(h.pin.y-st.y)/(dPin||1),rx=uy,ry=-ux;
+    for(let a=30;a<=Math.min(maxD,dPin+35);a+=s)for(let l=-Math.min(70,a*.45);l<=Math.min(70,a*.45);l+=s){const x=st.x+ux*a+rx*l,y=st.y+uy*a+ry*l,D=Math.hypot(x-st.x,y-st.y);if(D>maxD)continue;const c=clubFor(B,D);if(c)pts.push({x,y,cl:c})}}
+  let i=0;$('#plst')&&($('#plst').textContent='Calculating…');
+  const tick=()=>{if(job!==PL.job)return;const end=Math.min(pts.length,i+(res.tee?60:120));
+    for(;i<end;i++){const p=pts[i],sg=evalAim(R,h,st,eSt,p,p.cl);const cell={x:p.x,y:p.y,c:p.cl.c,sg};res.cells.push(cell);
+      if(!res.best||sg>res.best.sg)res.best=cell;const cb=res.clubs[p.cl.c];if(!cb||sg>cb.sg)res.clubs[p.cl.c]=cell}
+    if(i<pts.length){const st2=$('#plst');if(st2)st2.textContent=`Calculating… ${Math.round(i/pts.length*100)}%`;setTimeout(tick,0)}
+    else{res.busy=false;if(res.tee&&!PL.club)PL.club=res.best.c;if(!PL.aim)PL.aim={x:res.best.x,y:res.best.y};plDraw();plInfo()}};
+  setTimeout(tick,30);plDraw();plInfo();
+}
+function plAimSG(){if(!PL.aim||!PL.res)return null;const B=bag(),h=PL.h,D=dist(PL.aim,PL.ball);let c=PL.res.tee?B.find(x=>x.c===PL.club):clubFor(B,D);if(!c)return null;return{sg:evalAim(raster(h),h,PL.ball,PL.res.eSt,PL.aim,c),c}}
+function heatCol(d){const t=Math.max(0,Math.min(1,-d/0.4));return`hsl(${Math.round(145*(1-t))} 80% ${t<.5?45:50}%)`}
+function plFrame(cw,ch){const h=PL.h,P=[PL.ball,h.pin];if(PL.aim)P.push(PL.aim);if(PL.res&&PL.res.best)P.push(PL.res.best);
+  const G=geo(h);G.line.forEach(([x,y])=>{if(y>PL.ball.y)P.push({x,y})});
+  const xs=P.map(p=>p.x),ys=P.map(p=>p.y);let x0=Math.min(...xs)-40,x1=Math.max(...xs)+40,y0=Math.min(...ys)-30,y1=Math.max(...ys)+30;
+  const s=Math.min(cw/(x1-x0),ch/(y1-y0)),w=cw/s,hh=ch/s,cx=(x0+x1)/2,cy=(y0+y1)/2-0.06*hh;return{x:cx-w/2,y:-(cy+hh/2),w,h:hh,k:w/cw}}
+function plDraw(){
+  const svg=$('#pmap');if(!svg||!PL.h)return;const h=PL.h,G=geo(h),cw=svg.clientWidth||360,ch=svg.clientHeight||600;
+  if(!PL.view||!PL.drag)PL.view=plFrame(cw,ch);const V=PL.view,k=V.k;svg.setAttribute('viewBox',`${V.x} ${V.y} ${V.w} ${V.h}`);
+  const P=G.paths,sat=PL.sat!==false&&COURSES[h.cid].sat;let o;
+  if(sat){const t=sat,ex=t.gx0-G.ox,ey=t.gy0-G.oy;o=`<rect x="${V.x}" y="${V.y}" width="${V.w}" height="${V.h}" fill="#1d3a22"/><image href="${esc(t.src)}" x="0" y="0" width="${t.w}" height="${t.h}" preserveAspectRatio="none" transform="matrix(${t.sx*G.cs} ${-t.sx*G.sn} ${t.sy*G.sn} ${t.sy*G.cs} ${ex*G.cs-ey*G.sn} ${-(ex*G.sn+ey*G.cs)})"/><path d="${G.bpath}" fill="none" stroke="#fff" stroke-width="${2*k}" stroke-dasharray="${3*k} ${7*k}"/><path d="${P.water}" fill="none" stroke="#ff5a5a" stroke-width="${1.5*k}"/>`}
+  else o=`<rect x="${V.x}" y="${V.y}" width="${V.w}" height="${V.h}" fill="#355f30"/><path d="${G.bpath}" fill="var(--rough)"/><path d="${P.wood}" fill="#2c6331"/><path d="${P.water}" fill="#2f86c9"/><path d="${P.fairway}" fill="var(--fw)"/><path d="${P.tee}" fill="var(--fw)"/><path d="${P.green}" fill="var(--gr)"/><path d="${P.bunker}" fill="var(--sand)"/>`;
+  const r=PL.res;
+  if(r&&r.cells.length&&r.best){const best=r.best.sg;
+    if(r.tee){r.cells.filter(c=>c.c===PL.club).forEach(c=>{o+=`<circle cx="${c.x}" cy="${-c.y}" r="${1.6}" fill="${heatCol(c.sg-best)}" opacity=".85"/>`})}
+    else{const s=r.step;r.cells.forEach(c=>{const d=c.sg-best;if(d<-0.45)return;o+=`<rect x="${c.x-s/2}" y="${-c.y-s/2}" width="${s+.05}" height="${s+.05}" fill="${heatCol(d)}" opacity="${(0.65*(1+d/0.45)).toFixed(2)}"/>`})}
+    const b=r.tee?r.clubs[PL.club]:r.best;if(b)o+=`<path d="M${b.x} ${-b.y-9*k}l${2.6*k} ${5.6*k}l${6*k} ${.6*k}l${-4.5*k} ${4*k}l${1.4*k} ${6*k}l${-5.5*k} ${-3.2*k}l${-5.5*k} ${3.2*k}l${1.4*k} ${-6*k}l${-4.5*k} ${-4*k}l${6*k} ${-.6*k}z" fill="#ffd60a" stroke="#1d1d1f" stroke-width="${1*k}"/>`}
+  // dispersion ellipses around aim
+  const a=plAimSG();
+  if(PL.aim&&a){const D=dist(PL.aim,PL.ball),ang=Math.atan2(PL.aim.x-PL.ball.x,PL.aim.y-PL.ball.y)*180/Math.PI,sl=a.c.lat*D,sd=a.c.lon*D;
+    o+=`<g transform="translate(${PL.aim.x} ${-PL.aim.y}) rotate(${ang.toFixed(1)})"><ellipse rx="${sl}" ry="${sd}" fill="none" stroke="#fff" stroke-width="${1.6*k}"/><ellipse rx="${2*sl}" ry="${2*sd}" fill="none" stroke="#fff" stroke-width="${1.2*k}" stroke-dasharray="${4*k} ${3*k}"/></g>`
+     +`<line x1="${PL.ball.x}" y1="${-PL.ball.y}" x2="${PL.aim.x}" y2="${-PL.aim.y}" stroke="#ff4fd8" stroke-width="${1.5*k}" stroke-dasharray="${4*k} ${4*k}"/>`
+     +`<g><circle cx="${PL.aim.x}" cy="${-PL.aim.y}" r="${9*k}" fill="none" stroke="#ff4fd8" stroke-width="${3*k}"/><path d="M${PL.aim.x-15*k} ${-PL.aim.y}h${10*k}M${PL.aim.x+5*k} ${-PL.aim.y}h${10*k}M${PL.aim.x} ${-PL.aim.y-15*k}v${10*k}M${PL.aim.x} ${-PL.aim.y+5*k}v${10*k}" stroke="#ff4fd8" stroke-width="${2.5*k}"/></g>`}
+  const px=h.pin.x,py=-h.pin.y;
+  o+=`<circle cx="${px}" cy="${py}" r="${3.5*k}" fill="#1d1d1f"/><line x1="${px}" y1="${py}" x2="${px}" y2="${py-30*k}" stroke="#fff" stroke-width="${2.2*k}"/><path d="M${px} ${py-30*k}l${14*k} ${4.5*k}l${-14*k} ${4.5*k}z" fill="#ff3b30"/>`;
+  o+=`<circle cx="${PL.ball.x}" cy="${-PL.ball.y}" r="${8*k}" fill="#fff" stroke="#1d1d1f" stroke-width="${2*k}"/>`;
+  svg.innerHTML=o;
+}
+function plInfo(){
+  const el=$('#plinfo');if(!el)return;const r=PL.res,a=plAimSG(),B=bag();
+  let chips='';
+  if(r&&r.tee){chips=`<div class="plc">${B.filter(c=>r.clubs[c.c]).map(c=>`<button data-pc="${c.c}" class="${PL.club===c.c?'on':''}"><b>${esc(c.c)}</b><small>${f2(r.clubs[c.c].sg)}</small></button>`).join('')}</div>`}
+  const best=r&&r.best;
+  el.innerHTML=`${chips}<div class="pli">${r&&r.busy?`<span id="plst">Calculating…</span>`:best?`<span><b>Best: ${esc(teeName(best.c))}</b> · xSG <b class="${cls(best.sg)}">${f2(best.sg)}</b></span>${a?`<span>Your aim: ${esc(teeName(a.c.c))} · <b class="${cls(a.sg)}">${f2(a.sg)}</b>${Math.abs(a.sg-best.sg)>0.005?` <small>(${f2(a.sg-best.sg)} vs best)</small>`:' <small>(best)</small>'}</span>`:''}`:'<span id="plst">Move the ball or pin to plan a shot</span>'}</div>`;
+  el.querySelectorAll('[data-pc]').forEach(b=>b.onclick=()=>{PL.club=b.dataset.pc;const c=r.clubs[PL.club];if(c)PL.aim={x:c.x,y:c.y};plDraw();plInfo()});
+  const bar=$('#plbar');if(bar){const h=PL.h;bar.querySelector('.bh').innerHTML=`<b>Hole ${h.num}</b><small>Par ${h.par} · ${Math.round(dist(PL.ball,h.pin))} yds to pin · lie ${LN[plLie()]||plLie()}</small>`}
+}
+function vPlan(){
+  if(!PL.h)planHole(0);const h=PL.h,f=dtFit(),hasMine=!!(f.app||Object.keys(f.tee).length);if(!hasMine)PL.src='demo';
+  app.innerHTML=`<div class="play"><div class="mw" id="pmw"><svg id="pmap" role="img" aria-label="Hole map with strokes gained heat map"></svg>
+    <div class="mtop"><button id="plsat" class="${PL.sat!==false?'on':''}">Aerial</button></div>
+    <div id="plinfo" class="plinfo"></div>
+    <div class="sheet" id="plsheet" hidden>
+      <div class="shh"><b>Plan settings</b><button id="plx" aria-label="Close">✕</button></div>
+      <div class="pl">Dispersion</div><div class="seg"><button data-src="demo" class="${PL.src==='demo'?'on':''}">Demo player</button><button data-src="mine" class="${PL.src==='mine'?'on':''}" ${hasMine?'':'disabled'}>My testing</button></div>
+      ${hasMine?'':'<p class="note">Play a few rounds of Dispersion testing to use your own pattern.</p>'}
+      <div class="pl" style="margin-top:12px">Ball lie</div><div class="chips" id="pllie">${['auto','tee','fairway','rough','sand','recovery'].map(l=>`<button data-l="${l}" class="${PL.lie===l?'on':''}">${l==='auto'?'From map':LN[l]}</button>`).join('')}</div>
+      <h3>Bag and spread</h3><div class="scroll"><table><thead><tr><th>Club</th><th>Distance</th><th>Left/right (1 SD)</th><th>Long/short (1 SD)</th></tr></thead><tbody>${bag().map(c=>`<tr><td>${esc(teeName(c.c))}${c.mine?' ·':''}</td><td>${c.d} yds</td><td>±${(c.lat*c.d).toFixed(1)}</td><td>±${(c.lon*c.d).toFixed(1)}</td></tr>`).join('')}</tbody></table></div>
+      <p class="note">The demo player is a tour-average pattern: driver spread matches the tour's roughly 58% fairway rate, and iron spread (about 6% of distance left/right, 4% long/short) is calibrated so an average approach at the pin scores close to zero against the tour baseline. Every club also has a 4% chance of a big miss at 2.5× its normal spread. Each target is tested with ${NS} simulated shots on the real hole. Expected strokes after the shot use the same baseline as your rounds, including penalties, lies and short-sided leaves.</p>
+      <div class="row"><button id="plexit">Exit plan</button></div>
+    </div></div>
+    <div class="bar" id="plbar"><div class="br1"><button id="plpv" aria-label="Previous hole">‹</button><div class="bh"></div><button id="plnx" aria-label="Next hole">›</button><button id="plmore" class="more" aria-label="Settings">⋯</button></div></div></div>`;
+  $('#plpv').onclick=()=>{if(PL.ci>0){planHole(PL.ci-1);vPlan()}};
+  $('#plnx').onclick=()=>{if(PL.ci<COURSES[PL.cid].holes.length-1){planHole(PL.ci+1);vPlan()}};
+  $('#plmore').onclick=()=>{$('#plsheet').hidden=!$('#plsheet').hidden};$('#plx').onclick=()=>{$('#plsheet').hidden=true};
+  $('#plexit').onclick=()=>go('rounds');
+  $('#plsat').onclick=()=>{PL.sat=PL.sat===false;$('#plsat').classList.toggle('on',PL.sat!==false);plDraw()};
+  app.querySelectorAll('[data-src]').forEach(b=>b.onclick=()=>{if(b.disabled)return;PL.src=b.dataset.src;PL.club=null;PL.aim=null;vPlan();plCompute()});
+  app.querySelectorAll('#pllie [data-l]').forEach(b=>b.onclick=()=>{PL.lie=b.dataset.l;app.querySelectorAll('#pllie [data-l]').forEach(x=>x.classList.toggle('on',x===b));PL.aim=null;PL.club=null;plCompute()});
+  const svg=$('#pmap');
+  const toP=e=>{const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());return{x:p.x,y:-p.y}};
+  svg.onpointerdown=e=>{e.preventDefault();svg.setPointerCapture(e.pointerId);const p=toP(e),k=PL.view.k,near=q=>q&&Math.hypot(q.x-p.x,q.y-p.y)<24*k;
+    PL.drag=near(PL.ball)?'ball':near(PL.h.pin)||near({x:PL.h.pin.x,y:PL.h.pin.y+20*k})?'pin':'aim';if(PL.drag==='aim'){PL.aim=p;plDraw();plInfo()}};
+  svg.onpointermove=e=>{if(!PL.drag)return;const p=toP(e);if(PL.drag==='ball')PL.ball=p;else if(PL.drag==='pin')PL.h.pin=p;else PL.aim=p;plDraw();if(PL.drag==='aim')plInfo()};
+  svg.onpointerup=svg.onpointercancel=()=>{const d=PL.drag;PL.drag=null;if(d==='ball'||d==='pin'){PL.aim=null;PL.club=null;PL.view=null;PL.lie='auto';plCompute()}else plDraw()};
+  new ResizeObserver(()=>{PL.view=null;plDraw()}).observe(svg);
+  plInfo();plCompute();
 }
 
 /* ---------- appearance ---------- */
