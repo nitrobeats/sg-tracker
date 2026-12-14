@@ -115,7 +115,7 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .wc{width:150px;height:150px;justify-self:center;touch-action:none;cursor:grab}.wc .wr{fill:var(--card);stroke:var(--line)}.wc .wa{stroke:var(--deep);stroke-width:5;stroke-linecap:round}.wc .wh{fill:var(--deep)}.wc .wd{fill:var(--acc)}
 .spd{display:grid;grid-template-columns:repeat(3,1fr)}
 
-#putt{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -8px 24px #0002;padding:8px 12px calc(12px + env(safe-area-inset-bottom));max-height:70svh;overflow-y:auto}
+#putt{position:absolute;left:8px;right:8px;bottom:8px;z-index:6;background:color-mix(in srgb,var(--bg) 72%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-radius:16px;box-shadow:0 6px 24px #0004;padding:8px 10px;max-height:calc(100% - 70px);overflow-y:auto}
 .ps{max-width:560px;margin:0 auto;display:grid;gap:8px}
 .ph{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}.ph .pu{margin-left:auto;min-height:36px;padding:0 12px}.ph b{font-size:18px;font-stretch:112%}.ph span{color:var(--mute);font-size:13px}
 .prow{display:flex;align-items:center;justify-content:center;gap:18px}
@@ -130,8 +130,11 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .mm .mk{background:var(--pos);border-color:var(--pos);color:#fff}.mm .ms{background:var(--neg);border-color:var(--neg);color:#fff}
 .lv{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 .lv button{min-width:40px;min-height:40px;padding:0 6px}.lv button:disabled{opacity:.4;cursor:default}
-body.putting .mw{height:calc(100svh - var(--ph,300px) - 16px);min-height:200px}
-body.putting main{padding-bottom:calc(var(--ph,300px) + 16px)}
+body.putting #dock{display:none}
+#putt .cmp{width:150px;height:150px;grid-template-columns:repeat(3,40px);grid-template-rows:repeat(3,40px);gap:4px}
+#putt .cmp button{width:40px;height:40px;font-size:18px}
+#putt .mm button{min-height:50px;font-size:18px}#putt .mm{min-width:100px;gap:8px}
+#putt .ps{gap:6px}#putt .ph{flex-wrap:nowrap}#putt .ph span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#putt .prow{gap:14px}
 .hinfo2{color:var(--mute);font-size:15px}.hinfo2 b{color:var(--ink)}
 select{font-size:16px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--bg)}
 </style>
@@ -373,9 +376,9 @@ function vHole(){
   <div class="mw" id="mw">${useG(h)?'<div id="gslot"></div>':'<svg id="map" role="img" aria-label="Hole diagram with draggable shots and pin"></svg>'}<div id="tip" hidden></div>
     <div class="mtop">${useG(h)&&navigator.geolocation?'<button id="gps">GPS</button>':''}<button id="vh" class="${S.mode==='hole'?'on':''}">Hole</button><button id="vg" class="${S.mode==='green'?'on':''}">Green</button>${h.cid&&COURSES[h.cid]&&COURSES[h.cid].sat&&!useG(h)?`<button id="vs" class="${S.sat?'on':''}">Aerial</button>`:''}</div>
     <button id="dock" aria-label="Drag a new shot onto the hole"><i></i>Drag shot</button>
-    <div class="rail" id="rail"></div><div class="pane" id="pane" hidden></div>
+    <div class="rail" id="rail"></div><div class="pane" id="pane" hidden></div><div id="putt" hidden></div>
   </div>
-  <div id="hinfo"></div><div id="putt" hidden></div>
+  <div id="hinfo"></div>
   <p class="help">Drag the ball onto the map, or tap the map, to add a shot where the ball came to rest. Drop a ball in the water or past the OB stakes and the penalty is added for you. Drag any ball or the flag to adjust it. Lies are guessed from where you drop the ball, so change them below if needed.</p>
   </div>`;
   $('#pv').onclick=()=>{if(r.cur>0){r.cur--;S.sel=null;S.note='';S.mode='hole';persist(r);vHole()}};
@@ -433,6 +436,7 @@ function fieldPts(h){
   if(h.cid)geo(h).line.forEach(([x,y])=>{if(y>b.y+5)P.push({x,y})});
   return P;
 }
+function puttingOn(h){return!h.holed&&h.shots.at(-1).lie==='green'}
 function vbox(h,cw,ch){
   let cx,cy,w,hh;
   if(S.mode==='green'){const W=44,s=Math.min(cw/W,ch/W);w=cw/s;hh=ch/s;cx=h.cid?h.pin.x:h.pin.x*.5;cy=h.cid?h.pin.y:(h.len+h.pin.y)/2}
@@ -449,6 +453,7 @@ function vbox(h,cw,ch){
     const xm=Math.max(54,...P.map(p=>Math.abs(p.x)+10));
     const s=Math.min(ch/(y1-y0),cw/(2*xm));w=cw/s;hh=ch/s;cx=0;cy=(y0+y1)/2;
   }
+  if(puttingOn(h))cy-=hh*.3;
   return{x:cx-w/2,y:-(cy+hh/2),w,h:hh,k:w/cw};
 }
 function drawMap(){
@@ -803,7 +808,7 @@ function zoomGAt(W,pt){
 }
 function fitG(){
   const h=H(),b=new google.maps.LatLngBounds();
-  if(S.mode==='green'){[[-22,-22],[22,22]].forEach(([dx,dy])=>b.extend(toLL(h,{x:h.pin.x+dx,y:h.pin.y+dy})))}
+  if(S.mode==='green'){[[-22,-22],[22,22]].forEach(([dx,dy])=>b.extend(toLL(h,{x:h.pin.x+dx,y:h.pin.y+dy})));if(puttingOn(h))b.extend(toLL(h,{x:h.pin.x,y:h.pin.y-40}))}
   else{const P=fieldPts(h),bl=P[0];P.forEach(p=>b.extend(toLL(h,p)));b.extend(toLL(h,{x:bl.x,y:bl.y-14}))}
   GM.map.fitBounds(b,{top:60,bottom:70,left:24,right:24});
 }
@@ -917,7 +922,7 @@ function renderPutt(){
     <div class="mm"><button id="pbk">Back</button></div></div>
     <div class="pl">${PS.dir?'How far did it finish from the hole? (ft)':'Pick a direction, then the distance left (ft)'}</div>
     <div class="lv">${PS.page>0?'<button id="ppv" aria-label="Shorter distances">‹</button>':''}${Array.from({length:10},(_,j)=>`<button data-ft="${st+j+1}" ${PS.dir?'':'disabled'}>${st+j+1}</button>`).join('')}${PS.page<4?'<button id="pnx" aria-label="Longer distances">+10</button>':''}</div>`}
-  el.innerHTML=`<div class="ps"><div class="ph"><b>Putt ${i-firstPutt(h)+1} · ${ft} ft</b><span>${esc(brkLabel(b))||'Tap the slope, or the dot for flat'}</span>${h.shots.length>1?'<button id="pun" class="pu">Undo</button>':''}</div>${body}</div>`;
+  el.innerHTML=`<div class="ps"><div class="ph"><b>Putt ${i-firstPutt(h)+1} · ${ft} ft</b><span>${esc(brkLabel(b))||'Tap the slope'}</span>${h.shots.length>1?'<button id="pun" class="pu">Undo</button>':''}</div>${body}</div>`;
   document.body.style.setProperty('--ph',el.offsetHeight+'px');
   if(!was){const m=$('#mw');requestAnimationFrame(()=>{window.scrollTo({top:m.getBoundingClientRect().top+scrollY-8});drawMap()})}
   el.querySelectorAll('[data-b]').forEach(x=>x.onclick=()=>{const d=x.dataset.b;let a=(last.brk||[]).slice();
