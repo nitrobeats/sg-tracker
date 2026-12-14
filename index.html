@@ -391,7 +391,7 @@ function hinfo(){
   const sc=c.strokes!=null?c.strokes-h.par:null;
   const rows=c.rows.map(x=>{
     const sel=S.sel===x.i;
-    const row=`<button class="sr ${sel?'sel':''}" data-i="${x.i}"><span class="n">${x.i+1}</span><span><b>${h.shots[x.i].club?h.shots[x.i].club+' · ':''}${h.shots[x.i].lieD==='thick'?'Thick rough':LN[x.lie]} · ${fmtD(x.lie,x.d)}</b><br><span class="t">${CAT[x.cat]}${x.pen?` · +${x.pen} penalty`:''}${shotNote(h,x.i)}</span></span><span class="v ${cls(x.sg)}">${x.sg==null?'…':f2(x.sg)}</span></button>`;
+    const row=`<button class="sr ${sel?'sel':''}" data-i="${x.i}"><span class="n">${x.i+1}</span><span><b>${effClub(h,x.i)?effClub(h,x.i)+' · ':''}${h.shots[x.i].lieD==='thick'?'Thick rough':LN[x.lie]} · ${fmtD(x.lie,x.d)}</b><br><span class="t">${CAT[x.cat]}${x.pen?` · +${x.pen} penalty`:''}${shotNote(h,x.i)}</span></span><span class="v ${cls(x.sg)}">${x.sg==null?'…':f2(x.sg)}</span></button>`;
     if(!sel)return row;
     const s=h.shots[x.i];
     return row+`<div class="ed"><div class="chips">${LIES.map(l=>`<button data-l="${l}" class="${s.lie===l?'on':''}">${LN[l]}</button>`).join('')}</div>
@@ -714,7 +714,7 @@ function csvText(){
   const L=[['date','course','hole','par','shot','lie','dist_to_pin','unit','category','penalty','sg','ball_x_yds','ball_y_yds','pin_x_yds','pin_y_yds','holed','target_x_yds','target_y_yds','miss_long_yds','miss_right_yds','putt_break','putt_miss','putt_leave_ft','club','lie_detail','situation','wind_dir_vs_hole_deg','wind_speed'].join(',')];
   const q=v=>/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':v;
   rounds.forEach(r=>r.holes.forEach((h,hi)=>{if(h.shots.length<2&&!h.holed)return;calc(h).rows.forEach(x=>{const s=h.shots[x.i];
-    L.push([r.date,q(r.course),h.num||hi+1,h.par,x.i+1,x.lie,x.lie==='green'?(x.d*3).toFixed(1):x.d.toFixed(1),x.lie==='green'?'ft':'yds',x.cat,x.pen,x.sg==null?'':x.sg.toFixed(3),s.x.toFixed(1),s.y.toFixed(1),h.pin.x.toFixed(1),h.pin.y.toFixed(1),h.holed?1:0,...(()=>{const m=missOf(h,x.i),t=s.tgt;return[t?t.x.toFixed(1):'',t?t.y.toFixed(1):'',m&&m.long!=null?m.long.toFixed(1):'',m?m.right.toFixed(1):'',(s.brk||[]).join(' '),s.miss||'',s.leave??'',s.club||'',s.lieD||'',s.circ||'',...(w=>w?[Math.round(windRel(h,w)),w.spd]:['',''])(windFor(r,hi))]})()].join(','))})}));
+    L.push([r.date,q(r.course),h.num||hi+1,h.par,x.i+1,x.lie,x.lie==='green'?(x.d*3).toFixed(1):x.d.toFixed(1),x.lie==='green'?'ft':'yds',x.cat,x.pen,x.sg==null?'':x.sg.toFixed(3),s.x.toFixed(1),s.y.toFixed(1),h.pin.x.toFixed(1),h.pin.y.toFixed(1),h.holed?1:0,...(()=>{const m=missOf(h,x.i),t=s.tgt;return[t?t.x.toFixed(1):'',t?t.y.toFixed(1):'',m&&m.long!=null?m.long.toFixed(1):'',m?m.right.toFixed(1):'',(s.brk||[]).join(' '),s.miss||'',s.leave??'',effClub(h,x.i)||'',s.lieD||'',s.circ||'',...(w=>w?[Math.round(windRel(h,w)),w.spd]:['',''])(windFor(r,hi))]})()].join(','))})}));
   return L.join('\n');
 }
 async function saveCsv(){
@@ -884,6 +884,8 @@ function firstPutt(h){const k=h.shots.findIndex(s=>s.lie==='green');return k<0?h
 const CLUBS=['L','S','G','P','9','8','7','6','5','4','H','3','D'];
 const CLUBN={L:'Lob wedge',S:'Sand wedge',G:'Gap wedge',P:'Pitching wedge',H:'Hybrid',3:'3 wood',D:'Driver'};
 const clubName=c=>CLUBN[c]||(c+' iron');
+const teeD=(h,i)=>(i===0||h.shots[i].lie==='tee')&&h.par>=4;
+const effClub=(h,i)=>h.shots[i].club||(teeD(h,i)?'D':null);
 const LIED=[['fairway','Fairway'],['rough','Rough'],['thick','Thick rough'],['other','Other']];
 const CIRC=[['clear','Clear'],['obstructed','Obstructed'],['chipout','Chip out'],['penalty','Penalty']];
 function detIdx(h){const n=h.shots.length;if(S.sel!=null&&S.sel<n)return S.sel;return h.holed?null:n-1}
@@ -898,9 +900,9 @@ function renderRail(noPane){
   const el=$('#rail');if(!el)return;const h=H(),r=R(),i=detIdx(h),s=i==null?null:h.shots[i];
   const isPutt=s&&s.lie==='green',isTee=i===0,w=windFor(r,r.cur||0);
   const tabs=[];
-  if(s&&!isPutt)tabs.push(['club','Club',s.club||'–']);
+  if(s&&!isPutt)tabs.push(['club','Club',effClub(h,i)||'–']);
   tabs.push(['wind','Wind',w?`<span class="wi"><svg width="16" height="16" viewBox="-8 -8 16 16" style="transform:rotate(${(w.brg-screenUp(h)).toFixed(0)}deg)"><path d="M0 7V-3" stroke="currentColor" stroke-width="2.2"/><path d="M0 -8l5 6h-10z" fill="currentColor"/></svg>${w.spd}</span>`:'–']);
-  if(s&&!isPutt&&!isTee){tabs.push(['lie','Lie',s.lieD?({fairway:'Fwy',rough:'Rgh',thick:'Thick',other:'Oth'})[s.lieD]:LN[s.lie].slice(0,3)]);tabs.push(['circ','Shot',s.circ?({clear:'Clear',obstructed:'Obst',chipout:'Chip',penalty:'Pen'})[s.circ]:'–'])}
+  if(s&&!isPutt&&!isTee){tabs.push(['lie','Lie',({thick:'Thick',other:'Oth'})[s.lieD]||({fairway:'Fwy',rough:'Rgh',sand:'Sand',recovery:'Rec',tee:'Tee',green:'Grn'})[s.lie]]);tabs.push(['circ','Shot',s.circ?({clear:'Clear',obstructed:'Obst',chipout:'Chip',penalty:'Pen'})[s.circ]:'–'])}
   if(S.pane&&!tabs.some(t=>t[0]===S.pane))S.pane=null;
   el.innerHTML=tabs.map(([k,l,v])=>`<button data-p="${k}" class="${S.pane===k?'on':''}"><small>${l}</small><b>${v}</b></button>`).join('');
   el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{S.pane=S.pane===b.dataset.p?null:b.dataset.p;renderRail()});
@@ -913,7 +915,7 @@ function renderPane(){
   let b='';
   if(S.pane==='club'){const limit=(i===0||s.lie==='tee')&&h.par>=4&&!S.allClubs&&!(s.club&&!['4','H','3','D'].includes(s.club));
     const list=limit?['4','H','3','D']:CLUBS;
-    b=`<div class="clubs">${list.map(c=>`<button data-c="${c}" class="${s.club===c?'on':''}" aria-label="${clubName(c)}">${c}</button>`).join('')}${limit?'<button id="cAll" class="wide">Other</button>':''}</div><p class="pn">${s.club?clubName(s.club):'Pick the club for this shot'}</p>`}
+    const ec=effClub(h,i);b=`<div class="clubs">${list.map(c=>`<button data-c="${c}" class="${ec===c?'on':''}" aria-label="${clubName(c)}">${c}</button>`).join('')}${limit?'<button id="cAll" class="wide">Other</button>':''}</div><p class="pn">${ec?clubName(ec):'Pick the club for this shot'}</p>`}
   else if(S.pane==='wind'){const w=windFor(r,r.cur||0)||{brg:holeBrg(h),spd:'M'},ang=w.brg-screenUp(h),has=!!windFor(r,r.cur||0);
     b=`<svg id="wc" viewBox="-60 -60 120 120" class="wc" role="slider" aria-label="Wind direction, drag to set"><circle r="56" class="wr"/>${['N','E','S','W'].map((t,j)=>'').join('')}<g transform="rotate(${ang.toFixed(1)})"><line y1="40" y2="-34" class="wa"/><path d="M0 -50l11 18h-22z" class="wh"/></g><circle r="5" class="wd"/></svg>
       <p class="pn">${has?windWords(windRel(h,w))+' · arrow shows where it blows':'Drag the arrow to set the wind'}</p>
@@ -926,7 +928,7 @@ function renderPane(){
   el.innerHTML=head+b;
   const q=x=>el.querySelector(x);
   if(q('#pcx'))q('#pcx').onclick=()=>{S.pane=null;renderRail()};
-  el.querySelectorAll('[data-c]').forEach(x=>x.onclick=()=>{s.club=s.club===x.dataset.c?null:x.dataset.c;persist(r);hinfo()});
+  el.querySelectorAll('[data-c]').forEach(x=>x.onclick=()=>{const c=x.dataset.c;s.club=(s.club===c&&!teeD(h,i))?null:c;persist(r);hinfo()});
   if(q('#cAll'))q('#cAll').onclick=()=>{S.allClubs=true;renderPane()};
   el.querySelectorAll('[data-l2]').forEach(x=>x.onclick=()=>{const k=x.dataset.l2;s.lieD=k;if(k==='fairway')s.lie='fairway';if(k==='rough'||k==='thick')s.lie='rough';persist(r);drawMap();hinfo()});
   el.querySelectorAll('[data-l3]').forEach(x=>x.onclick=()=>{s.lie=x.dataset.l3;persist(r);drawMap();hinfo()});
