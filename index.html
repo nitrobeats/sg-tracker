@@ -109,7 +109,7 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .dthd.intro{top:50%;transform:translateY(-55%)}
 .dthd.up{top:14px;transform:none}
 .dtt{font-weight:800;transition:font-size .45s ease}
-.dthd.intro .dtt{font-size:min(34vw,240px)}.dthd.intro.tee .dtt{font-size:min(19vw,140px)}.dthd.intro.tee .dtsub{font-size:min(14vw,90px);color:var(--ink)}.dthd.intro .dtsub{font-size:min(10vw,64px);font-weight:700;margin-top:6px}
+.dthd.intro .dtt{font-size:min(34vw,240px)}.dthd.intro.tee .dtt{font-size:min(19vw,140px)}.dthd.intro.tee .dtsub{font-size:min(9vw,56px)}.dthd.intro .dtsub{font-size:min(10vw,64px);font-weight:700;margin-top:6px}
 .dthd.up .dtt{font-size:44px}.dthd.up .dtsub{font-size:20px;font-weight:700;margin-top:2px}
 .dthd .dtsub{transition:font-size .45s ease;color:var(--mute)}
 .dtro{font-size:22px;font-weight:700;margin-top:10px;color:var(--deep);min-height:1.2em}
@@ -125,7 +125,7 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .dlb{font:600 8px -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;fill:#0e1a13aa}.dlb2{font:600 9px -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;fill:var(--mute)}
 .dfw{fill:var(--fw);opacity:.6}
 .dth2{display:flex;align-items:center;gap:16px;color:var(--mute);font-size:13px}
-.dtyd{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700}.dtyd input{width:150px;font-size:26px;text-align:center;min-height:56px}
+.dtyd{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700}.dtyd input{width:150px;font-size:28px;font-weight:700;text-align:center;min-height:56px;background:var(--card);border:0;border-radius:14px}
 .dtin.app{top:150px;padding:0}
 .dtfull{position:absolute;inset:0}
 #dtsvg{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair;max-height:none}
@@ -1169,7 +1169,7 @@ function dtNext(first){
 }
 function dtFmt(c){
   const lr=c.right===0?'0 yds':Math.abs(c.right)+' yds '+(c.right<0?'L':'R');
-  if(c.type==='tee')return(c.dist?c.dist+' yds, ':'')+lr;
+  if(c.type==='tee')return c.dist?c.dist+' yds, '+lr:(c.right?lr:'');
   if(!c.long&&!c.right)return'On target';
   return Math.abs(c.long)+' yds '+(c.long>=0?'+':'−')+', '+lr;
 }
@@ -1179,13 +1179,13 @@ const dtL=c=>Math.max(40,Math.ceil(Math.abs(c.right||0)/10)*10+10);
 function vDTPlay(){
   if(!DS)return go('dt');
   const c=DS.cur,n=DS.shots.length+1,intro=DS.phase==='intro';c.R=c.type==='app'?dtR(c):dtL(c);
-  const title=c.type==='tee'?'Tee shot':String(c.target),sub=c.type==='tee'?esc(teeName(c.club)):'yds';
+  const title=c.type==='tee'?esc(teeName(c.club)):String(c.target),sub=c.type==='tee'?'Tee shot':'yds';
   let inp='';
   if(c.type==='app'){
     inp=`<div class="dtfull"><svg id="dtsvg" role="img" aria-label="Drag to where the ball landed relative to the target"></svg>
       <div class="dtvb"><button id="dLp" aria-label="One yard longer">+</button><button id="dLm" aria-label="One yard shorter">−</button></div>
       <div class="dthb"><button id="dRm" aria-label="One yard left">−</button><button id="dRp" aria-label="One yard right">+</button></div></div>`}
-  else inp=`<label class="dtyd"><input id="dtDist" type="number" inputmode="numeric" placeholder="Total yards" value="${c.dist??''}" aria-label="Tee shot yardage"><span>yds</span></label>
+  else inp=`<label class="dtyd"><input id="dtDist" type="number" inputmode="numeric" placeholder="Yards" value="${c.dist??''}" aria-label="Tee shot yardage"><span>yds</span></label>
       <svg id="dtline" viewBox="-110 -30 220 60" role="img" aria-label="Drag the ball to how far left or right it finished">
         ${(()=>{const L=c.R,st=L>60?20:10,a=[];for(let v=-L;v<=L;v+=st)a.push(v);return a})().map(v=>`<line x1="${v*100/c.R}" y1="${v?-8:-16}" x2="${v*100/c.R}" y2="${v?8:16}" class="dax"/><text x="${v*100/c.R}" y="26" class="dlb2" text-anchor="middle">${Math.abs(v)}</text>`).join('')}
         <line x1="-100" y1="0" x2="100" y2="0" class="dax"/>
