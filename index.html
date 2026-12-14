@@ -589,7 +589,7 @@ window.addEventListener('pointermove',e=>{
   drag.moved=true;drag.live=true;e.preventDefault();moveTo(e);
 },{passive:false});
 function afterDrop(i){
-  S.zoomV=null;S.zoomOn=null;
+  S.zoomV=useG(H())||!VB?null:VB;S.zoomOn='b'+i;
   const h=H(),r=R();S.sel=null;const s=h.shots[i],hz=i>0&&hazAt(s,h),p=h.shots[i-1];
   if(p&&!p.tgt&&p.lie!=='green')p.tgt=defT(h,i-1);
   if(hz==='water'){p.pen=Math.max(1,p.pen||0);const D=dist(p,s),ux=(p.x-s.x)/(D||1),uy=(p.y-s.y)/(D||1);let t=0;while(t<D&&hazAt({x:s.x+ux*t,y:s.y+uy*t},h)==='water')t+=1;t=Math.min(D,t+2);s.x+=ux*t;s.y+=uy*t;s.lie=guess(s,h);
@@ -597,7 +597,6 @@ function afterDrop(i){
   if(hz==='ob'){p.pen=Math.max(1,p.pen||0);s.x=p.x;s.y=p.y;s.lie=p.lie;
     S.note=`Shot ${i} went out of bounds: 1 penalty stroke added (stroke and distance). Ball ${i+1} is back where shot ${i} was played.`}
 
-  if(GM)GM.fit=true;
   persist(r);drawMap();hinfo();
 }
 function zoomOut(h){S.zoomOn=null;S.zoomV=null;if(S.mode==='green'){S.mode='hole';$('#vh').classList.add('on');$('#vg').classList.remove('on')}if(GM)GM.fit=true}
