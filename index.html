@@ -94,6 +94,18 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .help{font-size:14px;color:var(--mute);margin:10px 0 0}
 .hnote{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:light-dark(#fff4d6,#2b2410);border:1px solid light-dark(#f0d48a,#5a4a1a);font-size:15px}
 .hbar .chips button{min-height:40px}
+.rail{position:absolute;right:10px;top:10px;display:grid;gap:6px;z-index:3}
+.rail button{width:58px;min-height:52px;padding:4px 2px;border:0;border-radius:12px;background:#0c3b2ee6;color:#fff;display:grid;place-items:center;line-height:1.1}
+.rail button small{font-size:11px;font-weight:600;opacity:.85}.rail button b{font-size:15px}.rail button.on{background:#fff;color:var(--deep)}
+.wi{display:inline-flex;align-items:center;gap:2px}
+.pane{position:absolute;right:76px;top:10px;width:min(250px,calc(100% - 96px));max-height:calc(100% - 80px);overflow-y:auto;background:var(--bg);color:var(--ink);border-radius:14px;padding:10px;z-index:4;box-shadow:0 6px 24px #0005;display:grid;gap:8px}
+.pnh{display:flex;align-items:center;gap:8px}.pnh b{margin-right:auto;font-size:15px}.pnh button{min-height:36px;width:36px;padding:0}
+.clubs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.clubs button{min-height:44px;padding:0;font-size:17px}.clubs button.on,.g2 button.on,.spd button.on{background:var(--deep);color:#fff;border-color:var(--deep)}.clubs .wide{grid-column:span 4}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.g2 button{min-height:48px;padding:0 6px}
+.pn{margin:0;font-size:14px;font-weight:600}.pn.sm{font-size:12px;font-weight:400;color:var(--mute)}
+.wc{width:150px;height:150px;justify-self:center;touch-action:none;cursor:grab}.wc .wr{fill:var(--card);stroke:var(--line)}.wc .wa{stroke:var(--deep);stroke-width:5;stroke-linecap:round}.wc .wh{fill:var(--deep)}.wc .wd{fill:var(--acc)}
+.spd{display:grid;grid-template-columns:repeat(3,1fr)}
+
 #putt{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -8px 24px #0002;padding:8px 12px calc(12px + env(safe-area-inset-bottom));max-height:70svh;overflow-y:auto}
 .ps{max-width:560px;margin:0 auto;display:grid;gap:8px}
 .ph{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}.ph b{font-size:18px;font-stretch:112%}.ph span{color:var(--mute);font-size:13px}
@@ -234,7 +246,7 @@ function courseHole(cid,i){const g=geo({cid,ci:i}),c=COURSES[cid];const pin={x:g
 function calc(h){
   const rows=h.shots.map((s,i)=>{
     const d=dist(s,h.pin),e=E(s.lie,d);
-    const cat=s.lie==='green'?'putt':(i===0&&h.par>=4)?'ott':d<=50?'arg':'app';
+    const cat=s.lie==='green'?'putt':((i===0||s.lie==='tee')&&h.par>=4)?'ott':d<=50?'arg':'app';
     return{i,d,e,cat,lie:s.lie,pen:s.pen||0};
   });
   rows.forEach((r,i)=>{const nx=i+1<rows.length?rows[i+1].e:(h.holed?0:null);r.sg=nx==null?null:r.e-nx-1-r.pen});
@@ -351,6 +363,7 @@ function vHole(){
   <div class="mw" id="mw">${useG(h)?'<div id="gslot"></div>':'<svg id="map" role="img" aria-label="Hole diagram with draggable shots and pin"></svg>'}<div id="tip" hidden></div>
     <div class="mtop">${useG(h)&&navigator.geolocation?'<button id="gps">GPS</button>':''}<button id="vh" class="${S.mode==='hole'?'on':''}">Hole</button><button id="vg" class="${S.mode==='green'?'on':''}">Green</button>${h.cid&&COURSES[h.cid]&&COURSES[h.cid].sat&&!useG(h)?`<button id="vs" class="${S.sat?'on':''}">Aerial</button>`:''}</div>
     <button id="dock" aria-label="Drag a new shot onto the hole"><i></i>Drag shot</button>
+    <div class="rail" id="rail"></div><div class="pane" id="pane" hidden></div>
   </div>
   <div id="hinfo"></div><div id="putt" hidden></div>
   <p class="help">Drag the ball onto the map, or tap the map, to add a shot where the ball came to rest. Drop a ball in the water or past the OB stakes and the penalty is added for you. Drag any ball or the flag to adjust it. Lies are guessed from where you drop the ball, so change them below if needed.</p>
@@ -378,7 +391,7 @@ function hinfo(){
   const sc=c.strokes!=null?c.strokes-h.par:null;
   const rows=c.rows.map(x=>{
     const sel=S.sel===x.i;
-    const row=`<button class="sr ${sel?'sel':''}" data-i="${x.i}"><span class="n">${x.i+1}</span><span><b>${LN[x.lie]} · ${fmtD(x.lie,x.d)}</b><br><span class="t">${CAT[x.cat]}${x.pen?` · +${x.pen} penalty`:''}${shotNote(h,x.i)}</span></span><span class="v ${cls(x.sg)}">${x.sg==null?'…':f2(x.sg)}</span></button>`;
+    const row=`<button class="sr ${sel?'sel':''}" data-i="${x.i}"><span class="n">${x.i+1}</span><span><b>${h.shots[x.i].club?h.shots[x.i].club+' · ':''}${h.shots[x.i].lieD==='thick'?'Thick rough':LN[x.lie]} · ${fmtD(x.lie,x.d)}</b><br><span class="t">${CAT[x.cat]}${x.pen?` · +${x.pen} penalty`:''}${shotNote(h,x.i)}</span></span><span class="v ${cls(x.sg)}">${x.sg==null?'…':f2(x.sg)}</span></button>`;
     if(!sel)return row;
     const s=h.shots[x.i];
     return row+`<div class="ed"><div class="chips">${LIES.map(l=>`<button data-l="${l}" class="${s.lie===l?'on':''}">${LN[l]}</button>`).join('')}</div>
@@ -398,7 +411,7 @@ function hinfo(){
   $('#hinfo').querySelectorAll('.sr').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;S.sel=S.sel===i?null:i;hinfo();drawMap()});
   $('#hinfo').querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{h.shots[S.sel].lie=b.dataset.l;persist(r);hinfo();drawMap()});
   $('#hinfo').querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>{const s=h.shots[S.sel];s.pen=Math.max(0,Math.min(2,(s.pen||0)+ +b.dataset.pm));persist(r);hinfo()});
-  renderPutt();
+  renderPutt();renderRail();
   const del=$('#hinfo [data-del]');if(del)del.onclick=()=>{h.shots.splice(S.sel,1);S.sel=null;persist(r);hinfo();drawMap()};
 }
 
@@ -460,6 +473,7 @@ function drawMap(){
   // pin
   const px=h.pin.x,py=-h.pin.y;
   o+=`<g data-k="pin" style="cursor:grab"><circle cx="${px}" cy="${py}" r="${22*k}" fill="transparent"/><circle cx="${px}" cy="${py}" r="${3.5*k}" fill="#0e1a13"/><line x1="${px}" y1="${py}" x2="${px}" y2="${py-34*k}" stroke="#fff" stroke-width="${2.4*k}"/><path d="M${px} ${py-34*k}l${16*k} ${5*k}l${-16*k} ${5*k}z" fill="var(--acc)"/><rect x="${px-4*k}" y="${py-40*k}" width="${26*k}" height="${44*k}" fill="transparent"/></g>`;
+  h.shots.forEach(s=>{if(s.hz&&s.pmode)o+=`<path d="M${s.hz.x-4*k} ${-s.hz.y-4*k}l${8*k} ${8*k}M${s.hz.x+4*k} ${-s.hz.y-4*k}l${-8*k} ${8*k}" stroke="#ff5a5a" stroke-width="${2.5*k}"/>`});
   // target
   const ti=activeT(h);
   if(ti!=null){const s=h.shots[ti],t=tgt(h,ti),M='#ff4fd8';
@@ -697,10 +711,10 @@ function vStats(){
     $('#ig').onclick=()=>{try{const a=JSON.parse($('#it').value);if(!Array.isArray(a))throw 0;let n=0;a.forEach(x=>{if(x&&x.id&&Array.isArray(x.holes)&&!rounds.some(r=>r.id===x.id)){rounds.push(x);persist(x);n++}});$('#im').textContent=`Restored ${n} round${n===1?'':'s'}.`}catch(e){$('#im').textContent='That text is not a valid backup.'}}};}
 }
 function csvText(){
-  const L=[['date','course','hole','par','shot','lie','dist_to_pin','unit','category','penalty','sg','ball_x_yds','ball_y_yds','pin_x_yds','pin_y_yds','holed','target_x_yds','target_y_yds','miss_long_yds','miss_right_yds','putt_break','putt_miss','putt_leave_ft'].join(',')];
+  const L=[['date','course','hole','par','shot','lie','dist_to_pin','unit','category','penalty','sg','ball_x_yds','ball_y_yds','pin_x_yds','pin_y_yds','holed','target_x_yds','target_y_yds','miss_long_yds','miss_right_yds','putt_break','putt_miss','putt_leave_ft','club','lie_detail','situation','wind_dir_vs_hole_deg','wind_speed'].join(',')];
   const q=v=>/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':v;
   rounds.forEach(r=>r.holes.forEach((h,hi)=>{if(h.shots.length<2&&!h.holed)return;calc(h).rows.forEach(x=>{const s=h.shots[x.i];
-    L.push([r.date,q(r.course),h.num||hi+1,h.par,x.i+1,x.lie,x.lie==='green'?(x.d*3).toFixed(1):x.d.toFixed(1),x.lie==='green'?'ft':'yds',x.cat,x.pen,x.sg==null?'':x.sg.toFixed(3),s.x.toFixed(1),s.y.toFixed(1),h.pin.x.toFixed(1),h.pin.y.toFixed(1),h.holed?1:0,...(()=>{const m=missOf(h,x.i),t=s.tgt;return[t?t.x.toFixed(1):'',t?t.y.toFixed(1):'',m&&m.long!=null?m.long.toFixed(1):'',m?m.right.toFixed(1):'',(s.brk||[]).join(' '),s.miss||'',s.leave??'']})()].join(','))})}));
+    L.push([r.date,q(r.course),h.num||hi+1,h.par,x.i+1,x.lie,x.lie==='green'?(x.d*3).toFixed(1):x.d.toFixed(1),x.lie==='green'?'ft':'yds',x.cat,x.pen,x.sg==null?'':x.sg.toFixed(3),s.x.toFixed(1),s.y.toFixed(1),h.pin.x.toFixed(1),h.pin.y.toFixed(1),h.holed?1:0,...(()=>{const m=missOf(h,x.i),t=s.tgt;return[t?t.x.toFixed(1):'',t?t.y.toFixed(1):'',m&&m.long!=null?m.long.toFixed(1):'',m?m.right.toFixed(1):'',(s.brk||[]).join(' '),s.miss||'',s.leave??'',s.club||'',s.lieD||'',s.circ||'',...(w=>w?[Math.round(windRel(h,w)),w.spd]:['',''])(windFor(r,hi))]})()].join(','))})}));
   return L.join('\n');
 }
 async function saveCsv(){
@@ -792,7 +806,7 @@ function bindMapG(){
 
 /* ---------- targets ---------- */
 function activeT(h){const n=h.shots.length;if(S.sel!=null&&S.sel<n&&h.shots[S.sel].lie!=='green')return S.sel;if(!h.holed&&h.shots[n-1].lie!=='green')return n-1;return null}
-function isLineT(h,i){return i===0&&h.par>=4}
+function isLineT(h,i){return(i===0||h.shots[i].lie==='tee')&&h.par>=4}
 function defT(h,i){const s=h.shots[i];
   if(isLineT(h,i)){if(h.cid){const l=geo(h).line;if(l.length>2)return{x:l[1][0],y:l[1][1]}}
     const d=dist(s,h.pin)||1,D=Math.min(270,d*.65);return{x:s.x+(h.pin.x-s.x)/d*D,y:s.y+(h.pin.y-s.y)/d*D}}
@@ -866,6 +880,67 @@ function renderPutt(){
     persist(r);drawMap();hinfo()});
 }
 function firstPutt(h){const k=h.shots.findIndex(s=>s.lie==='green');return k<0?h.shots.length-1:k}
+/* ---------- shot details: club, wind, lie, situation ---------- */
+const CLUBS=['L','S','G','P','9','8','7','6','5','4','H','3','D'];
+const CLUBN={L:'Lob wedge',S:'Sand wedge',G:'Gap wedge',P:'Pitching wedge',H:'Hybrid',3:'3 wood',D:'Driver'};
+const clubName=c=>CLUBN[c]||(c+' iron');
+const LIED=[['fairway','Fairway'],['rough','Rough'],['thick','Thick rough'],['other','Other']];
+const CIRC=[['clear','Clear'],['obstructed','Obstructed'],['chipout','Chip out'],['penalty','Penalty']];
+function detIdx(h){const n=h.shots.length;if(S.sel!=null&&S.sel<n)return S.sel;return h.holed?null:n-1}
+function holeBrg(h){if(h.cid){const G=geo(h);if(G)return Math.atan2(G.sn,G.cs)*180/Math.PI}return 0}
+function screenUp(h){return useG(h)?0:holeBrg(h)}
+function windFor(r,i){const w=(r.winds||[]).filter(x=>x.from<=i).sort((a,b)=>b.from-a.from)[0];return w||null}
+function setWind(r,i,brg,spd){r.winds=(r.winds||[]).filter(x=>x.from!==i);r.winds.push({from:i,brg:((brg%360)+360)%360,spd})}
+function windRel(h,w){return((w.brg-holeBrg(h))%360+360)%360}
+function windWords(rel){const a=rel;if(a<22.5||a>=337.5)return'Helping';if(a<67.5)return'Helping, left to right';if(a<112.5)return'Left to right';if(a<157.5)return'Into, left to right';if(a<202.5)return'Into';if(a<247.5)return'Into, right to left';if(a<292.5)return'Right to left';return'Helping, right to left'}
+const SPD={L:'Low',M:'Medium',H:'High'};
+function renderRail(noPane){
+  const el=$('#rail');if(!el)return;const h=H(),r=R(),i=detIdx(h),s=i==null?null:h.shots[i];
+  const isPutt=s&&s.lie==='green',isTee=i===0,w=windFor(r,r.cur||0);
+  const tabs=[];
+  if(s&&!isPutt)tabs.push(['club','Club',s.club||'–']);
+  tabs.push(['wind','Wind',w?`<span class="wi"><svg width="16" height="16" viewBox="-8 -8 16 16" style="transform:rotate(${(w.brg-screenUp(h)).toFixed(0)}deg)"><path d="M0 7V-3" stroke="currentColor" stroke-width="2.2"/><path d="M0 -8l5 6h-10z" fill="currentColor"/></svg>${w.spd}</span>`:'–']);
+  if(s&&!isPutt&&!isTee){tabs.push(['lie','Lie',s.lieD?({fairway:'Fwy',rough:'Rgh',thick:'Thick',other:'Oth'})[s.lieD]:LN[s.lie].slice(0,3)]);tabs.push(['circ','Shot',s.circ?({clear:'Clear',obstructed:'Obst',chipout:'Chip',penalty:'Pen'})[s.circ]:'–'])}
+  if(S.pane&&!tabs.some(t=>t[0]===S.pane))S.pane=null;
+  el.innerHTML=tabs.map(([k,l,v])=>`<button data-p="${k}" class="${S.pane===k?'on':''}"><small>${l}</small><b>${v}</b></button>`).join('');
+  el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{S.pane=S.pane===b.dataset.p?null:b.dataset.p;renderRail()});
+  if(!noPane)renderPane();
+}
+function renderPane(){
+  const el=$('#pane');if(!el)return;const h=H(),r=R(),i=detIdx(h),s=i==null?null:h.shots[i];
+  if(!S.pane){el.hidden=true;return}el.hidden=false;
+  const head=s?`<div class="pnh"><b>${S.pane==='wind'?'Wind · hole '+(h.num||(r.cur||0)+1):'Shot '+(i+1)+' · '+fmtD(s.lie,dist(s,h.pin))}</b><button id="pcx" aria-label="Close">✕</button></div>`:'';
+  let b='';
+  if(S.pane==='club'){const limit=(i===0||s.lie==='tee')&&h.par>=4&&!S.allClubs&&!(s.club&&!['4','H','3','D'].includes(s.club));
+    const list=limit?['4','H','3','D']:CLUBS;
+    b=`<div class="clubs">${list.map(c=>`<button data-c="${c}" class="${s.club===c?'on':''}" aria-label="${clubName(c)}">${c}</button>`).join('')}${limit?'<button id="cAll" class="wide">Other</button>':''}</div><p class="pn">${s.club?clubName(s.club):'Pick the club for this shot'}</p>`}
+  else if(S.pane==='wind'){const w=windFor(r,r.cur||0)||{brg:holeBrg(h),spd:'M'},ang=w.brg-screenUp(h),has=!!windFor(r,r.cur||0);
+    b=`<svg id="wc" viewBox="-60 -60 120 120" class="wc" role="slider" aria-label="Wind direction, drag to set"><circle r="56" class="wr"/>${['N','E','S','W'].map((t,j)=>'').join('')}<g transform="rotate(${ang.toFixed(1)})"><line y1="40" y2="-34" class="wa"/><path d="M0 -50l11 18h-22z" class="wh"/></g><circle r="5" class="wd"/></svg>
+      <p class="pn">${has?windWords(windRel(h,w))+' · arrow shows where it blows':'Drag the arrow to set the wind'}</p>
+      <div class="seg spd">${['L','M','H'].map(k=>`<button data-w="${k}" class="${has&&w.spd===k?'on':''}">${SPD[k]}</button>`).join('')}</div>
+      <p class="pn sm">Carries to the following holes and turns with each one. Changing it here affects this hole and later holes only.</p>`}
+  else if(S.pane==='lie'){b=`<div class="g2">${LIED.map(([k,l])=>`<button data-l2="${k}" class="${(s.lieD||(s.lie==='fairway'?'fairway':s.lie==='rough'?'rough':''))===k?'on':''}">${l}</button>`).join('')}</div>
+      ${s.lieD==='other'?`<div class="chips">${['sand','recovery','fairway','rough'].map(l=>`<button data-l3="${l}" class="${s.lie===l?'on':''}">${LN[l]}</button>`).join('')}</div>`:''}`}
+  else if(S.pane==='circ'){b=`<div class="g2">${CIRC.map(([k,l])=>`<button data-ci="${k}" class="${s.circ===k?'on':''}">${l}</button>`).join('')}</div>
+      ${s.circ==='penalty'?`<div class="g2"><button data-pn="drop" class="${s.pmode==='drop'?'on':''}">Take drop</button><button data-pn="tee" class="${s.pmode==='tee'?'on':''}">${i===1?'Back to tee':'Replay shot'}</button></div><p class="pn sm">${s.pmode==='drop'?`Drag ball ${i+1} to where you dropped. The × marks where it went in.`:s.pmode==='tee'?`Ball ${i+1} is back where shot ${i} was played, with 1 penalty stroke.`:'1 penalty stroke is added to shot '+i+'.'}</p>`:''}`}
+  el.innerHTML=head+b;
+  const q=x=>el.querySelector(x);
+  if(q('#pcx'))q('#pcx').onclick=()=>{S.pane=null;renderRail()};
+  el.querySelectorAll('[data-c]').forEach(x=>x.onclick=()=>{s.club=s.club===x.dataset.c?null:x.dataset.c;persist(r);hinfo()});
+  if(q('#cAll'))q('#cAll').onclick=()=>{S.allClubs=true;renderPane()};
+  el.querySelectorAll('[data-l2]').forEach(x=>x.onclick=()=>{const k=x.dataset.l2;s.lieD=k;if(k==='fairway')s.lie='fairway';if(k==='rough'||k==='thick')s.lie='rough';persist(r);drawMap();hinfo()});
+  el.querySelectorAll('[data-l3]').forEach(x=>x.onclick=()=>{s.lie=x.dataset.l3;persist(r);drawMap();hinfo()});
+  el.querySelectorAll('[data-ci]').forEach(x=>x.onclick=()=>{const k=x.dataset.ci,p=h.shots[i-1];
+    if(s.circ==='penalty'&&k!=='penalty'){p.pen=0;if(s.hz){s.x=s.hz.x;s.y=s.hz.y;s.lie=guess(s,h);delete s.hz}s.pmode=null}
+    s.circ=s.circ===k&&k!=='penalty'?null:k;if(k==='penalty'&&p)p.pen=Math.max(1,p.pen||0);persist(r);drawMap();hinfo()});
+  el.querySelectorAll('[data-pn]').forEach(x=>x.onclick=()=>{const m=x.dataset.pn,p=h.shots[i-1];if(!s.hz)s.hz={x:s.x,y:s.y};s.pmode=m;
+    if(m==='tee'){s.x=p.x;s.y=p.y;s.lie=p.lie;s.lieD=null;s.tgt=null}else{s.x=s.hz.x;s.y=s.hz.y;s.lie=guess(s,h)}persist(r);drawMap();hinfo()});
+  el.querySelectorAll('[data-w]').forEach(x=>x.onclick=()=>{const w=windFor(r,r.cur||0)||{brg:holeBrg(h)};setWind(r,r.cur||0,w.brg,x.dataset.w);persist(r);renderRail()});
+  const wc=q('#wc');if(wc){const set=e=>{const b=wc.getBoundingClientRect(),dx=e.clientX-(b.left+b.width/2),dy=e.clientY-(b.top+b.height/2);
+      const ang=Math.round(Math.atan2(dx,-dy)*180/Math.PI/5)*5,w=windFor(r,r.cur||0);setWind(r,r.cur||0,ang+screenUp(h),w?w.spd:'M');wc.querySelector('g').setAttribute('transform',`rotate(${ang})`);
+      const pn=el.querySelector('.pn');if(pn)pn.textContent=windWords(windRel(h,windFor(r,r.cur||0)))+' · arrow shows where it blows'};
+    wc.onpointerdown=e=>{e.preventDefault();wc.setPointerCapture(e.pointerId);set(e);wc.onpointermove=set;wc.onpointerup=wc.onpointercancel=()=>{wc.onpointermove=null;persist(r);renderRail(true)}}}
+}
 
 render();
 initDb();
