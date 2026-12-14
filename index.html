@@ -347,6 +347,7 @@ function sample(){
 
 /* ---------- hole view ---------- */
 function vHole(){
+  S.zoomV=null;
   const r=R();if(!r)return go('rounds');
   const h=H(),n=(r.cur||0)+1;
   app.innerHTML=`<div class="wrap">
@@ -384,7 +385,7 @@ function vHole(){
   bindMap();
   drawMap();hinfo();
 }
-function setMode(m){S.mode=m;if(GM)GM.fit=true;$('#vh').classList.toggle('on',m==='hole');$('#vg').classList.toggle('on',m==='green');drawMap()}
+function setMode(m){S.mode=m;S.zoomV=null;if(GM)GM.fit=true;$('#vh').classList.toggle('on',m==='hole');$('#vg').classList.toggle('on',m==='green');drawMap()}
 
 function hinfo(){
   const r=R(),h=H(),c=calc(h);
@@ -445,7 +446,7 @@ function drawMap(){
   if(useG(H()))return drawMapG();
   const svg=$('#map');if(!svg)return;
   const h=H(),cw=svg.clientWidth||360,ch=svg.clientHeight||480;
-  if(!drag||!VB)VB=vbox(h,cw,ch);
+  if(!drag||!VB)VB=S.zoomV||vbox(h,cw,ch);
   const k=VB.k,g=S.mode==='green';
   svg.setAttribute('viewBox',`${VB.x} ${VB.y} ${VB.w} ${VB.h}`);
   let o=`<rect x="${VB.x}" y="${VB.y}" width="${VB.w}" height="${VB.h}" fill="var(--rough)"/>`;
@@ -560,6 +561,7 @@ window.addEventListener('pointermove',e=>{
   drag.moved=true;e.preventDefault();moveTo(e);
 },{passive:false});
 function afterDrop(i){
+  S.zoomV=null;
   const h=H(),r=R();S.sel=null;const s=h.shots[i],hz=i>0&&hazAt(s,h),p=h.shots[i-1];
   if(p&&!p.tgt&&p.lie!=='green')p.tgt=defT(h,i-1);
   if(hz==='water'){p.pen=Math.max(1,p.pen||0);const D=dist(p,s),ux=(p.x-s.x)/(D||1),uy=(p.y-s.y)/(D||1);let t=0;while(t<D&&hazAt({x:s.x+ux*t,y:s.y+uy*t},h)==='water')t+=1;t=Math.min(D,t+2);s.x+=ux*t;s.y+=uy*t;s.lie=guess(s,h);
@@ -573,7 +575,7 @@ function afterDrop(i){
 function endDrag(e){
   if(!drag||e.pointerId!==drag.id)return;
   const d=drag,r=R();drag=null;$('#tip').hidden=true;
-  if(d.k==='t'||d.k==='pin'){persist(r);drawMap();hinfo()}
+  if(d.k==='t'||d.k==='pin'){S.zoomV=d.k==='t'&&d.zoomed?VB:null;persist(r);drawMap();hinfo()}
   else if(!d.moved){S.sel=S.sel===+d.k?null:+d.k;persist(r);drawMap();hinfo()}
   else afterDrop(+d.k);
 }
@@ -786,7 +788,7 @@ function drawMapG(){
     GM.tm=new google.maps.Marker({map,draggable:true,zIndex:8});
     GM.tm.addListener('dragstart',e=>{const h=H();drag={k:'t',id:'g',ti:activeT(h)};S.note='';zoomGAt(isLineT(h,drag.ti)?70:44,tgt(h,drag.ti))});
     GM.tm.addListener('drag',e=>{if(!drag||drag.ti==null)return;const h=H();h.shots[drag.ti].tgt=fromLL(h,e.latLng);updLinesG();gTip(e.latLng)});
-    GM.tm.addListener('dragend',()=>{drag=null;$('#tip').hidden=true;persist(R());hinfo();updLinesG();GM.fit=true;fitG();GM.fit=false});
+    GM.tm.addListener('dragend',()=>{drag=null;$('#tip').hidden=true;persist(R());hinfo();updLinesG()});
     GM.pin=new google.maps.Marker({map,draggable:true,icon:flagIcon(),zIndex:5});
     GM.pin.addListener('dragstart',()=>{drag={k:'pin',id:'g'};S.note='';zoomGAt(44,H().pin)});
     GM.pin.addListener('drag',e=>{const h=H();h.pin=fromLL(h,e.latLng);updLinesG();gTip(e.latLng);const t2=$('#t2p');if(t2)t2.textContent=Math.round(dist(h.shots[0],h.pin))});
