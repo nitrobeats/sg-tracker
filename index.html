@@ -536,11 +536,31 @@ function zoomAtFinger(e,W,pt){
   const svg=$('#map'),rc=svg.getBoundingClientRect(),k=W/rc.width;
   VB={x:pt.x-(e.clientX-rc.left)*k,y:-pt.y-(e.clientY-rc.top)*k,w:W,h:rc.height*k,k};drawMap();
 }
+function mapRect(){return(useG(H())?$('#gmap'):$('#map')).getBoundingClientRect()}
+function zoomCenter(W,pt){
+  if(useG(H())){if(!GM)return;const ll=toLL(H(),pt),cw=$('#gmap').clientWidth,cl=Math.cos(ll.lat*Math.PI/180);
+    GM.map.setZoom(Math.max(15,Math.min(21,Math.round(Math.log2(156543.03*cl*cw/(W*0.9144))))));GM.map.setCenter(ll);return}
+  const rc=mapRect(),k=W/rc.width;VB={x:pt.x-W/2,y:-pt.y-rc.height*k/2,w:W,h:rc.height*k,k};drawMap();
+}
+function panView(dx,dy){if(useG(H())){GM&&GM.map.panBy(dx,dy);return}VB={...VB,x:VB.x+dx*VB.k,y:VB.y+dy*VB.k};drawMap()}
+function relKeep(){const rc=mapRect(),m=drag.m,M=44;let dx=0,dy=0;
+  if(m.x<rc.left+M)dx=m.x-(rc.left+M);else if(m.x>rc.right-M)dx=m.x-(rc.right-M);
+  if(m.y<rc.top+M+40)dy=m.y-(rc.top+M+40);else if(m.y>rc.bottom-M)dy=m.y-(rc.bottom-M);
+  if(dx||dy){panView(dx,dy);m.x-=dx;m.y-=dy}}
+function relSet(){const h=H(),p=toYd({clientX:drag.m.x,clientY:drag.m.y});
+  if(drag.k==='t')h.shots[drag.ti].tgt=p;else{h.pin=p;const t2=$('#t2p');if(t2)t2.textContent=Math.round(dist(h.shots[0],h.pin))}
+  drawMap();tip({clientX:drag.m.x,clientY:drag.m.y})}
+function relLoop(){if(!drag||!drag.m)return;if(drag.edge){drag.m.x+=drag.edge[0]*6;drag.m.y+=drag.edge[1]*6;relKeep();relSet()}requestAnimationFrame(relLoop)}
 function moveTo(e0){
   const h=H(),e=e0; // finger offset disabled for now
-  if(!drag.zoomed&&(drag.k==='pin'||drag.k==='t')){drag.zoomed=true;const pt=drag.k==='pin'?h.pin:tgt(h,drag.ti);zoomAtFinger(e,dragZoomW(h,drag.k),pt)}
+  if(drag.k==='pin'||drag.k==='t'){
+    const rc=mapRect();
+    if(!drag.m){zoomCenter(dragZoomW(h,drag.k),drag.k==='pin'?h.pin:tgt(h,drag.ti));drag.zoomed=true;
+      drag.m={x:rc.left+rc.width/2,y:rc.top+rc.height/2};drag.f={x:e0.clientX,y:e0.clientY};requestAnimationFrame(relLoop)}
+    else{drag.m.x+=e0.clientX-drag.f.x;drag.m.y+=e0.clientY-drag.f.y;drag.f={x:e0.clientX,y:e0.clientY}}
+    const E=30;drag.edge=[e0.clientX<rc.left+E?-1:e0.clientX>rc.right-E?1:0,e0.clientY<rc.top+E?-1:e0.clientY>rc.bottom-E?1:0];if(!drag.edge[0]&&!drag.edge[1])drag.edge=null;
+    relKeep();relSet();return}
   let p=toYd(e);
-  if(drag.k==='t'){h.shots[drag.ti].tgt=p;drawMap();tip(e);return}
   if(drag.k==='pin')h.pin=p;
   else{const i=+drag.k,s=h.shots[i];s.x=p.x;s.y=p.y;if(i>0)s.lie=guess(p,h);
     if(s.lie==='green'&&S.mode==='hole'&&i===h.shots.length-1&&i>0){zoomGreen(true);p=toYd(e);s.x=p.x;s.y=p.y;s.lie=guess(p,h)}}
