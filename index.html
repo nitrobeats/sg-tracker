@@ -94,6 +94,42 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .help{font-size:14px;color:var(--mute);margin:10px 0 0}
 .hnote{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:light-dark(#fff4d6,#2b2410);border:1px solid light-dark(#f0d48a,#5a4a1a);font-size:15px}
 .hbar .chips button{min-height:40px}
+.hero .ghost{background:transparent;color:#fff;border-color:#ffffff66}
+.dtgo{width:100%;min-height:60px;font-size:20px;margin:6px 0 14px}
+.dtset{display:grid;gap:8px}
+.dtr{display:flex;align-items:center;gap:10px;text-align:left;height:auto;padding:12px 14px;border-radius:14px;font-weight:400}
+.dtr span{display:grid;margin-right:auto}.dtr small{color:var(--mute);font-size:13px}.dtr b{font-size:18px;white-space:nowrap}
+.dte{display:flex;align-items:center;gap:8px;padding:4px 2px}.dte input{width:110px}
+.bagc{padding:4px 0 8px}.bagc button{min-width:48px}.bagc button.on{background:var(--deep);color:#fff;border-color:var(--deep)}
+.dtsr{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.dtsr span{margin-right:auto}
+.play.dtp{background:var(--bg);color:var(--ink)}
+.dtmain{flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.dthd{position:absolute;left:0;right:0;text-align:center;transition:top .45s ease,transform .45s ease;line-height:1}
+.dthd.intro{top:50%;transform:translateY(-55%)}
+.dthd.up{top:14px;transform:none}
+.dtt{font-weight:800;font-stretch:112%;transition:font-size .45s ease}
+.dthd.intro .dtt{font-size:min(34vw,240px)}.dthd.intro.tee .dtt{font-size:min(19vw,140px)}.dthd.intro.tee .dtsub{font-size:min(14vw,90px);color:var(--ink)}.dthd.intro .dtsub{font-size:min(10vw,64px);font-weight:700;margin-top:6px}
+.dthd.up .dtt{font-size:44px}.dthd.up .dtsub{font-size:20px;font-weight:700;margin-top:2px}
+.dthd .dtsub{transition:font-size .45s ease;color:var(--mute)}
+.dtro{font-size:22px;font-weight:700;margin-top:10px;color:var(--deep);min-height:1.2em}
+:root[data-theme=dark] .dtro{color:#7fe0a8}
+.dtin{position:absolute;left:0;right:0;top:150px;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:0 12px 12px;transition:opacity .3s ease}
+.dtin.hid{opacity:0;pointer-events:none}
+.dtg{display:flex;align-items:center;gap:8px;width:100%;max-width:460px}
+.dtv{display:grid;justify-items:center;gap:4px;font-size:12px;color:var(--mute)}
+.dtv button,.dth2 button{width:52px;min-height:52px;padding:0;font-size:26px;border-radius:14px}
+#dtsvg{flex:1;max-height:min(60vh,420px);touch-action:none;cursor:crosshair}
+#dtline{width:100%;max-width:460px;touch-action:none;cursor:pointer}
+.dbg{fill:var(--gr)}.drg{fill:none;stroke:#0e1a1340}.dax{stroke:#0e1a13aa;stroke-width:1.2}.dtg0{fill:#0e1a13}
+.dbl{fill:#fff;stroke:#0e1a13;stroke-width:2.5}.dlb{font:600 8px Archivo,sans-serif;fill:#0e1a13aa}.dlb2{font:600 9px Archivo,sans-serif;fill:var(--mute)}
+.dfw{fill:var(--fw);opacity:.6}
+.dth2{display:flex;align-items:center;gap:16px;color:var(--mute);font-size:13px}
+.dtyd{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700}.dtyd input{width:150px;font-size:26px;text-align:center;min-height:56px}
+.dtyd input.need{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.dtn{margin:0 auto;color:#cfe3d6;font-size:14px}
+.dtm{position:absolute;inset:0;background:#0008;display:grid;place-items:center;z-index:20}
+.dtmc{background:var(--bg);color:var(--ink);border-radius:16px;padding:18px;width:min(320px,90%);display:grid;gap:6px}.dtmc b{font-size:20px}.dtmc p{margin:0;color:var(--mute);font-size:14px}.dtmc .row button{flex:1}
+
 .hml{position:absolute;left:0;top:0}
 .hm{position:absolute;left:0;top:0;touch-action:none;cursor:grab}
 .hm::before{content:"";position:absolute;left:-22px;top:-22px;width:44px;height:44px}
@@ -364,17 +400,17 @@ $('#home').addEventListener('click',e=>{e.preventDefault();go('rounds')});
 
 function render(){
   document.querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===S.view));
-  document.body.classList.toggle('playing',S.view==='hole');if(S.view!=='hole')document.body.classList.remove('putting');
-  ({rounds:vRounds,new:vNew,hole:vHole,summary:vSummary,stats:vStats}[S.view]||vRounds)();
+  document.body.classList.toggle('playing',S.view==='hole'||S.view==='dtplay');if(S.view!=='hole')document.body.classList.remove('putting');
+  ({rounds:vRounds,new:vNew,hole:vHole,summary:vSummary,stats:vStats,dt:vDT,dtplay:vDTPlay}[S.view]||vRounds)();
 }
 
 /* ---------- rounds list ---------- */
 function vRounds(){
   const list=rounds.map(r=>{const c=roundCalc(r);const sc=c.played?c.strokes-c.par:null;
     return`<button class="rc" data-r="${esc(r.id)}"><b>${esc(r.course||'Untitled course')}</b><span class="big ${cls(c.tot)}">${c.played?f2(c.tot):'–'}</span><small>${esc(r.date)} · ${c.played}/${r.holes.length} holes${sc!=null?` · ${c.strokes} (${sc>0?'+':''}${sc===0?'E':sc})`:''}</small></button>`}).join('');
-  app.innerHTML=`<section class="hero"><div class="wrap"><h1>Strokes gained, shot by shot</h1><p>Drag each shot onto the hole. The distance to the pin updates as you drag, and every shot is scored against an approximate PGA Tour baseline.</p><button class="pri" id="nb">Start a round</button></div></section>
+  app.innerHTML=`<section class="hero"><div class="wrap"><h1>Strokes gained, shot by shot</h1><p>Drag each shot onto the hole. The distance to the pin updates as you drag, and every shot is scored against an approximate PGA Tour baseline.</p><div class="row" style="margin-top:0"><button class="pri" id="nb">Start a round</button><button id="dtb" class="ghost">Dispersion testing</button></div></div></section>
   <div class="wrap"><h2>Your rounds</h2>${rounds.length?`<div class="cards">${list}</div>`:`<p class="note">No rounds yet.</p>`}${rounds.some(r=>r.id==='demo-dunes-72')?'':`<div class="row"><button id="smp">Load demo round (72 at the Dunes)</button></div>`}</div>`;
-  $('#nb').onclick=()=>go('new');
+  $('#nb').onclick=()=>go('new');$('#dtb').onclick=()=>{dtTab.t='play';go('dt')};
   if($('#smp'))$('#smp').onclick=()=>{try{const r=JSON.parse($('#demo-round').textContent);r.upd=Date.now();rounds.unshift(r);persist(r);S.rid=r.id;go('summary')}catch(e){}};
   app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{S.rid=b.dataset.r;S.mode='hole';go('hole')});
 }
@@ -1067,6 +1103,159 @@ function renderPane(){
       const ang=Math.round(Math.atan2(dx,-dy)*180/Math.PI/5)*5,w=windFor(r,r.cur||0);setWind(r,r.cur||0,ang+screenUp(h),w?w.spd:'M');wc.querySelector('g').setAttribute('transform',`rotate(${ang})`);
       const pn=el.querySelector('.pn');if(pn)pn.textContent=windWords(windRel(h,windFor(r,r.cur||0)))+' · arrow shows where it blows'};
     wc.onpointerdown=e=>{e.preventDefault();wc.setPointerCapture(e.pointerId);set(e);wc.onpointermove=set;wc.onpointerup=wc.onpointercancel=()=>{wc.onpointermove=null;persist(r);renderRail(true)}}}
+}
+
+/* ---------- dispersion testing ---------- */
+const DTK='sgtracker.dt.v1';
+const TEEBAG=['L','S','G','P','9','8','7','6','5','4','H','5W','3','D'];
+const teeName=c=>({'5W':'5 wood','3':'3 wood','D':'Driver','H':'Hybrid'})[c]||clubName(c);
+let DT={set:{min:100,max:250,bag:['4','H','3','D']},sessions:[]};
+try{const x=JSON.parse(localStorage.getItem(DTK)||'null');if(x&&x.set&&Array.isArray(x.sessions))DT=x}catch(e){}
+function dtSave(){try{localStorage.setItem(DTK,JSON.stringify(DT))}catch(e){}}
+let DS=null,dtTimer=null;
+const dtTab={t:'play',edit:null,sess:'all',del:null};
+const sdv=a=>{if(a.length<2)return null;const m=avg(a);return Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/(a.length-1))};
+
+function vDT(){
+  const st=DT.set;
+  const editor=(k,v)=>`<form class="dte" data-f="${k}"><input type="number" inputmode="numeric" min="20" max="350" value="${v}" aria-label="Yards"><span>yds</span><button class="pri">Save</button></form>`;
+  let body='';
+  if(dtTab.t==='play'){
+    body=`<button class="pri dtgo" id="dtStart">Start game</button>
+    <div class="dtset">
+      <button class="dtr" data-e="min"><span>Shortest full-swing club<small>Carry with a full swing of your shortest wedge</small></span><b>${st.min} yds</b></button>
+      ${dtTab.edit==='min'?editor('min',st.min):''}
+      <button class="dtr" data-e="max"><span>Longest club off the ground<small>Carry with your longest club from the fairway</small></span><b>${st.max} yds</b></button>
+      ${dtTab.edit==='max'?editor('max',st.max):''}
+      <button class="dtr" data-e="bag"><span>Tee shot bag<small>Clubs the game asks for on tee shots</small></span><b>${st.bag.map(esc).join(' · ')||'None'}</b></button>
+      ${dtTab.edit==='bag'?`<div class="chips bagc">${TEEBAG.map(c=>`<button data-c="${c}" class="${st.bag.includes(c)?'on':''}" aria-label="${teeName(c)}">${c}</button>`).join('')}</div>`:''}
+    </div>
+    <p class="note">Approach yardages are random between those two carries, never the same twice in a row and spread evenly across the range. About one shot in four is a tee shot with a club from your tee bag.</p>`;
+  } else body=dtResults();
+  app.innerHTML=`<div class="wrap"><h2>Dispersion testing</h2><div class="tabs">${[['play','Play'],['res','Dispersion testing results']].map(([k,l])=>`<button data-dt="${k}" class="${dtTab.t===k?'on':''}">${l}</button>`).join('')}</div>${body}</div>`;
+  app.querySelectorAll('[data-dt]').forEach(b=>b.onclick=()=>{dtTab.t=b.dataset.dt;dtTab.edit=null;vDT()});
+  app.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{dtTab.edit=dtTab.edit===b.dataset.e?null:b.dataset.e;vDT();const i=app.querySelector('.dte input');if(i)i.focus()});
+  app.querySelectorAll('.dte').forEach(f=>f.onsubmit=e=>{e.preventDefault();const k=f.dataset.f,v=Math.round(+f.querySelector('input').value);if(!v)return;
+    if(k==='min')st.min=Math.max(20,Math.min(v,st.max-20));else st.max=Math.min(350,Math.max(v,st.min+20));dtTab.edit=null;dtSave();vDT()});
+  app.querySelectorAll('.bagc [data-c]').forEach(b=>b.onclick=()=>{const c=b.dataset.c,i=st.bag.indexOf(c);if(i>=0)st.bag.splice(i,1);else st.bag.push(c);st.bag.sort((a,b2)=>TEEBAG.indexOf(a)-TEEBAG.indexOf(b2));dtSave();vDT()});
+  if($('#dtStart'))$('#dtStart').onclick=()=>{DS={id:uid(),date:today(),set:JSON.parse(JSON.stringify(st)),shots:[],teeQ:[]};dtNext(true);go('dtplay')};
+  dtBindResults();
+}
+function dtYds(){
+  const {min:lo,max:hi}=DS.set,apps=DS.shots.filter(s=>s.type==='app'),prev=apps.length?apps.at(-1).target:null,gap=hi-lo>40?12:1;
+  const cnt={};apps.forEach(s=>{const b=Math.floor(s.target/10);cnt[b]=(cnt[b]||0)+1});
+  const c=[];for(let y=lo;y<=hi;y++)if(prev==null||Math.abs(y-prev)>=gap)c.push([y,1/(1+(cnt[Math.floor(y/10)]||0))]);
+  let t=Math.random()*c.reduce((a,x)=>a+x[1],0);for(const [y,w] of c){if((t-=w)<=0)return y}return c.at(-1)[0];
+}
+function dtNext(first){
+  const last=DS.shots.at(-1),bag=DS.set.bag;
+  const tee=!first&&bag.length&&!(last&&last.type==='tee')&&Math.random()<0.25;
+  if(tee){if(!DS.teeQ.length)DS.teeQ=bag.slice().sort(()=>Math.random()-.5);DS.cur={type:'tee',club:DS.teeQ.shift(),right:0,dist:null}}
+  else DS.cur={type:'app',target:dtYds(),long:0,right:0};
+  DS.phase='intro';
+}
+function dtFmt(c){
+  const lr=c.right===0?'0 yds':Math.abs(c.right)+' yds '+(c.right<0?'L':'R');
+  if(c.type==='tee')return(c.dist?c.dist+' yds, ':'')+lr;
+  if(!c.long&&!c.right)return'On target';
+  return Math.abs(c.long)+' yds '+(c.long>=0?'+':'−')+', '+lr;
+}
+const dtR=c=>Math.max(12,Math.round(c.target*0.12));
+function vDTPlay(){
+  if(!DS)return go('dt');
+  const c=DS.cur,n=DS.shots.length+1,intro=DS.phase==='intro';
+  const title=c.type==='tee'?'Tee shot':String(c.target),sub=c.type==='tee'?esc(teeName(c.club)):'yds';
+  let inp='';
+  if(c.type==='app'){const R=dtR(c),k=100/R,rings=[R/3,2*R/3,R];
+    inp=`<div class="dtg"><div class="dtv"><button id="dLp" aria-label="One yard longer">+</button><span>Long</span><span>Short</span><button id="dLm" aria-label="One yard shorter">−</button></div>
+      <svg id="dtsvg" viewBox="-110 -110 220 220" role="img" aria-label="Drag to where the ball landed relative to the target">
+        <rect x="-110" y="-110" width="220" height="220" rx="14" class="dbg"/>
+        ${rings.map(v=>`<circle r="${v*k}" class="drg"/><text x="${v*k+3}" y="-3" class="dlb">${Math.round(v)}</text>`).join('')}
+        <line x1="-104" y1="0" x2="104" y2="0" class="dax"/><line x1="0" y1="-104" x2="0" y2="104" class="dax"/>
+        <circle r="5" class="dtg0"/>
+        <g id="dball" transform="translate(${c.right*k} ${-c.long*k})"><circle r="9" class="dbl"/></g>
+      </svg></div>
+      <div class="dth2"><button id="dRm" aria-label="One yard left">−</button><span>Left · Right</span><button id="dRp" aria-label="One yard right">+</button></div>`}
+  else inp=`<label class="dtyd"><input id="dtDist" type="number" inputmode="numeric" placeholder="Total yards" value="${c.dist??''}" aria-label="Tee shot yardage"><span>yds</span></label>
+      <svg id="dtline" viewBox="-110 -30 220 60" role="img" aria-label="Drag the ball to how far left or right it finished">
+        ${[-40,-30,-20,-10,0,10,20,30,40].map(v=>`<line x1="${v*2.5}" y1="${v?-8:-16}" x2="${v*2.5}" y2="${v?8:16}" class="dax"/><text x="${v*2.5}" y="26" class="dlb2" text-anchor="middle">${Math.abs(v)}</text>`).join('')}
+        <line x1="-100" y1="0" x2="100" y2="0" class="dax"/>
+        <rect x="-37.5" y="-6" width="75" height="12" rx="6" class="dfw"/>
+        <g id="dball" transform="translate(${c.right*2.5} 0)"><circle r="9" class="dbl"/></g>
+        <text x="-104" y="-16" class="dlb2">L</text><text x="104" y="-16" class="dlb2" text-anchor="end">R</text>
+      </svg>
+      <div class="dth2"><button id="dRm" aria-label="One yard left">−</button><span>Left · Right</span><button id="dRp" aria-label="One yard right">+</button></div>`;
+  app.innerHTML=`<div class="play dtp">
+    <div class="dtmain">
+      <div class="dthd ${intro?'intro':'up'} ${c.type==='tee'?'tee':''}" id="dthd"><div class="dtt">${title}</div><div class="dtsub">${sub}</div><div class="dtro" id="dtro">${intro?'':esc(dtFmt(c))}</div></div>
+      <div class="dtin ${intro?'hid':''}">${inp}</div>
+    </div>
+    <div class="bar"><div class="br2"><button id="dtLeave">Leave game</button><span class="dtn">Shot ${n}</span><button id="dtNx" class="hol">Next shot</button></div></div>
+    <div class="dtm" id="dtm" hidden><div class="dtmc"><b>Finish session?</b><p>${DS.shots.length} shot${DS.shots.length===1?'':'s'} recorded. The shot on screen isn't saved until you press Next shot.</p><div class="row"><button id="dtNo">No</button><button id="dtYes" class="pri">Yes</button></div></div></div>
+  </div>`;
+  const upd=()=>{const ro=$('#dtro');if(ro)ro.textContent=dtFmt(c);const b=$('#dball');if(!b)return;
+    if(c.type==='app'){const k=100/dtR(c);b.setAttribute('transform',`translate(${c.right*k} ${-c.long*k})`)}else b.setAttribute('transform',`translate(${c.right*2.5} 0)`)};
+  clearTimeout(dtTimer);
+  if(intro){dtTimer=setTimeout(()=>{DS.phase='input';$('#dthd').classList.replace('intro','up');$('.dtin').classList.remove('hid');upd()},2000);
+    $('#dthd').onclick=()=>{clearTimeout(dtTimer);DS.phase='input';$('#dthd').classList.replace('intro','up');$('.dtin').classList.remove('hid');upd()}}
+  const step=(k,d)=>{if(k==='l'){const R=dtR(c);c.long=Math.max(-R,Math.min(R,c.long+d))}else{const R=c.type==='app'?dtR(c):40;c.right=Math.max(-R,Math.min(R,c.right+d))}upd()};
+  [['#dLp','l',1],['#dLm','l',-1],['#dRp','r',1],['#dRm','r',-1]].forEach(([id,k,d])=>{const b=$(id);if(b)b.onclick=()=>step(k,d)});
+  const svg=$('#dtsvg')||$('#dtline');
+  if(svg){const set=e=>{const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+      if(c.type==='app'){const R=dtR(c),k=100/R;c.right=Math.max(-R,Math.min(R,Math.round(p.x/k)));c.long=Math.max(-R,Math.min(R,Math.round(-p.y/k)))}
+      else c.right=Math.max(-40,Math.min(40,Math.round(p.x/2.5)));upd()};
+    svg.onpointerdown=e=>{e.preventDefault();svg.setPointerCapture(e.pointerId);set(e);svg.onpointermove=set};
+    svg.onpointerup=svg.onpointercancel=()=>{svg.onpointermove=null}}
+  const di=$('#dtDist');if(di)di.oninput=()=>{const v=Math.round(+di.value);c.dist=v>0?v:null;$('#dtro').textContent=dtFmt(c)};
+  $('#dtNx').onclick=()=>{
+    if(DS.phase==='intro')return;
+    if(c.type==='tee'&&!c.dist){const d=$('#dtDist');d.classList.add('need');d.focus();return}
+    DS.shots.push(c.type==='app'?{type:'app',target:c.target,long:c.long,right:c.right}:{type:'tee',club:c.club,dist:c.dist,right:c.right});
+    dtStore();dtNext();vDTPlay()};
+  $('#dtLeave').onclick=()=>{$('#dtm').hidden=false};
+  $('#dtNo').onclick=()=>{$('#dtm').hidden=true};
+  $('#dtYes').onclick=()=>{clearTimeout(dtTimer);dtStore();DS=null;dtTab.t='res';dtTab.sess='all';go('dt')};
+}
+function dtStore(){if(!DS||!DS.shots.length)return;const rec={id:DS.id,date:DS.date,set:DS.set,shots:DS.shots};const i=DT.sessions.findIndex(s=>s.id===DS.id);if(i>=0)DT.sessions[i]=rec;else DT.sessions.unshift(rec);dtSave()}
+function dtResults(){
+  const ss=DT.sessions;if(!ss.length)return'<p class="note">No sessions yet. Play a round of dispersion testing and your results will collect here.</p>';
+  const use=dtTab.sess==='all'?ss:ss.filter(s=>s.id===dtTab.sess);const sh=use.flatMap(s=>s.shots);
+  const ap=sh.filter(s=>s.type==='app'),te=sh.filter(s=>s.type==='tee');
+  const conf=n=>n>1?'±'+Math.round(100/Math.sqrt(2*(n-1)))+'%':'–';
+  let o=`<div class="chips bins" id="dtss"><button data-s="all" class="${dtTab.sess==='all'?'on':''}">All sessions</button>${ss.map(s=>`<button data-s="${esc(s.id)}" class="${dtTab.sess===s.id?'on':''}">${esc(s.date)} · ${s.shots.length}</button>`).join('')}</div>`;
+  o+='<h3>Approach shots</h3>';
+  if(ap.length<2)o+='<p class="note">Not enough approach shots yet.</p>';
+  else{const rL=ap.map(s=>s.right/s.target),rD=ap.map(s=>s.long/s.target),bL=avg(rL),bD=avg(rD),sL=sdv(rL),sD=sdv(rD);
+    const zbig=ap.filter((s,i)=>Math.abs((rL[i]-bL)/sL)>2.5||Math.abs((rD[i]-bD)/sD)>2.5).length;
+    const at=d=>`±${(sL*d).toFixed(1)} L/R · ±${(sD*d).toFixed(1)} long/short`;
+    const N=150,K=100/25,pts=ap.map(s=>[s.right/s.target*N,s.long/s.target*N]);
+    o+=tiles([['Shots',String(ap.length)],['Left/right spread',(sL*100).toFixed(1)+'% of distance'],['Long/short spread',(sD*100).toFixed(1)+'% of distance'],['Average miss',`${(Math.abs(bD)*N).toFixed(1)} yds ${bD>=0?'long':'short'}, ${(Math.abs(bL)*N).toFixed(1)} ${bL>=0?'R':'L'} at 150`],['Big misses (2.5× spread)',pct(zbig,ap.length)],['Estimate accuracy',conf(ap.length)]]);
+    o+=`<div class="figw"><svg viewBox="-110 -110 220 220" class="fig" role="img" aria-label="Approach dispersion scaled to 150 yards">
+      <rect x="-110" y="-110" width="220" height="220" fill="var(--gr)"/>
+      ${[10,20].map(v=>`<circle r="${v*K}" fill="none" stroke="#0e1a1333"/><text x="${v*K+2}" y="-2" class="lab2">${v} yds</text>`).join('')}
+      <line x1="-110" y1="0" x2="110" y2="0" stroke="#0e1a1333"/><line x1="0" y1="-110" x2="0" y2="110" stroke="#0e1a1333"/>
+      <ellipse cx="${bL*N*K}" cy="${-bD*N*K}" rx="${sL*N*K}" ry="${sD*N*K}" fill="none" stroke="var(--deep)" stroke-width="1.5"/>
+      <ellipse cx="${bL*N*K}" cy="${-bD*N*K}" rx="${2*sL*N*K}" ry="${2*sD*N*K}" fill="none" stroke="var(--deep)" stroke-dasharray="3 3"/>
+      ${pts.map(([x,y])=>`<circle cx="${Math.max(-106,Math.min(106,x*K)).toFixed(1)}" cy="${Math.max(-106,Math.min(106,-y*K)).toFixed(1)}" r="2.6" class="dot"/>`).join('')}
+      <text x="0" y="-98" class="lab dk" text-anchor="middle">Long</text><text x="0" y="104" class="lab dk" text-anchor="middle">Short</text></svg></div>
+      <table><thead><tr><th>Distance</th><th>Typical spread (1 SD)</th></tr></thead><tbody>${[100,150,200,250].filter(d=>d>=DT.set.min-10&&d<=DT.set.max+10).map(d=>`<tr><td>${d} yds</td><td>${at(d)} yds</td></tr>`).join('')}</tbody></table>
+      <p class="note">Every shot is scaled to a 150-yard equivalent, since spread grows with distance. The solid ellipse holds about 4 in 10 shots, and the dashed one about 9 in 10.</p>`}
+  o+='<h3>Tee shots</h3>';
+  if(!te.length)o+='<p class="note">No tee shots yet.</p>';
+  else{const clubs=TEEBAG.filter(c=>te.some(s=>s.club===c)).reverse();
+    o+=`<div class="scroll"><table><thead><tr><th>Club</th><th>Shots</th><th>Avg yds</th><th>Yds spread</th><th>Avg miss</th><th>L/R spread</th><th>In 30-yd fairway</th></tr></thead><tbody>${clubs.map(c=>{const a=te.filter(s=>s.club===c),r=a.map(s=>s.right),b=avg(r),sd=sdv(r),dd=sdv(a.map(s=>s.dist));
+      return`<tr><td>${esc(teeName(c))}</td><td>${a.length}</td><td>${Math.round(avg(a.map(s=>s.dist)))}</td><td>${dd==null?'–':'±'+dd.toFixed(1)}</td><td>${Math.abs(b)<0.5?'Center':n1(Math.abs(b))+' '+(b<0?'L':'R')}</td><td>${sd==null?'–':'±'+sd.toFixed(1)}</td><td>${pct(r.filter(v=>Math.abs(v)<=15).length,a.length)}</td></tr>`}).join('')}</tbody></table></div>
+    <div class="figw"><svg viewBox="-110 -${10+clubs.length*22} 220 ${24+clubs.length*22}" class="fig" role="img" aria-label="Tee shot left and right misses by club">
+      <rect x="-110" y="-${10+clubs.length*22}" width="220" height="${24+clubs.length*22}" fill="var(--rough)"/><rect x="-37.5" y="-${10+clubs.length*22}" width="75" height="${24+clubs.length*22}" fill="var(--fw)"/>
+      ${clubs.map((c,j)=>{const y=-(j+1)*22+4;return`<text x="-106" y="${y+3}" class="lab">${esc(c)}</text>`+te.filter(s=>s.club===c).map(s=>`<circle cx="${Math.max(-100,Math.min(100,s.right*2.5))}" cy="${y}" r="3" class="dot"/>`).join('')}).join('')}
+      <line x1="0" y1="-${10+clubs.length*22}" x2="0" y2="14" stroke="#ff4fd8"/></svg></div>
+    <p class="note">Spread values are one standard deviation. The fairway band is 30 yards wide. Accuracy of the estimates: about ${conf(te.length)} for all tee shots together.</p>`}
+  o+=`<h3>Sessions</h3>${ss.map(s=>`<div class="dtsr"><span>${esc(s.date)} · ${s.shots.filter(x=>x.type==='app').length} approach · ${s.shots.filter(x=>x.type==='tee').length} tee</span><button data-del="${esc(s.id)}">${dtTab.del===s.id?'Tap again to delete':'Delete'}</button></div>`).join('')}`;
+  return o;
+}
+function dtBindResults(){
+  app.querySelectorAll('#dtss [data-s]').forEach(b=>b.onclick=()=>{dtTab.sess=b.dataset.s;vDT()});
+  app.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const id=b.dataset.del;if(dtTab.del!==id){dtTab.del=id;vDT();return}DT.sessions=DT.sessions.filter(s=>s.id!==id);dtTab.del=null;if(dtTab.sess===id)dtTab.sess='all';dtSave();vDT()});
 }
 
 render();
