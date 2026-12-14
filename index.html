@@ -375,11 +375,10 @@ function vHole(){
   </div>
   <div class="mw" id="mw">${useG(h)?'<div id="gslot"></div>':'<svg id="map" role="img" aria-label="Hole diagram with draggable shots and pin"></svg>'}<div id="tip" hidden></div>
     <div class="mtop">${useG(h)&&navigator.geolocation?'<button id="gps">GPS</button>':''}<button id="vh" class="${S.mode==='hole'?'on':''}">Hole</button><button id="vg" class="${S.mode==='green'?'on':''}">Green</button>${h.cid&&COURSES[h.cid]&&COURSES[h.cid].sat&&!useG(h)?`<button id="vs" class="${S.sat?'on':''}">Aerial</button>`:''}</div>
-    <button id="dock" aria-label="Drag a new shot onto the hole"><i></i>Drag shot</button>
     <div class="rail" id="rail"></div><div class="pane" id="pane" hidden></div><div id="putt" hidden></div>
   </div>
   <div id="hinfo"></div>
-  <p class="help">Drag the ball onto the map, or tap the map, to add a shot where the ball came to rest. Drop a ball in the water or past the OB stakes and the penalty is added for you. Drag any ball or the flag to adjust it. Lies are guessed from where you drop the ball, so change them below if needed.</p>
+  <p class="help">Tap the map where the ball came to rest to add a shot, or press and drag to place it exactly. Drop a ball in the water or past the OB stakes and the penalty is added for you. Drag any ball or the flag to adjust it. Lies are guessed from where you drop the ball, so change them below if needed.</p>
   </div>`;
   $('#pv').onclick=()=>{if(r.cur>0){r.cur--;S.sel=null;S.note='';S.mode='hole';persist(r);vHole()}};
   $('#nx').onclick=()=>{if(r.cur<r.holes.length-1){r.cur++;S.sel=null;S.note='';S.mode='hole';persist(r);vHole()}else go('summary')};
@@ -581,7 +580,7 @@ function bindMap(){
     const p=toYd(e);h.shots.push({x:p.x,y:p.y,lie:guess(p,h),pen:0});
     startDrag(e,String(h.shots.length-1),true);moveTo(e);
   };
-  $('#dock').onpointerdown=e=>{
+  if($('#dock'))$('#dock').onpointerdown=e=>{
     const h=H();if(h.holed){h.holed=false}
     const p=toYd(e);h.shots.push({x:p.x,y:p.y,lie:guess(p,h),pen:0});
     startDrag(e,String(h.shots.length-1),true);drag.live=true;moveTo(e);
@@ -858,7 +857,7 @@ function updLinesG(){const h=H(),pts=h.shots.map(s=>toLL(h,s));
   GM.aim.setPath(h.holed?[]:[toLL(h,h.shots.at(-1)),toLL(h,h.pin)]);
 }
 function bindMapG(){
-  $('#dock').onpointerdown=e=>{const h=H();if(!GM||!GM.ov.getProjection())return;if(h.holed)h.holed=false;
+  if($('#dock'))$('#dock').onpointerdown=e=>{const h=H();if(!GM||!GM.ov.getProjection())return;if(h.holed)h.holed=false;
     const p=gPx(e);h.shots.push({x:p.x,y:p.y,lie:guess(p,h),pen:0});startDrag(e,String(h.shots.length-1),true);drag.live=true;moveTo(e)};
   const g=$('#gps');if(g)g.onclick=()=>{g.textContent='Locating…';
     navigator.geolocation.getCurrentPosition(pos=>{g.textContent='GPS';const h=H();const p=fromLL(h,{lat:pos.coords.latitude,lng:pos.coords.longitude});
