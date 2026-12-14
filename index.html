@@ -1160,13 +1160,15 @@ function dtFmt(c){
   if(!c.long&&!c.right)return'On target';
   return Math.abs(c.long)+' yds '+(c.long>=0?'+':'−')+', '+lr;
 }
-const dtR=c=>Math.max(12,Math.round(c.target*0.12));
+const dtR0=c=>Math.max(12,Math.round(c.target*0.12));
+const dtR=c=>Math.max(dtR0(c),Math.ceil(Math.max(Math.abs(c.long||0),Math.abs(c.right||0))*1.15));
+const dtL=c=>Math.max(40,Math.ceil(Math.abs(c.right||0)/10)*10+10);
 function vDTPlay(){
   if(!DS)return go('dt');
-  const c=DS.cur,n=DS.shots.length+1,intro=DS.phase==='intro';
+  const c=DS.cur,n=DS.shots.length+1,intro=DS.phase==='intro';c.R=c.type==='app'?dtR(c):dtL(c);
   const title=c.type==='tee'?'Tee shot':String(c.target),sub=c.type==='tee'?esc(teeName(c.club)):'yds';
   let inp='';
-  if(c.type==='app'){const R=dtR(c),k=100/R,rings=[R/3,2*R/3,R];
+  if(c.type==='app'){const R=c.R,k=100/R,rings=[R/3,2*R/3,R];
     inp=`<div class="dtg"><div class="dtv"><button id="dLp" aria-label="One yard longer">+</button><span>Long</span><span>Short</span><button id="dLm" aria-label="One yard shorter">−</button></div>
       <svg id="dtsvg" viewBox="-110 -110 220 220" role="img" aria-label="Drag to where the ball landed relative to the target">
         <rect x="-110" y="-110" width="220" height="220" rx="14" class="dbg"/>
@@ -1178,10 +1180,10 @@ function vDTPlay(){
       <div class="dth2"><button id="dRm" aria-label="One yard left">−</button><span>Left · Right</span><button id="dRp" aria-label="One yard right">+</button></div>`}
   else inp=`<label class="dtyd"><input id="dtDist" type="number" inputmode="numeric" placeholder="Total yards" value="${c.dist??''}" aria-label="Tee shot yardage"><span>yds</span></label>
       <svg id="dtline" viewBox="-110 -30 220 60" role="img" aria-label="Drag the ball to how far left or right it finished">
-        ${[-40,-30,-20,-10,0,10,20,30,40].map(v=>`<line x1="${v*2.5}" y1="${v?-8:-16}" x2="${v*2.5}" y2="${v?8:16}" class="dax"/><text x="${v*2.5}" y="26" class="dlb2" text-anchor="middle">${Math.abs(v)}</text>`).join('')}
+        ${(()=>{const L=c.R,st=L>60?20:10,a=[];for(let v=-L;v<=L;v+=st)a.push(v);return a})().map(v=>`<line x1="${v*100/c.R}" y1="${v?-8:-16}" x2="${v*100/c.R}" y2="${v?8:16}" class="dax"/><text x="${v*100/c.R}" y="26" class="dlb2" text-anchor="middle">${Math.abs(v)}</text>`).join('')}
         <line x1="-100" y1="0" x2="100" y2="0" class="dax"/>
-        <rect x="-37.5" y="-6" width="75" height="12" rx="6" class="dfw"/>
-        <g id="dball" transform="translate(${c.right*2.5} 0)"><circle r="9" class="dbl"/></g>
+        <rect x="${-15*100/c.R}" y="-6" width="${30*100/c.R}" height="12" rx="6" class="dfw"/>
+        <g id="dball" transform="translate(${c.right*100/c.R} 0)"><circle r="9" class="dbl"/></g>
         <text x="-104" y="-16" class="dlb2">L</text><text x="104" y="-16" class="dlb2" text-anchor="end">R</text>
       </svg>
       <div class="dth2"><button id="dRm" aria-label="One yard left">−</button><span>Left · Right</span><button id="dRp" aria-label="One yard right">+</button></div>`;
@@ -1194,16 +1196,16 @@ function vDTPlay(){
     <div class="dtm" id="dtm" hidden><div class="dtmc"><b>Finish session?</b><p>${DS.shots.length} shot${DS.shots.length===1?'':'s'} recorded. The shot on screen isn't saved until you press Next shot.</p><div class="row"><button id="dtNo">No</button><button id="dtYes" class="pri">Yes</button></div></div></div>
   </div>`;
   const upd=()=>{const ro=$('#dtro');if(ro)ro.textContent=dtFmt(c);const b=$('#dball');if(!b)return;
-    if(c.type==='app'){const k=100/dtR(c);b.setAttribute('transform',`translate(${c.right*k} ${-c.long*k})`)}else b.setAttribute('transform',`translate(${c.right*2.5} 0)`)};
+    if(c.type==='app'){const k=100/c.R;b.setAttribute('transform',`translate(${c.right*k} ${-c.long*k})`)}else b.setAttribute('transform',`translate(${c.right*100/c.R} 0)`)};
   clearTimeout(dtTimer);
   if(intro){dtTimer=setTimeout(()=>{DS.phase='input';$('#dthd').classList.replace('intro','up');$('.dtin').classList.remove('hid');upd()},2000);
     $('#dthd').onclick=()=>{clearTimeout(dtTimer);DS.phase='input';$('#dthd').classList.replace('intro','up');$('.dtin').classList.remove('hid');upd()}}
-  const step=(k,d)=>{if(k==='l'){const R=dtR(c);c.long=Math.max(-R,Math.min(R,c.long+d))}else{const R=c.type==='app'?dtR(c):40;c.right=Math.max(-R,Math.min(R,c.right+d))}upd()};
+  const step=(k,d)=>{if(k==='l')c.long+=d;else c.right+=d;if(Math.max(Math.abs(c.long||0),Math.abs(c.right))>c.R){const ae=document.activeElement&&document.activeElement.id;vDTPlay();if(ae&&$('#'+ae))$('#'+ae).focus()}else upd()};
   [['#dLp','l',1],['#dLm','l',-1],['#dRp','r',1],['#dRm','r',-1]].forEach(([id,k,d])=>{const b=$(id);if(b)b.onclick=()=>step(k,d)});
   const svg=$('#dtsvg')||$('#dtline');
   if(svg){const set=e=>{const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
-      if(c.type==='app'){const R=dtR(c),k=100/R;c.right=Math.max(-R,Math.min(R,Math.round(p.x/k)));c.long=Math.max(-R,Math.min(R,Math.round(-p.y/k)))}
-      else c.right=Math.max(-40,Math.min(40,Math.round(p.x/2.5)));upd()};
+      if(c.type==='app'){const R=c.R,k=100/R;c.right=Math.max(-R,Math.min(R,Math.round(p.x/k)));c.long=Math.max(-R,Math.min(R,Math.round(-p.y/k)))}
+      else{const L=c.R;c.right=Math.max(-L,Math.min(L,Math.round(p.x*L/100)))}upd()};
     svg.onpointerdown=e=>{e.preventDefault();svg.setPointerCapture(e.pointerId);set(e);svg.onpointermove=set};
     svg.onpointerup=svg.onpointercancel=()=>{svg.onpointermove=null}}
   const di=$('#dtDist');if(di)di.oninput=()=>{const v=Math.round(+di.value);c.dist=v>0?v:null;$('#dtro').textContent=dtFmt(c)};
