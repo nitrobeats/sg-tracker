@@ -417,20 +417,26 @@ function hinfo(){
 
 /* ---------- map ---------- */
 let VB=null,drag=null;
+function fieldPts(h){
+  const n=h.shots.length,ai=activeT(h)!=null?activeT(h):(S.sel!=null&&S.sel<n?S.sel:n-1),b=h.shots[ai];
+  const P=[b,h.pin];const t=ai!=null&&h.shots[ai].lie!=='green'?tgt(h,ai):null;if(t)P.push(t);
+  if(h.cid)geo(h).line.forEach(([x,y])=>{if(y>b.y+5)P.push({x,y})});
+  return P;
+}
 function vbox(h,cw,ch){
   let cx,cy,w,hh;
   if(S.mode==='green'){const W=44,s=Math.min(cw/W,ch/W);w=cw/s;hh=ch/s;cx=h.cid?h.pin.x:h.pin.x*.5;cy=h.cid?h.pin.y:(h.len+h.pin.y)/2}
   else if(h.cid){
-    const G=geo(h),P=[...G.line.map(([x,y])=>({x,y})),h.pin,...h.shots];
+    const P=fieldPts(h);
     const xs=P.map(p=>p.x),ys=P.map(p=>p.y);
-    const x0=Math.min(...xs)-32,x1=Math.max(...xs)+32,y0=Math.min(...ys)-14,y1=Math.max(...ys)+26;
+    let x0=Math.min(...xs)-32,x1=Math.max(...xs)+32;if(x1-x0<70){const m=(x0+x1)/2;x0=m-35;x1=m+35}const y0=Math.min(...ys)-14,y1=Math.max(...ys)+26;
     const s0=Math.min(ch/(y1-y0),cw/(x1-x0)),Y0=y0-80/s0,Y1=y1+75/s0;
     const s=Math.min(ch/(Y1-Y0),cw/(x1-x0));w=cw/s;hh=ch/s;cx=(x0+x1)/2;cy=(Y0+Y1)/2;
   }
   else{
-    const ys=[-12,h.len+GRY+10,h.pin.y+12,...h.shots.map(s=>s.y)];
-    const y0=Math.min(...ys)-4,y1=Math.max(...ys)+4;
-    const xm=Math.max(54,Math.abs(h.pin.x)+10,...h.shots.map(s=>Math.abs(s.x)+10));
+    const P=fieldPts(h),ys=[h.len+GRY+10,h.pin.y+12,...P.map(p=>p.y)];
+    const y0=Math.min(...ys)-14,y1=Math.max(...ys)+4;
+    const xm=Math.max(54,...P.map(p=>Math.abs(p.x)+10));
     const s=Math.min(ch/(y1-y0),cw/(2*xm));w=cw/s;hh=ch/s;cx=0;cy=(y0+y1)/2;
   }
   return{x:cx-w/2,y:-(cy+hh/2),w,h:hh,k:w/cw};
@@ -481,7 +487,7 @@ function drawMap(){
       o+=`<line x1="${s.x}" y1="${-s.y}" x2="${ex}" y2="${-ey}" stroke="${M}" stroke-width="${2.5*k}"/><g data-k="t" style="cursor:grab"><circle cx="${t.x}" cy="${-t.y}" r="${22*k}" fill="transparent"/><rect x="${t.x-7*k}" y="${-t.y-7*k}" width="${14*k}" height="${14*k}" fill="${M}" stroke="#fff" stroke-width="${2*k}" transform="rotate(45 ${t.x} ${-t.y})"/></g>`}
     else o+=`<line x1="${s.x}" y1="${-s.y}" x2="${t.x}" y2="${-t.y}" stroke="${M}" stroke-width="${1.5*k}" stroke-dasharray="${4*k} ${4*k}"/><g data-k="t" style="cursor:grab"><circle cx="${t.x}" cy="${-t.y}" r="${22*k}" fill="transparent"/><circle cx="${t.x}" cy="${-t.y}" r="${10*k}" fill="none" stroke="${M}" stroke-width="${3*k}"/><path d="M${t.x-15*k} ${-t.y}h${10*k}M${t.x+5*k} ${-t.y}h${10*k}M${t.x} ${-t.y-15*k}v${10*k}M${t.x} ${-t.y+5*k}v${10*k}" stroke="${M}" stroke-width="${2.5*k}"/></g>`;
   }
-  if(ti!=null){const s=h.shots[ti],t=tgt(h,ti);o+=`<text x="${t.x+14*k}" y="${-t.y+4*k}" font-size="${11*k}" fill="#fff">${Math.round(dist(s,t))} yds</text>`}
+  if(ti!=null){const t=tgt(h,ti);o+=`<text x="${t.x+14*k}" y="${-t.y+4*k}" font-size="${11*k}" fill="#fff">${tLabel(h,ti)}</text>`}
   // balls
   h.shots.forEach((s,i)=>{
     const sel=S.sel===i,d=dist(s,h.pin),x=s.x,y=-s.y,r=(sel?10:8.5)*k;
@@ -514,8 +520,16 @@ function startDrag(e,k,isNew){
   drag={k,id:e.pointerId,x:e.clientX,y:e.clientY,moved:isNew,isNew,ti:k==='t'?activeT(H()):null};S.note='';
   e.preventDefault();
 }
+function dragZoomW(h,k){if(k==='pin')return 44;if(k==='t')return isLineT(h,drag.ti)?70:44;return 0}
+function zoomAtFinger(e,W,pt){
+  if(useG(H())){zoomGAt(W,pt,e);return}
+  const svg=$('#map'),rc=svg.getBoundingClientRect(),k=W/rc.width;
+  VB={x:pt.x-(e.clientX-rc.left)*k,y:-pt.y-(e.clientY-rc.top)*k,w:W,h:rc.height*k,k};drawMap();
+}
 function moveTo(e){
-  const h=H();let p=toYd(e);
+  const h=H();
+  if(!drag.zoomed&&(drag.k==='pin'||drag.k==='t')){drag.zoomed=true;const pt=drag.k==='pin'?h.pin:tgt(h,drag.ti);zoomAtFinger(e,dragZoomW(h,drag.k),pt)}
+  let p=toYd(e);
   if(drag.k==='t'){h.shots[drag.ti].tgt=p;drawMap();tip(e);return}
   if(drag.k==='pin')h.pin=p;
   else{const i=+drag.k,s=h.shots[i];s.x=p.x;s.y=p.y;if(i>0)s.lie=guess(p,h);
@@ -553,6 +567,7 @@ function afterDrop(i){
   if(hz==='ob'){p.pen=Math.max(1,p.pen||0);s.x=p.x;s.y=p.y;s.lie=p.lie;
     S.note=`Shot ${i} went out of bounds: 1 penalty stroke added (stroke and distance). Ball ${i+1} is back where shot ${i} was played.`}
   if(s.lie==='green'&&S.mode==='hole'&&i===h.shots.length-1){S.mode='green';$('#vh').classList.remove('on');$('#vg').classList.add('on');if(GM)GM.fit=true}
+  if(GM)GM.fit=true;
   persist(r);drawMap();hinfo();
 }
 function endDrag(e){
@@ -745,10 +760,17 @@ function ballIcon(n,sel){const svg=`<svg xmlns="http://www.w3.org/2000/svg" widt
 function flagIcon(){const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="26" height="40"><line x1="3" y1="4" x2="3" y2="37" stroke="#fff" stroke-width="2.5"/><path d="M3 4l18 6-18 6z" fill="#e4002b"/><circle cx="3" cy="37" r="3" fill="#0e1a13"/></svg>`;
   return{url:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(svg),anchor:new google.maps.Point(3,37),scaledSize:new google.maps.Size(26,40)}}
 function gTip(latLng){const r=$('#gmap').getBoundingClientRect(),pt=GM.ov.getProjection().fromLatLngToContainerPixel(latLng);tip({clientX:r.left+pt.x,clientY:r.top+pt.y})}
+function zoomGAt(W,pt){
+  if(!GM||!GM.ov.getProjection())return;const h=H(),ll=toLL(h,pt),px=GM.ov.getProjection().fromLatLngToContainerPixel(new google.maps.LatLng(ll.lat,ll.lng));
+  const div=$('#gmap'),cw=div.clientWidth,ch=div.clientHeight,cl=Math.cos(ll.lat*Math.PI/180);
+  const z=Math.max(15,Math.min(21,Math.round(Math.log2(156543.03*cl*cw/(W*0.9144))))),mpp=156543.03*cl/2**z;
+  const dx=(cw/2-px.x)*mpp,dy=(ch/2-px.y)*mpp;
+  GM.map.setZoom(z);GM.map.setCenter({lat:ll.lat-dy/110574,lng:ll.lng+dx/(111320*cl)});
+}
 function fitG(){
   const h=H(),b=new google.maps.LatLngBounds();
   if(S.mode==='green'){[[-22,-22],[22,22]].forEach(([dx,dy])=>b.extend(toLL(h,{x:h.pin.x+dx,y:h.pin.y+dy})))}
-  else{geo(h).line.forEach(([x,y])=>b.extend(toLL(h,{x,y})));b.extend(toLL(h,h.pin));h.shots.forEach(s=>b.extend(toLL(h,s)))}
+  else{const P=fieldPts(h),bl=P[0];P.forEach(p=>b.extend(toLL(h,p)));b.extend(toLL(h,{x:bl.x,y:bl.y-14}))}
   GM.map.fitBounds(b,{top:60,bottom:70,left:24,right:24});
 }
 function drawMapG(){
@@ -762,13 +784,13 @@ function drawMapG(){
     map.addListener('click',e=>{const h=H();if(h.holed)return;const p=fromLL(h,e.latLng);h.shots.push({x:p.x,y:p.y,lie:guess(p,h),pen:0});afterDrop(h.shots.length-1)});
     GM.tl=new google.maps.Polyline({map,strokeColor:'#ff4fd8',strokeOpacity:1,strokeWeight:3});
     GM.tm=new google.maps.Marker({map,draggable:true,zIndex:8});
-    GM.tm.addListener('dragstart',()=>{drag={k:'t',id:'g',ti:activeT(H())};S.note=''});
+    GM.tm.addListener('dragstart',e=>{const h=H();drag={k:'t',id:'g',ti:activeT(h)};S.note='';zoomGAt(isLineT(h,drag.ti)?70:44,tgt(h,drag.ti))});
     GM.tm.addListener('drag',e=>{if(!drag||drag.ti==null)return;const h=H();h.shots[drag.ti].tgt=fromLL(h,e.latLng);updLinesG();gTip(e.latLng)});
-    GM.tm.addListener('dragend',()=>{drag=null;$('#tip').hidden=true;persist(R());hinfo();updLinesG()});
+    GM.tm.addListener('dragend',()=>{drag=null;$('#tip').hidden=true;persist(R());hinfo();updLinesG();GM.fit=true;fitG();GM.fit=false});
     GM.pin=new google.maps.Marker({map,draggable:true,icon:flagIcon(),zIndex:5});
-    GM.pin.addListener('dragstart',()=>{drag={k:'pin',id:'g'};S.note=''});
+    GM.pin.addListener('dragstart',()=>{drag={k:'pin',id:'g'};S.note='';zoomGAt(44,H().pin)});
     GM.pin.addListener('drag',e=>{const h=H();h.pin=fromLL(h,e.latLng);updLinesG();gTip(e.latLng);const t2=$('#t2p');if(t2)t2.textContent=Math.round(dist(h.shots[0],h.pin))});
-    GM.pin.addListener('dragend',()=>{drag=null;$('#tip').hidden=true;persist(R());hinfo();updLinesG()});
+    GM.pin.addListener('dragend',()=>{drag=null;$('#tip').hidden=true;persist(R());hinfo();updLinesG();GM.fit=true;fitG();GM.fit=false});
   }
   if(GM.mk.length!==h.shots.length){
     GM.mk.forEach(m=>m.setMap(null));
@@ -791,7 +813,7 @@ function updLinesG(){const h=H(),pts=h.shots.map(s=>toLL(h,s));
   if(ti==null){GM.tl.setPath([]);GM.tm.setVisible(false)}
   else{const s=h.shots[ti],t=tgt(h,ti),ln=isLineT(h,ti);let e=t;if(ln){const d=dist(s,t)||1,D=Math.max(d+60,330);e={x:s.x+(t.x-s.x)/d*D,y:s.y+(t.y-s.y)/d*D}}
     GM.tl.setOptions({strokeWeight:ln?3:1.5});GM.tl.setPath([toLL(h,s),toLL(h,e)]);GM.tm.setVisible(true);if(!drag||drag.k!=='t')GM.tm.setPosition(toLL(h,t));if(GM.tmLine!==ln){GM.tmLine=ln;GM.tm.setIcon(tIcon(ln))}
-    GM.tm.setLabel({text:Math.round(dist(s,t))+' yds',color:'#ffffff',fontSize:'12px',fontWeight:'700'})}if(h.holed)pts.push(toLL(h,h.pin));GM.path.setPath(pts);
+    GM.tm.setLabel({text:tLabel(h,ti),color:'#ffffff',fontSize:'12px',fontWeight:'700'})}if(h.holed)pts.push(toLL(h,h.pin));GM.path.setPath(pts);
   GM.aim.setPath(h.holed?[]:[toLL(h,h.shots.at(-1)),toLL(h,h.pin)]);
   if(drag&&drag.id!=='g'){GM.mk.forEach((m,i)=>m.setPosition(toLL(h,h.shots[i])))}}
 function bindMapG(){
@@ -806,6 +828,7 @@ function bindMapG(){
 
 /* ---------- targets ---------- */
 function activeT(h){const n=h.shots.length;if(S.sel!=null&&S.sel<n&&h.shots[S.sel].lie!=='green')return S.sel;if(!h.holed&&h.shots[n-1].lie!=='green')return n-1;return null}
+function tLabel(h,i){const s=h.shots[i],t=tgt(h,i);if(isLineT(h,i))return Math.round(dist(s,t))+' yds';const d=dist(t,h.pin);return d*3<1?'At the pin':guess(t,h)==='green'?Math.round(d*3)+' ft':Math.round(d)+' yds'}
 function isLineT(h,i){return(i===0||h.shots[i].lie==='tee')&&h.par>=4}
 function defT(h,i){const s=h.shots[i];
   if(isLineT(h,i)){if(h.cid){const l=geo(h).line;if(l.length>2)return{x:l[1][0],y:l[1][1]}}
