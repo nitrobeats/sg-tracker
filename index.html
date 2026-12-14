@@ -537,7 +537,7 @@ function zoomAtFinger(e,W,pt){
   VB={x:pt.x-(e.clientX-rc.left)*k,y:-pt.y-(e.clientY-rc.top)*k,w:W,h:rc.height*k,k};drawMap();
 }
 function moveTo(e0){
-  const h=H(),e=drag.touch&&drag.live?{clientX:e0.clientX,clientY:e0.clientY-70,pointerType:'touch'}:e0;
+  const h=H(),e=e0; // finger offset disabled for now
   if(!drag.zoomed&&(drag.k==='pin'||drag.k==='t')){drag.zoomed=true;const pt=drag.k==='pin'?h.pin:tgt(h,drag.ti);zoomAtFinger(e,dragZoomW(h,drag.k),pt)}
   let p=toYd(e);
   if(drag.k==='t'){h.shots[drag.ti].tgt=p;drawMap();tip(e);return}
