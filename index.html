@@ -901,7 +901,7 @@ function brkLabel(b){if(!b||!b.length)return'';if(b[0]==='c')return'Flat';if(b.l
 const PS={n:-1,stage:'read',dir:null,page:0,key:''};
 function renderPutt(){
   const el=$('#putt');if(!el)return;const h=H(),r=R(),last=h.shots.at(-1),i=h.shots.length-1;
-  const on=S.mode==='green'&&!h.holed&&last.lie==='green';
+  const on=!h.holed&&last.lie==='green';
   const was=document.body.classList.contains('putting');document.body.classList.toggle('putting',on);el.hidden=!on;
   if(!on){document.body.style.removeProperty('--ph');return}
   const key=r.id+':'+r.cur+':'+i;if(PS.key!==key){PS.key=key;PS.stage='read';PS.dir=null;PS.page=0}
