@@ -356,7 +356,7 @@ function sample(){
 
 /* ---------- hole view ---------- */
 function vHole(){
-  S.zoomV=null;
+  S.zoomV=null;S.zoomOn=null;
   const r=R();if(!r)return go('rounds');
   const h=H(),n=(r.cur||0)+1;
   app.innerHTML=`<div class="wrap">
@@ -394,7 +394,7 @@ function vHole(){
   bindMap();
   drawMap();hinfo();
 }
-function setMode(m){S.mode=m;S.zoomV=null;if(GM)GM.fit=true;$('#vh').classList.toggle('on',m==='hole');$('#vg').classList.toggle('on',m==='green');drawMap()}
+function setMode(m){S.mode=m;S.zoomV=null;S.zoomOn=null;if(GM)GM.fit=true;$('#vh').classList.toggle('on',m==='hole');$('#vg').classList.toggle('on',m==='green');drawMap()}
 
 function hinfo(){
   const r=R(),h=H(),c=calc(h);
@@ -589,7 +589,7 @@ window.addEventListener('pointermove',e=>{
   drag.moved=true;drag.live=true;e.preventDefault();moveTo(e);
 },{passive:false});
 function afterDrop(i){
-  S.zoomV=null;
+  S.zoomV=null;S.zoomOn=null;
   const h=H(),r=R();S.sel=null;const s=h.shots[i],hz=i>0&&hazAt(s,h),p=h.shots[i-1];
   if(p&&!p.tgt&&p.lie!=='green')p.tgt=defT(h,i-1);
   if(hz==='water'){p.pen=Math.max(1,p.pen||0);const D=dist(p,s),ux=(p.x-s.x)/(D||1),uy=(p.y-s.y)/(D||1);let t=0;while(t<D&&hazAt({x:s.x+ux*t,y:s.y+uy*t},h)==='water')t+=1;t=Math.min(D,t+2);s.x+=ux*t;s.y+=uy*t;s.lie=guess(s,h);
@@ -600,15 +600,20 @@ function afterDrop(i){
   if(GM)GM.fit=true;
   persist(r);drawMap();hinfo();
 }
+function zoomOut(h){S.zoomOn=null;S.zoomV=null;if(S.mode==='green'){S.mode='hole';$('#vh').classList.add('on');$('#vg').classList.remove('on')}if(GM)GM.fit=true}
 function endDrag(e){
   if(!drag||e.pointerId!==drag.id)return;
   const d=drag,r=R(),h=H();drag=null;$('#tip').hidden=true;if(GM)GM.map.setOptions({gestureHandling:'greedy'});
   if(d.k==='t'||d.k==='pin'){
-    if(!d.moved){const ti=activeT(h);if(d.k==='pin'||ti!=null){zoomCenter(d.k==='pin'?44:(isLineT(h,ti)?70:44),d.k==='pin'?h.pin:tgt(h,ti));S.zoomV=useG(h)?null:VB}}
+    if(!d.moved){const ti=activeT(h);
+      if(S.zoomOn===d.k)zoomOut(h);
+      else if(d.k==='pin'||ti!=null){zoomCenter(d.k==='pin'?44:(isLineT(h,ti)?70:44),d.k==='pin'?h.pin:tgt(h,ti));S.zoomV=useG(h)?null:VB;S.zoomOn=d.k}}
     else if(!useG(h))S.zoomV=VB;
     persist(r);drawMap();hinfo()}
-  else if(!d.moved){const i=+d.k;S.sel=S.sel===i?null:i;
-    if(h.shots[i]&&h.shots[i].lie==='green'&&S.mode!=='green'){S.mode='green';S.zoomV=null;$('#vh').classList.remove('on');$('#vg').classList.add('on');if(GM)GM.fit=true}
+  else if(!d.moved){const i=+d.k,key='b'+i;S.sel=S.sel===i?null:i;
+    if(S.zoomOn===key)zoomOut(h);
+    else if(h.shots[i]&&h.shots[i].lie==='green'){S.mode='green';S.zoomV=null;$('#vh').classList.remove('on');$('#vg').classList.add('on');if(GM)GM.fit=true;S.zoomOn=key}
+    else if(h.shots[i]){zoomCenter(70,h.shots[i]);S.zoomV=useG(h)?null:VB;S.zoomOn=key}
     persist(r);drawMap();hinfo()}
   else afterDrop(+d.k);
 }
