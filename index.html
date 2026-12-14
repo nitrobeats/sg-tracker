@@ -1053,16 +1053,16 @@ function renderPane(){
   el.innerHTML=head+b;
   const q=x=>el.querySelector(x);
   if(q('#pcx'))q('#pcx').onclick=()=>{S.pane=null;renderRail()};
-  el.querySelectorAll('[data-c]').forEach(x=>x.onclick=()=>{const c=x.dataset.c;s.club=(s.club===c&&!teeD(h,i))?null:c;persist(r);hinfo()});
+  el.querySelectorAll('[data-c]').forEach(x=>x.onclick=()=>{const c=x.dataset.c;s.club=(s.club===c&&!teeD(h,i))?null:c;S.pane=null;S.allClubs=false;persist(r);hinfo()});
   if(q('#cAll'))q('#cAll').onclick=()=>{S.allClubs=true;renderPane()};
-  el.querySelectorAll('[data-sr]').forEach(x=>x.onclick=()=>{const k=x.dataset.sr;s.ssiR=(s.ssiR===k||(!s.ssiR&&ssiRate(ssiCalc(h,s))===k))?null:k;persist(r);hinfo()});
-  el.querySelectorAll('[data-l2]').forEach(x=>x.onclick=()=>{const k=x.dataset.l2;s.lieD=k;s.lie=k==='thick'?'rough':k;persist(r);drawMap();hinfo()});
+  el.querySelectorAll('[data-sr]').forEach(x=>x.onclick=()=>{const k=x.dataset.sr;s.ssiR=(s.ssiR===k||(!s.ssiR&&ssiRate(ssiCalc(h,s))===k))?null:k;S.pane=null;persist(r);hinfo()});
+  el.querySelectorAll('[data-l2]').forEach(x=>x.onclick=()=>{const k=x.dataset.l2;s.lieD=k;s.lie=k==='thick'?'rough':k;S.pane=null;persist(r);drawMap();hinfo()});
   el.querySelectorAll('[data-ci]').forEach(x=>x.onclick=()=>{const k=x.dataset.ci,p=h.shots[i-1];
     if(s.circ==='penalty'&&k!=='penalty'){p.pen=0;if(s.hz){s.x=s.hz.x;s.y=s.hz.y;s.lie=guess(s,h);delete s.hz}s.pmode=null}
-    s.circ=s.circ===k&&k!=='penalty'?null:k;if(k==='penalty'&&p)p.pen=Math.max(1,p.pen||0);persist(r);drawMap();hinfo()});
+    s.circ=s.circ===k&&k!=='penalty'?null:k;if(k==='penalty'&&p)p.pen=Math.max(1,p.pen||0);else S.pane=null;persist(r);drawMap();hinfo()});
   el.querySelectorAll('[data-pn]').forEach(x=>x.onclick=()=>{const m=x.dataset.pn,p=h.shots[i-1];if(!s.hz)s.hz={x:s.x,y:s.y};s.pmode=m;
-    if(m==='tee'){s.x=p.x;s.y=p.y;s.lie=p.lie;s.lieD=null;s.tgt=null}else{s.x=s.hz.x;s.y=s.hz.y;s.lie=guess(s,h)}persist(r);drawMap();hinfo()});
-  el.querySelectorAll('[data-w]').forEach(x=>x.onclick=()=>{const w=windFor(r,r.cur||0)||{brg:holeBrg(h)};setWind(r,r.cur||0,w.brg,x.dataset.w);persist(r);renderRail()});
+    if(m==='tee'){s.x=p.x;s.y=p.y;s.lie=p.lie;s.lieD=null;s.tgt=null}else{s.x=s.hz.x;s.y=s.hz.y;s.lie=guess(s,h)}S.pane=null;persist(r);drawMap();hinfo()});
+  el.querySelectorAll('[data-w]').forEach(x=>x.onclick=()=>{const w=windFor(r,r.cur||0)||{brg:holeBrg(h)};setWind(r,r.cur||0,w.brg,x.dataset.w);S.pane=null;persist(r);renderRail()});
   const wc=q('#wc');if(wc){const set=e=>{const b=wc.getBoundingClientRect(),dx=e.clientX-(b.left+b.width/2),dy=e.clientY-(b.top+b.height/2);
       const ang=Math.round(Math.atan2(dx,-dy)*180/Math.PI/5)*5,w=windFor(r,r.cur||0);setWind(r,r.cur||0,ang+screenUp(h),w?w.spd:'M');wc.querySelector('g').setAttribute('transform',`rotate(${ang})`);
       const pn=el.querySelector('.pn');if(pn)pn.textContent=windWords(windRel(h,windFor(r,r.cur||0)))+' · arrow shows where it blows'};
