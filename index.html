@@ -119,11 +119,23 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .dtv button,.dth2 button{width:52px;min-height:52px;padding:0;font-size:26px;border-radius:14px}
 #dtsvg{flex:1;max-height:min(60vh,420px);touch-action:none;cursor:crosshair}
 #dtline{width:100%;max-width:460px;touch-action:none;cursor:pointer}
-.dbg{fill:var(--gr)}.drg{fill:none;stroke:#0e1a1340}.dax{stroke:#0e1a13aa;stroke-width:1.2}.dtg0{fill:#0e1a13}
-.dbl{fill:#fff;stroke:#0e1a13;stroke-width:2.5}.dlb{font:600 8px -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;fill:#0e1a13aa}.dlb2{font:600 9px -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;fill:var(--mute)}
+
+.dlb{font:600 8px -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;fill:#0e1a13aa}.dlb2{font:600 9px -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;fill:var(--mute)}
 .dfw{fill:var(--fw);opacity:.6}
 .dth2{display:flex;align-items:center;gap:16px;color:var(--mute);font-size:13px}
 .dtyd{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700}.dtyd input{width:150px;font-size:26px;text-align:center;min-height:56px}
+.dtin.app{top:150px;padding:0}
+.dtfull{position:absolute;inset:0}
+#dtsvg{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair;max-height:none}
+.drg{fill:none;stroke:var(--line);stroke-width:1}.dax{stroke:light-dark(#c7c7cc,#48484a);stroke-width:1}
+.dlb{font:500 11px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;fill:var(--mute)}.dlt{font:600 12px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;fill:var(--mute);letter-spacing:.02em}
+.dtg0{fill:var(--mute)}
+.dbl{fill:var(--deep);stroke:#fff;stroke-width:2;filter:drop-shadow(0 2px 4px rgba(0,0,0,.25))}
+.dtvb{position:absolute;left:14px;top:50%;transform:translateY(-50%);display:grid;gap:12px}
+.dthb{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:120px}
+.dtvb button,.dthb button{width:52px;height:52px;min-height:52px;padding:0;border-radius:50%;font-size:26px;font-weight:400;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 8px rgba(0,0,0,.12);color:var(--ink)}
+.dfw{fill:var(--card);opacity:1}
+#dtline .dax{stroke:light-dark(#c7c7cc,#48484a);stroke-width:.6}
 .dtyd input.need{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
 .dtn{margin:0 auto;color:var(--mute);font-size:14px}
 .dtm{position:absolute;inset:0;background:#0008;display:grid;place-items:center;z-index:20}
@@ -1167,43 +1179,44 @@ function vDTPlay(){
   const c=DS.cur,n=DS.shots.length+1,intro=DS.phase==='intro';c.R=c.type==='app'?dtR(c):dtL(c);
   const title=c.type==='tee'?'Tee shot':String(c.target),sub=c.type==='tee'?esc(teeName(c.club)):'yds';
   let inp='';
-  if(c.type==='app'){const R=c.R,k=100/R,rings=[R/3,2*R/3,R];
-    inp=`<div class="dtg"><div class="dtv"><button id="dLp" aria-label="One yard longer">+</button><span>Long</span><span>Short</span><button id="dLm" aria-label="One yard shorter">−</button></div>
-      <svg id="dtsvg" viewBox="-110 -110 220 220" role="img" aria-label="Drag to where the ball landed relative to the target">
-        <rect x="-110" y="-110" width="220" height="220" rx="14" class="dbg"/>
-        ${rings.map(v=>`<circle r="${v*k}" class="drg"/><text x="${v*k+3}" y="-3" class="dlb">${Math.round(v)}</text>`).join('')}
-        <line x1="-104" y1="0" x2="104" y2="0" class="dax"/><line x1="0" y1="-104" x2="0" y2="104" class="dax"/>
-        <circle r="5" class="dtg0"/>
-        <g id="dball" transform="translate(${c.right*k} ${-c.long*k})"><circle r="9" class="dbl"/></g>
-      </svg></div>
-      <div class="dth2"><button id="dRm" aria-label="One yard left">−</button><span>Left · Right</span><button id="dRp" aria-label="One yard right">+</button></div>`}
+  if(c.type==='app'){
+    inp=`<div class="dtfull"><svg id="dtsvg" role="img" aria-label="Drag to where the ball landed relative to the target"></svg>
+      <div class="dtvb"><button id="dLp" aria-label="One yard longer">+</button><button id="dLm" aria-label="One yard shorter">−</button></div>
+      <div class="dthb"><button id="dRm" aria-label="One yard left">−</button><button id="dRp" aria-label="One yard right">+</button></div></div>`}
   else inp=`<label class="dtyd"><input id="dtDist" type="number" inputmode="numeric" placeholder="Total yards" value="${c.dist??''}" aria-label="Tee shot yardage"><span>yds</span></label>
       <svg id="dtline" viewBox="-110 -30 220 60" role="img" aria-label="Drag the ball to how far left or right it finished">
         ${(()=>{const L=c.R,st=L>60?20:10,a=[];for(let v=-L;v<=L;v+=st)a.push(v);return a})().map(v=>`<line x1="${v*100/c.R}" y1="${v?-8:-16}" x2="${v*100/c.R}" y2="${v?8:16}" class="dax"/><text x="${v*100/c.R}" y="26" class="dlb2" text-anchor="middle">${Math.abs(v)}</text>`).join('')}
         <line x1="-100" y1="0" x2="100" y2="0" class="dax"/>
         <rect x="${-15*100/c.R}" y="-6" width="${30*100/c.R}" height="12" rx="6" class="dfw"/>
-        <g id="dball" transform="translate(${c.right*100/c.R} 0)"><circle r="9" class="dbl"/></g>
+        <g id="dball" transform="translate(${c.right*100/c.R} 0)"><circle r="6" class="dbl" style="stroke-width:1.2"/></g>
         <text x="-104" y="-16" class="dlb2">L</text><text x="104" y="-16" class="dlb2" text-anchor="end">R</text>
       </svg>
       <div class="dth2"><button id="dRm" aria-label="One yard left">−</button><span>Left · Right</span><button id="dRp" aria-label="One yard right">+</button></div>`;
   app.innerHTML=`<div class="play dtp">
     <div class="dtmain">
       <div class="dthd ${intro?'intro':'up'} ${c.type==='tee'?'tee':''}" id="dthd"><div class="dtt">${title}</div><div class="dtsub">${sub}</div><div class="dtro" id="dtro">${intro?'':esc(dtFmt(c))}</div></div>
-      <div class="dtin ${intro?'hid':''}">${inp}</div>
+      <div class="dtin ${c.type==='app'?'app':''} ${intro?'hid':''}">${inp}</div>
     </div>
     <div class="bar"><div class="br2"><button id="dtLeave">Leave game</button><span class="dtn">Shot ${n}</span><button id="dtNx" class="hol">Next shot</button></div></div>
     <div class="dtm" id="dtm" hidden><div class="dtmc"><b>Finish session?</b><p>${DS.shots.length} shot${DS.shots.length===1?'':'s'} recorded. The shot on screen isn't saved until you press Next shot.</p><div class="row"><button id="dtNo">No</button><button id="dtYes" class="pri">Yes</button></div></div></div>
   </div>`;
+  const grid=()=>{const g=$('#dtsvg');if(!g)return;const w=g.clientWidth||360,hh=g.clientHeight||480,R=c.R,k=Math.min(w,hh)/2/(R*1.25);c.k=k;c.vx=w/2/k;c.vy=hh/2/k;
+    g.setAttribute('viewBox',`${-w/2} ${-hh/2} ${w} ${hh}`);const step=R/3,rings=[];for(let r=step;r*k<Math.hypot(w,hh)/2;r+=step)rings.push(r);
+    g.innerHTML=rings.map(r=>`<circle r="${r*k}" class="drg"/><text x="${r*k+4}" y="15" class="dlb">${Math.round(r)}</text>`).join('')
+      +`<line x1="${-w/2}" y1="0" x2="${w/2}" y2="0" class="dax"/><line x1="0" y1="${-hh/2}" x2="0" y2="${hh/2}" class="dax"/>`
+      +`<text x="0" y="${-hh/2+18}" class="dlt" text-anchor="middle">Long</text><text x="0" y="${hh/2-96}" class="dlt" text-anchor="middle">Short</text><text x="${-w/2+72}" y="-8" class="dlt">L</text><text x="${w/2-14}" y="-8" class="dlt" text-anchor="end">R</text>`
+      +`<circle r="3" class="dtg0"/><g id="dball" transform="translate(${c.right*k} ${-c.long*k})"><circle r="11" class="dbl"/></g>`};
   const upd=()=>{const ro=$('#dtro');if(ro)ro.textContent=dtFmt(c);const b=$('#dball');if(!b)return;
-    if(c.type==='app'){const k=100/c.R;b.setAttribute('transform',`translate(${c.right*k} ${-c.long*k})`)}else b.setAttribute('transform',`translate(${c.right*100/c.R} 0)`)};
+    if(c.type==='app'){const k=c.k;b.setAttribute('transform',`translate(${c.right*k} ${-c.long*k})`)}else b.setAttribute('transform',`translate(${c.right*100/c.R} 0)`)};
   clearTimeout(dtTimer);
   if(intro){dtTimer=setTimeout(()=>{DS.phase='input';$('#dthd').classList.replace('intro','up');$('.dtin').classList.remove('hid');upd()},2000);
     $('#dthd').onclick=()=>{clearTimeout(dtTimer);DS.phase='input';$('#dthd').classList.replace('intro','up');$('.dtin').classList.remove('hid');upd()}}
-  const step=(k,d)=>{if(k==='l')c.long+=d;else c.right+=d;if(Math.max(Math.abs(c.long||0),Math.abs(c.right))>c.R){const ae=document.activeElement&&document.activeElement.id;vDTPlay();if(ae&&$('#'+ae))$('#'+ae).focus()}else upd()};
+  const step=(k,d)=>{if(k==='l')c.long+=d;else c.right+=d;if(c.type==='app'?(Math.abs(c.right)>c.vx-5||Math.abs(c.long)>c.vy-5):Math.abs(c.right)>c.R){const ae=document.activeElement&&document.activeElement.id;vDTPlay();if(ae&&$('#'+ae))$('#'+ae).focus()}else upd()};
   [['#dLp','l',1],['#dLm','l',-1],['#dRp','r',1],['#dRm','r',-1]].forEach(([id,k,d])=>{const b=$(id);if(b)b.onclick=()=>step(k,d)});
+  grid();if($('#dtsvg')){const ro=new ResizeObserver(()=>{grid()});ro.observe($('#dtsvg'))}
   const svg=$('#dtsvg')||$('#dtline');
   if(svg){const set=e=>{const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
-      if(c.type==='app'){const R=c.R,k=100/R;c.right=Math.max(-R,Math.min(R,Math.round(p.x/k)));c.long=Math.max(-R,Math.min(R,Math.round(-p.y/k)))}
+      if(c.type==='app'){const k=c.k;c.right=Math.max(-Math.floor(c.vx),Math.min(Math.floor(c.vx),Math.round(p.x/k)));c.long=Math.max(-Math.floor(c.vy),Math.min(Math.floor(c.vy),Math.round(-p.y/k)))}
       else{const L=c.R;c.right=Math.max(-L,Math.min(L,Math.round(p.x*L/100)))}upd()};
     svg.onpointerdown=e=>{e.preventDefault();svg.setPointerCapture(e.pointerId);set(e);svg.onpointermove=set};
     svg.onpointerup=svg.onpointercancel=()=>{svg.onpointermove=null}}
@@ -1232,7 +1245,7 @@ function dtResults(){
     const N=150,K=100/25,pts=ap.map(s=>[s.right/s.target*N,s.long/s.target*N]);
     o+=tiles([['Shots',String(ap.length)],['Left/right spread',(sL*100).toFixed(1)+'% of distance'],['Long/short spread',(sD*100).toFixed(1)+'% of distance'],['Average miss',`${(Math.abs(bD)*N).toFixed(1)} yds ${bD>=0?'long':'short'}, ${(Math.abs(bL)*N).toFixed(1)} ${bL>=0?'R':'L'} at 150`],['Big misses (2.5× spread)',pct(zbig,ap.length)],['Estimate accuracy',conf(ap.length)]]);
     o+=`<div class="figw"><svg viewBox="-110 -110 220 220" class="fig" role="img" aria-label="Approach dispersion scaled to 150 yards">
-      <rect x="-110" y="-110" width="220" height="220" fill="var(--gr)"/>
+      <rect x="-110" y="-110" width="220" height="220" fill="var(--card)"/>
       ${[10,20].map(v=>`<circle r="${v*K}" fill="none" stroke="#0e1a1333"/><text x="${v*K+2}" y="-2" class="lab2">${v} yds</text>`).join('')}
       <line x1="-110" y1="0" x2="110" y2="0" stroke="#0e1a1333"/><line x1="0" y1="-110" x2="0" y2="110" stroke="#0e1a1333"/>
       <ellipse cx="${bL*N*K}" cy="${-bD*N*K}" rx="${sL*N*K}" ry="${sD*N*K}" fill="none" stroke="var(--deep)" stroke-width="1.5"/>
