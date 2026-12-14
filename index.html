@@ -94,6 +94,15 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .help{font-size:14px;color:var(--mute);margin:10px 0 0}
 .hnote{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:light-dark(#fff4d6,#2b2410);border:1px solid light-dark(#f0d48a,#5a4a1a);font-size:15px}
 .hbar .chips button{min-height:40px}
+.hml{position:absolute;left:0;top:0}
+.hm{position:absolute;left:0;top:0;touch-action:none;cursor:grab}
+.hm::before{content:"";position:absolute;left:-22px;top:-22px;width:44px;height:44px}
+.hm.ball b{position:absolute;left:-13px;top:-13px;width:26px;height:26px;border-radius:50%;background:#fff;border:2.5px solid #0e1a13;display:grid;place-items:center;font:700 12px Archivo,sans-serif;color:#0e1a13;box-sizing:border-box}
+.hm.ball.sel b{border-color:var(--acc);width:30px;height:30px;left:-15px;top:-15px}
+.hm span{position:absolute;left:17px;top:-9px;white-space:nowrap;color:#fff;font:700 12px Archivo,sans-serif;text-shadow:0 1px 2px #000a;pointer-events:none}
+.hm.pin svg{position:absolute;left:-3px;top:-37px}.hm.pin::before{top:-40px;height:50px}
+.hm.t svg{position:absolute;left:-18px;top:-18px}.hm.t span{left:21px}
+.hm.t .dia{position:absolute;left:-8px;top:-8px;width:16px;height:16px;background:#ff4fd8;border:2px solid #fff;transform:rotate(45deg);box-sizing:border-box}
 .rail{position:absolute;right:10px;top:10px;display:grid;gap:6px;z-index:3}
 .rail button{width:58px;min-height:52px;padding:4px 2px;border:0;border-radius:12px;background:#0c3b2ee6;color:#fff;display:grid;place-items:center;line-height:1.1}
 .rail button small{font-size:11px;font-weight:600;opacity:.85}.rail button b{font-size:15px}.rail button.on{background:#fff;color:var(--deep)}
@@ -518,7 +527,7 @@ function tip(e){
   t.style.left=x+'px';t.style.top=y+'px';
 }
 function startDrag(e,k,isNew){
-  drag={k,id:e.pointerId,x:e.clientX,y:e.clientY,moved:isNew,isNew,ti:k==='t'?activeT(H()):null};S.note='';
+  drag={k,id:e.pointerId,x:e.clientX,y:e.clientY,moved:isNew,isNew,ti:k==='t'?activeT(H()):null,touch:e.pointerType==='touch'};S.note='';
   e.preventDefault();
 }
 function dragZoomW(h,k){if(k==='pin')return 44;if(k==='t')return isLineT(h,drag.ti)?70:44;return 0}
@@ -527,8 +536,8 @@ function zoomAtFinger(e,W,pt){
   const svg=$('#map'),rc=svg.getBoundingClientRect(),k=W/rc.width;
   VB={x:pt.x-(e.clientX-rc.left)*k,y:-pt.y-(e.clientY-rc.top)*k,w:W,h:rc.height*k,k};drawMap();
 }
-function moveTo(e){
-  const h=H();
+function moveTo(e0){
+  const h=H(),e=drag.touch&&drag.live?{clientX:e0.clientX,clientY:e0.clientY-70,pointerType:'touch'}:e0;
   if(!drag.zoomed&&(drag.k==='pin'||drag.k==='t')){drag.zoomed=true;const pt=drag.k==='pin'?h.pin:tgt(h,drag.ti);zoomAtFinger(e,dragZoomW(h,drag.k),pt)}
   let p=toYd(e);
   if(drag.k==='t'){h.shots[drag.ti].tgt=p;drawMap();tip(e);return}
@@ -543,6 +552,7 @@ function bindMap(){
   const svg=$('#map');
   svg.onpointerdown=e=>{
     const h=H(),t=e.target.closest('[data-k]');
+    try{svg.setPointerCapture(e.pointerId)}catch(_){}
     if(t){startDrag(e,t.dataset.k,false);return}
     if(h.holed)return;
     const p=toYd(e);h.shots.push({x:p.x,y:p.y,lie:guess(p,h),pen:0});
@@ -551,14 +561,14 @@ function bindMap(){
   $('#dock').onpointerdown=e=>{
     const h=H();if(h.holed){h.holed=false}
     const p=toYd(e);h.shots.push({x:p.x,y:p.y,lie:guess(p,h),pen:0});
-    startDrag(e,String(h.shots.length-1),true);moveTo(e);
+    startDrag(e,String(h.shots.length-1),true);drag.live=true;moveTo(e);
   };
   new ResizeObserver(()=>{if(!drag)drawMap()}).observe(svg);
 }
 window.addEventListener('pointermove',e=>{
   if(!drag||e.pointerId!==drag.id)return;
   if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5)return;
-  drag.moved=true;e.preventDefault();moveTo(e);
+  drag.moved=true;drag.live=true;e.preventDefault();moveTo(e);
 },{passive:false});
 function afterDrop(i){
   S.zoomV=null;
@@ -574,7 +584,7 @@ function afterDrop(i){
 }
 function endDrag(e){
   if(!drag||e.pointerId!==drag.id)return;
-  const d=drag,r=R();drag=null;$('#tip').hidden=true;
+  const d=drag,r=R();drag=null;$('#tip').hidden=true;if(GM){GM.map.setOptions({gestureHandling:'greedy'});if(d.k==='pin')GM.fit=true}
   if(d.k==='t'||d.k==='pin'){S.zoomV=d.k==='t'&&d.zoomed?VB:null;persist(r);drawMap();hinfo()}
   else if(!d.moved){S.sel=S.sel===+d.k?null:+d.k;persist(r);drawMap();hinfo()}
   else afterDrop(+d.k);
@@ -757,11 +767,6 @@ function fromLL(h,ll){const G=geo(h),C=COURSES[h.cid];const la=typeof ll.lat==='
   const dx=(lo-C.lon0)*111320*Math.cos(C.lat0*Math.PI/180)/0.9144-G.ox,dy=(la-C.lat0)*110574/0.9144-G.oy;return{x:dx*G.cs-dy*G.sn,y:dx*G.sn+dy*G.cs}}
 function gPx(e){const r=$('#gmap').getBoundingClientRect(),pr=GM&&GM.ov.getProjection();if(!pr)return{x:0,y:0};
   return fromLL(H(),pr.fromContainerPixelToLatLng(new google.maps.Point(e.clientX-r.left,e.clientY-r.top)))}
-function ballIcon(n,sel){const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30"><circle cx="15" cy="15" r="${sel?12:10}" fill="#fff" stroke="${sel?'#e4002b':'#0e1a13'}" stroke-width="2.5"/><text x="15" y="19.5" font-family="Arial" font-weight="700" font-size="12" text-anchor="middle" fill="#0e1a13">${n}</text></svg>`;
-  return{url:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(svg),anchor:new google.maps.Point(15,15),scaledSize:new google.maps.Size(30,30)}}
-function flagIcon(){const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="26" height="40"><line x1="3" y1="4" x2="3" y2="37" stroke="#fff" stroke-width="2.5"/><path d="M3 4l18 6-18 6z" fill="#e4002b"/><circle cx="3" cy="37" r="3" fill="#0e1a13"/></svg>`;
-  return{url:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(svg),anchor:new google.maps.Point(3,37),scaledSize:new google.maps.Size(26,40)}}
-function gTip(latLng){const r=$('#gmap').getBoundingClientRect(),pt=GM.ov.getProjection().fromLatLngToContainerPixel(latLng);tip({clientX:r.left+pt.x,clientY:r.top+pt.y})}
 function zoomGAt(W,pt){
   if(!GM||!GM.ov.getProjection())return;const h=H(),ll=toLL(h,pt),px=GM.ov.getProjection().fromLatLngToContainerPixel(new google.maps.LatLng(ll.lat,ll.lng));
   const div=$('#gmap'),cw=div.clientWidth,ch=div.clientHeight,cl=Math.cos(ll.lat*Math.PI/180);
@@ -775,52 +780,54 @@ function fitG(){
   else{const P=fieldPts(h),bl=P[0];P.forEach(p=>b.extend(toLL(h,p)));b.extend(toLL(h,{x:bl.x,y:bl.y-14}))}
   GM.map.fitBounds(b,{top:60,bottom:70,left:24,right:24});
 }
+const XHAIR='<svg width="36" height="36" viewBox="0 0 36 36"><circle cx="18" cy="18" r="9" fill="none" stroke="#ff4fd8" stroke-width="3"/><path d="M3 18h10M23 18h10M18 3v10M18 23v10" stroke="#ff4fd8" stroke-width="2.5"/></svg>';
+const FLAG='<svg width="26" height="40" viewBox="0 0 26 40"><line x1="3" y1="4" x2="3" y2="37" stroke="#fff" stroke-width="2.5"/><path d="M3 4l18 6-18 6z" fill="#e4002b"/><circle cx="3" cy="37" r="3" fill="#0e1a13"/></svg>';
+function hmHTML(h,ti){
+  let o=`<div class="hm pin" data-k="pin">${FLAG}</div>`;
+  if(ti!=null)o+=`<div class="hm t" data-k="t">${isLineT(h,ti)?'<i class="dia"></i>':XHAIR}<span></span></div>`;
+  h.shots.forEach((s,i)=>{o+=`<div class="hm ball ${S.sel===i?'sel':''}" data-k="${i}"><b>${i+1}</b>${(i===h.shots.length-1||S.sel===i||S.mode==='green')?'<span></span>':''}</div>`});
+  return o;
+}
+function syncHM(h){
+  const el=GM.ov.el,ti=activeT(h),key=[h.shots.length,ti,S.sel,S.mode,h.holed,ti!=null&&isLineT(h,ti)].join('|');
+  if(el.dataset.key!==key){el.dataset.key=key;el.innerHTML=hmHTML(h,ti)}
+  el.querySelectorAll('.hm').forEach(d=>{const k=d.dataset.k,sp=d.querySelector('span');
+    if(k==='pin')d._p=h.pin;else if(k==='t'){d._p=tgt(h,ti);if(sp)sp.textContent=tLabel(h,ti)}else{const s=h.shots[+k];d._p=s;if(sp)sp.textContent=fmtD(s.lie,dist(s,h.pin))}});
+  posHM();
+}
+function posHM(){if(!GM||!GM.ov.getProjection())return;const pr=GM.ov.getProjection(),h=H();
+  GM.ov.el.querySelectorAll('.hm').forEach(d=>{if(!d._p)return;const ll=toLL(h,d._p),pt=pr.fromLatLngToDivPixel(new google.maps.LatLng(ll.lat,ll.lng));d.style.transform=`translate(${pt.x}px,${pt.y}px)`})}
 function drawMapG(){
   const h=H(),div=$('#gmap');if(!div)return;
   if(!GM||GM.div!==div){
     const map=new google.maps.Map(div,{mapTypeId:'satellite',tilt:0,disableDefaultUI:true,zoomControl:true,gestureHandling:'greedy',clickableIcons:false,keyboardShortcuts:false});
-    GM={div,map,mk:[],fit:true};
+    GM={div,map,fit:true};
     GM.path=new google.maps.Polyline({map,strokeOpacity:0,icons:[{icon:{path:'M 0,-1 0,1',strokeOpacity:1,strokeColor:'#fff',scale:2},offset:'0',repeat:'9px'}]});
     GM.aim=new google.maps.Polyline({map,strokeColor:'#ffe066',strokeOpacity:.9,strokeWeight:2});
-    GM.ov=new google.maps.OverlayView();GM.ov.onAdd=()=>{};GM.ov.draw=()=>{};GM.ov.onRemove=()=>{};GM.ov.setMap(map);
-    map.addListener('click',e=>{const h=H();if(h.holed)return;const p=fromLL(h,e.latLng);h.shots.push({x:p.x,y:p.y,lie:guess(p,h),pen:0});afterDrop(h.shots.length-1)});
     GM.tl=new google.maps.Polyline({map,strokeColor:'#ff4fd8',strokeOpacity:1,strokeWeight:3});
-    GM.tm=new google.maps.Marker({map,draggable:true,zIndex:8});
-    GM.tm.addListener('dragstart',e=>{const h=H();drag={k:'t',id:'g',ti:activeT(h)};S.note='';zoomGAt(isLineT(h,drag.ti)?70:44,tgt(h,drag.ti))});
-    GM.tm.addListener('drag',e=>{if(!drag||drag.ti==null)return;const h=H();h.shots[drag.ti].tgt=fromLL(h,e.latLng);updLinesG();gTip(e.latLng)});
-    GM.tm.addListener('dragend',()=>{drag=null;$('#tip').hidden=true;persist(R());hinfo();updLinesG()});
-    GM.pin=new google.maps.Marker({map,draggable:true,icon:flagIcon(),zIndex:5});
-    GM.pin.addListener('dragstart',()=>{drag={k:'pin',id:'g'};S.note='';zoomGAt(44,H().pin)});
-    GM.pin.addListener('drag',e=>{const h=H();h.pin=fromLL(h,e.latLng);updLinesG();gTip(e.latLng);const t2=$('#t2p');if(t2)t2.textContent=Math.round(dist(h.shots[0],h.pin))});
-    GM.pin.addListener('dragend',()=>{drag=null;$('#tip').hidden=true;persist(R());hinfo();updLinesG();GM.fit=true;fitG();GM.fit=false});
+    class HM extends google.maps.OverlayView{
+      constructor(){super();this.el=document.createElement('div');this.el.className='hml'}
+      onAdd(){this.getPanes().overlayMouseTarget.appendChild(this.el);if(google.maps.OverlayView.preventMapHitsAndGesturesFrom)google.maps.OverlayView.preventMapHitsAndGesturesFrom(this.el);
+        this.el.addEventListener('pointerdown',e=>{const t=e.target.closest('[data-k]');if(!t)return;e.preventDefault();e.stopPropagation();try{this.el.setPointerCapture(e.pointerId)}catch(_){}startDrag(e,t.dataset.k,false);GM.map.setOptions({gestureHandling:'none'})})}
+      draw(){posHM()}
+      onRemove(){this.el.remove()}}
+    GM.ov=new HM();GM.ov.setMap(map);
+    map.addListener('click',e=>{const h=H();if(h.holed||drag)return;const p=fromLL(h,e.latLng);h.shots.push({x:p.x,y:p.y,lie:guess(p,h),pen:0});afterDrop(h.shots.length-1)});
   }
-  if(GM.mk.length!==h.shots.length){
-    GM.mk.forEach(m=>m.setMap(null));
-    GM.mk=h.shots.map((s,i)=>{const m=new google.maps.Marker({map:GM.map,draggable:true,zIndex:10+i});
-      m.addListener('dragstart',()=>{drag={k:String(i),id:'g'};S.note=''});
-      m.addListener('drag',e=>{const h=H(),s=h.shots[i],p=fromLL(h,e.latLng);s.x=p.x;s.y=p.y;if(i>0)s.lie=guess(p,h);if(s.lie==='green'&&S.mode==='hole'&&i===h.shots.length-1&&i>0)zoomGreen(true);updLinesG();gTip(e.latLng)});
-      m.addListener('dragend',()=>{drag=null;$('#tip').hidden=true;afterDrop(i)});
-      m.addListener('click',()=>{S.sel=S.sel===i?null:i;hinfo();drawMap()});
-      return m});
-  }
-  GM.mk.forEach((m,i)=>{m.setPosition(toLL(h,h.shots[i]));m.setIcon(ballIcon(i+1,S.sel===i))});
-  GM.pin.setPosition(toLL(h,h.pin));
-  updLinesG();
+  syncHM(h);updLinesG();
   if(GM.fit&&!drag){GM.fit=false;fitG()}
 }
-function tIcon(line){const M='#ff4fd8';const svg=line?`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><rect x="6" y="6" width="12" height="12" fill="${M}" stroke="#fff" stroke-width="2" transform="rotate(45 12 12)"/></svg>`:`<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36"><circle cx="18" cy="18" r="9" fill="none" stroke="${M}" stroke-width="3"/><path d="M3 18h10M23 18h10M18 3v10M18 23v10" stroke="${M}" stroke-width="2.5"/></svg>`;
-  const z=line?24:36;return{url:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(svg),anchor:new google.maps.Point(z/2,z/2),scaledSize:new google.maps.Size(z,z),labelOrigin:new google.maps.Point(z+20,z/2)}}
 function updLinesG(){const h=H(),pts=h.shots.map(s=>toLL(h,s));
   const ti=activeT(h);
-  if(ti==null){GM.tl.setPath([]);GM.tm.setVisible(false)}
+  if(ti==null)GM.tl.setPath([]);
   else{const s=h.shots[ti],t=tgt(h,ti),ln=isLineT(h,ti);let e=t;if(ln){const d=dist(s,t)||1,D=Math.max(d+60,330);e={x:s.x+(t.x-s.x)/d*D,y:s.y+(t.y-s.y)/d*D}}
-    GM.tl.setOptions({strokeWeight:ln?3:1.5});GM.tl.setPath([toLL(h,s),toLL(h,e)]);GM.tm.setVisible(true);if(!drag||drag.k!=='t')GM.tm.setPosition(toLL(h,t));if(GM.tmLine!==ln){GM.tmLine=ln;GM.tm.setIcon(tIcon(ln))}
-    GM.tm.setLabel({text:tLabel(h,ti),color:'#ffffff',fontSize:'12px',fontWeight:'700'})}if(h.holed)pts.push(toLL(h,h.pin));GM.path.setPath(pts);
+    GM.tl.setOptions({strokeWeight:ln?3:1.5});GM.tl.setPath([toLL(h,s),toLL(h,e)])}
+  if(h.holed)pts.push(toLL(h,h.pin));GM.path.setPath(pts);
   GM.aim.setPath(h.holed?[]:[toLL(h,h.shots.at(-1)),toLL(h,h.pin)]);
-  if(drag&&drag.id!=='g'){GM.mk.forEach((m,i)=>m.setPosition(toLL(h,h.shots[i])))}}
+}
 function bindMapG(){
   $('#dock').onpointerdown=e=>{const h=H();if(!GM||!GM.ov.getProjection())return;if(h.holed)h.holed=false;
-    const p=gPx(e);h.shots.push({x:p.x,y:p.y,lie:guess(p,h),pen:0});startDrag(e,String(h.shots.length-1),true);moveTo(e)};
+    const p=gPx(e);h.shots.push({x:p.x,y:p.y,lie:guess(p,h),pen:0});startDrag(e,String(h.shots.length-1),true);drag.live=true;moveTo(e)};
   const g=$('#gps');if(g)g.onclick=()=>{g.textContent='Locating…';
     navigator.geolocation.getCurrentPosition(pos=>{g.textContent='GPS';const h=H();const p=fromLL(h,{lat:pos.coords.latitude,lng:pos.coords.longitude});
       if(dist(p,h.pin)>1500){S.note='Your location is more than 1,500 yards from this hole, so no shot was added.';hinfo();return}
