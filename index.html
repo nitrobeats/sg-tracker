@@ -226,11 +226,27 @@ function interp(t,d){
   const n=t.length,[a,ya]=t[n-2],[b,yb]=t[n-1];return yb+(yb-ya)*(d-b)/(b-a);
 }
 const THICK=0.15; // extra strokes for thick rough (estimate, tunable)
-function Es(s,yds){
+/* short-sided index (Broadie): distance to green edge / distance to hole */
+const SSI_AVG=0.48,SSI_K_HARD=0.85,SSI_K_EASY=0.5;
+const SSI_REP={easy:0.2,med:0.5,hard:0.8};
+const ssiRate=v=>v<0.35?'easy':v<=0.65?'med':'hard';
+const RATEN={easy:'Easy',med:'Medium',hard:'Hard'};
+function inGreenAt(h,p){
+  if(h.cid){const G=geo(h);if(G){const g=G.f.green.find(q=>inPoly(h.pin,q));return g?inPoly(p,g):inAny(p,G.f.green)}}
+  const gx=p.x/GRX,gy=(p.y-h.len)/GRY;return gx*gx+gy*gy<=1}
+function ssiCalc(h,s){
+  const d=dist(s,h.pin);if(d<0.5)return 0;const ux=(h.pin.x-s.x)/d,uy=(h.pin.y-s.y)/d;
+  for(let t=0;t<=d;t+=0.25)if(inGreenAt(h,{x:s.x+ux*t,y:s.y+uy*t}))return Math.min(1,t/d);
+  return 0.5}
+function isSG(s,d){return s.lie!=='green'&&s.lie!=='tee'&&d<=50}
+function ssiOf(h,s){const d=dist(s,h.pin);if(!isSG(s,d))return null;return s.ssiR?SSI_REP[s.ssiR]:ssiCalc(h,s)}
+function ssiAdj(v){return v>SSI_AVG?(v-SSI_AVG)*SSI_K_HARD:(v-SSI_AVG)*SSI_K_EASY}
+function Es(s,yds,h){
   if(s.lie==='green')return E('green',yds);
   const circ=s.circ==='chipout'?'recovery':s.circ;
   if(circ==='recovery')return E('recovery',yds);
   let base=E(s.lie,yds);if(s.lieD==='thick'&&s.lie==='rough')base+=THICK;
+  if(h&&isSG(s,yds)){const v=ssiOf(h,s);if(v!=null)base+=ssiAdj(v)}
   if(circ==='obstructed')return(base+E('recovery',yds))/2;
   return base;
 }
@@ -287,7 +303,7 @@ function courseHole(cid,i){const g=geo({cid,ci:i}),c=COURSES[cid];const pin={x:g
 
 function calc(h){
   const rows=h.shots.map((s,i)=>{
-    const d=dist(s,h.pin),e=Es(s,d);
+    const d=dist(s,h.pin),e=Es(s,d,h);
     const cat=s.lie==='green'?'putt':((i===0||s.lie==='tee')&&h.par>=4)?'ott':d<=50?'arg':'app';
     return{i,d,e,cat,lie:s.lie,pen:s.pen||0};
   });
@@ -563,7 +579,7 @@ function tip(e){
     if(hz){t.hidden=false;const x=Math.max(90,Math.min(mw.width-90,e.clientX-mw.left)),y=Math.max(70,e.clientY-mw.top-46);t.style.left=x+'px';t.style.top=y+'px';return}
     main=fmtD(s.lie,d)+' to pin';
     sub=LN[s.lie];
-    if(i>0){const p=h.shots[i-1],sg=Es(p,dist(p,h.pin))-Es(s,d)-1-(p.pen||0);sub+=` · shot ${i} went ${fmtD(p.lie==='green'&&s.lie==='green'?'green':'x',dist(p,s))} · SG ${f2(sg)}`}
+    if(i>0){const p=h.shots[i-1],sg=Es(p,dist(p,h.pin),h)-Es(s,d,h)-1-(p.pen||0);sub+=` · shot ${i} went ${fmtD(p.lie==='green'&&s.lie==='green'?'green':'x',dist(p,s))} · SG ${f2(sg)}`}
   }
   t.innerHTML=`<b>${main}</b><span>${sub}</span>`;t.hidden=false;
   const x=Math.max(90,Math.min(mw.width-90,e.clientX-mw.left)),y=Math.max(70,e.clientY-mw.top-46);
@@ -690,14 +706,14 @@ function vSummary(){
 
 /* ---------- stats ---------- */
 const H1B=[[[-24.3,-6.4],[-25.4,-9.0],[-23.8,-10.8],[-22.5,-15.8],[-20.3,-17.6],[-16.3,-23.5],[-15.1,-24.4],[-13.1,-23.9],[-8.6,-19.3],[-8.2,-17.6],[-9.5,-15.0],[-12.2,-13.3],[-14.1,-7.2],[-16.7,-5.3],[-19.8,-6.6],[-22.5,-5.7],[-24.3,-6.4]],[[11.6,-13.3],[10.3,-16.7],[5.8,-19.9],[5.9,-22.9],[6.9,-23.8],[14.6,-25.1],[18.8,-21.4],[24.3,-18.8],[24.2,-10.6],[22.4,-8.8],[19.4,-8.2],[15.8,-12.6],[11.6,-13.3]]];
-const ST={tab:'ov',sub:{ott:'gen',app:'gen',arg:'gen',putt:'gen'},appBins:new Set(),puttBins:new Set(),slopes:new Set()};
+const ST={ssi:new Set(),tab:'ov',sub:{ott:'gen',app:'gen',arg:'gen',putt:'gen'},appBins:new Set(),puttBins:new Set(),slopes:new Set()};
 function collect(){
   const out=[];let holes=0,nR=0;
   for(const r of rounds){let any=false;
     r.holes.forEach(h=>{if(!h.holed)return;holes++;any=true;const c=calc(h);
       const fg=h.shots.findIndex(s=>s.lie==='green');
       c.rows.forEach(x=>{const s=h.shots[x.i],n=h.shots[x.i+1]||null,end=n||h.pin;
-        const rec={h,r,i:x.i,cat:x.cat,d:x.d,lie:x.lie,sg:x.sg,pen:x.pen,s,n,endD:dist(end,h.pin),endLie:n?n.lie:'holed',made:!n};
+        const rec={ssi:x.cat==='arg'?ssiOf(h,s):null,h,r,i:x.i,cat:x.cat,d:x.d,lie:x.lie,sg:x.sg,pen:x.pen,s,n,endD:dist(end,h.pin),endLie:n?n.lie:'holed',made:!n};
         if(x.cat!=='putt'&&!x.pen){const t=s.tgt||(x.cat==='ott'?null:{x:h.pin.x,y:h.pin.y});
           if(t){const L=dist(s,t)||1,ax=(t.x-s.x)/L,ay=(t.y-s.y)/L,dx=end.x-s.x,dy=end.y-s.y;rec.right=dx*ay-dy*ax;rec.long=dx*ax+dy*ay-L}}
         if(x.cat==='putt'){const L=dist(s,h.pin)||1,ux=(h.pin.x-s.x)/L,uy=(h.pin.y-s.y)/L,ex=end.x-h.pin.x,ey=end.y-h.pin.y;
@@ -765,10 +781,11 @@ function vStats(){
         ${tiles([['Shots',String(pts.length)],['On the green (≤15 yds)',pct(pts.filter(x=>Math.hypot(x.right,x.long)<=15).length,pts.length)],['Avg left/right',pts.length?(v=>Math.abs(v)<.5?'Centered':n1(Math.abs(v))+' yds '+(v>0?'right':'left'))(avg(pts.map(x=>x.right))):'–'],['Avg long/short',pts.length?(v=>Math.abs(v)<.5?'Pin high':n1(Math.abs(v))+' yds '+(v>0?'long':'short'))(avg(pts.map(x=>x.long))):'–']])}
         <p class="note">Dots show where each approach finished relative to its target, which sits at the flag. The green is a 15-yard circle with bunkers shaped like the Dunes Club's 1st. Hollow dots finished off the edge of the picture.</p>`}
   }
-  else if(ST.tab==='arg'){const g=by('arg'),sub=ST.sub.arg;
-    body=segBtns('sub',[['gen','General'],['disp','Dispersion']],sub);
+  else if(ST.tab==='arg'){const gAll=by('arg'),sub=ST.sub.arg,g=gAll.filter(x=>!ST.ssi.size||(x.ssi!=null&&ST.ssi.has(ssiRate(x.ssi))));
+    body=segBtns('sub',[['gen','General'],['disp','Dispersion']],sub)+`<div class="chips bins" id="ssif"><button data-f="all" class="${ST.ssi.size?'':'on'}">All</button>${['easy','med','hard'].map(k=>`<button data-f="${k}" class="${ST.ssi.has(k)?'on':''}">${RATEN[k]} <small>${gAll.filter(x=>x.ssi!=null&&ssiRate(x.ssi)===k).length}</small></button>`).join('')}</div>`;
     if(sub==='gen'){let opp=0,ud=0;rounds.forEach(r=>r.holes.forEach(h=>{if(!h.holed)return;const c=calc(h);const k=c.rows.findIndex(x=>x.cat==='arg');if(k<0)return;opp++;const rest=h.shots.slice(k);if(rest.length<=2&&!rest.some(s=>s.pen))ud++}));
-      body+=tiles([['SG short game / round',f2(tot.arg*per),cls(tot.arg)],['Up and down',pct(ud,opp)],['Avg proximity',g.length?Math.round(avg(g.filter(x=>!x.pen).map(x=>x.endD*3)))+' ft':'–'],['Short game shots',String(g.length)]])}
+      const sgF=g.reduce((a,x)=>a+x.sg,0);
+      body+=tiles([[ST.ssi.size?'SG per shot (filtered)':'SG short game / round',ST.ssi.size?(g.length?f2(sgF/g.length):'–'):f2(tot.arg*per),cls(ST.ssi.size?sgF:tot.arg)],['Avg short-sided index',g.length?avg(g.map(x=>x.ssi??0.5)).toFixed(2):'–'],['Up and down',pct(ud,opp)],['Avg proximity',g.length?Math.round(avg(g.filter(x=>!x.pen).map(x=>x.endD*3)))+' ft':'–'],['Short game shots',String(g.length)]])}
     else{const pts=g.filter(x=>x.right!=null).map(x=>[x.right*3,x.long*3]);const ext=Math.max(10,...pts.map(p=>Math.max(Math.abs(p[0]),Math.abs(p[1]))))*1.15,sc=96/ext;
       body+=`<div class="figw"><svg viewBox="-100 -100 200 200" class="fig" role="img" aria-label="Short game dispersion around the hole">
         <rect x="-100" y="-100" width="200" height="200" fill="var(--gr)"/>
@@ -800,6 +817,7 @@ function vStats(){
   app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{ST.tab=b.dataset.t;vStats()});
   app.querySelectorAll('#sub button').forEach(b=>b.onclick=()=>{ST.sub[ST.tab]=b.dataset.v;vStats()});
   app.querySelectorAll('#bins button').forEach(b=>b.onclick=()=>{const set=ST.tab==='app'?ST.appBins:ST.puttBins,v=b.dataset.b;if(v==='all')set.clear();else{const j=+v;set.has(j)?set.delete(j):set.add(j)}vStats()});
+  app.querySelectorAll('#ssif button').forEach(b=>b.onclick=()=>{const v=b.dataset.f;if(v==='all')ST.ssi.clear();else ST.ssi.has(v)?ST.ssi.delete(v):ST.ssi.add(v);vStats()});
   app.querySelectorAll('#slp button').forEach(b=>b.onclick=()=>{const d=b.dataset.s;ST.slopes.has(d)?ST.slopes.delete(d):ST.slopes.add(d);vStats()});
   if($('#csv')){
   $('#csv').onclick=saveCsv;
@@ -808,10 +826,10 @@ function vStats(){
     $('#ig').onclick=()=>{try{const a=JSON.parse($('#it').value);if(!Array.isArray(a))throw 0;let n=0;a.forEach(x=>{if(x&&x.id&&Array.isArray(x.holes)&&!rounds.some(r=>r.id===x.id)){rounds.push(x);persist(x);n++}});$('#im').textContent=`Restored ${n} round${n===1?'':'s'}.`}catch(e){$('#im').textContent='That text is not a valid backup.'}}};}
 }
 function csvText(){
-  const L=[['date','course','hole','par','shot','lie','dist_to_pin','unit','category','penalty','sg','ball_x_yds','ball_y_yds','pin_x_yds','pin_y_yds','holed','target_x_yds','target_y_yds','miss_long_yds','miss_right_yds','putt_break','putt_miss','putt_leave_ft','club','lie_detail','situation','wind_dir_vs_hole_deg','wind_speed'].join(',')];
+  const L=[['date','course','hole','par','shot','lie','dist_to_pin','unit','category','penalty','sg','ball_x_yds','ball_y_yds','pin_x_yds','pin_y_yds','holed','target_x_yds','target_y_yds','miss_long_yds','miss_right_yds','putt_break','putt_miss','putt_leave_ft','club','lie_detail','situation','wind_dir_vs_hole_deg','wind_speed','short_sided_index','short_game_rating'].join(',')];
   const q=v=>/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':v;
   rounds.forEach(r=>r.holes.forEach((h,hi)=>{if(h.shots.length<2&&!h.holed)return;calc(h).rows.forEach(x=>{const s=h.shots[x.i];
-    L.push([r.date,q(r.course),h.num||hi+1,h.par,x.i+1,x.lie,x.lie==='green'?(x.d*3).toFixed(1):x.d.toFixed(1),x.lie==='green'?'ft':'yds',x.cat,x.pen,x.sg==null?'':x.sg.toFixed(3),s.x.toFixed(1),s.y.toFixed(1),h.pin.x.toFixed(1),h.pin.y.toFixed(1),h.holed?1:0,...(()=>{const m=missOf(h,x.i),t=s.tgt;return[t?t.x.toFixed(1):'',t?t.y.toFixed(1):'',m&&m.long!=null?m.long.toFixed(1):'',m?m.right.toFixed(1):'',(s.brk||[]).join(' '),s.miss||'',s.leave??'',effClub(h,x.i)||'',s.lieD||'',s.circ||'',...(w=>w?[Math.round(windRel(h,w)),w.spd]:['',''])(windFor(r,hi))]})()].join(','))})}));
+    L.push([r.date,q(r.course),h.num||hi+1,h.par,x.i+1,x.lie,x.lie==='green'?(x.d*3).toFixed(1):x.d.toFixed(1),x.lie==='green'?'ft':'yds',x.cat,x.pen,x.sg==null?'':x.sg.toFixed(3),s.x.toFixed(1),s.y.toFixed(1),h.pin.x.toFixed(1),h.pin.y.toFixed(1),h.holed?1:0,...(()=>{const m=missOf(h,x.i),t=s.tgt;return[t?t.x.toFixed(1):'',t?t.y.toFixed(1):'',m&&m.long!=null?m.long.toFixed(1):'',m?m.right.toFixed(1):'',(s.brk||[]).join(' '),s.miss||'',s.leave??'',effClub(h,x.i)||'',s.lieD||'',s.circ||'',...(w=>w?[Math.round(windRel(h,w)),w.spd]:['',''])(windFor(r,hi)),...(v=>v==null?['','']:[v.toFixed(2),RATEN[ssiRate(v)]])(ssiOf(h,s))]})()].join(','))})}));
   return L.join('\n');
 }
 async function saveCsv(){
@@ -1028,7 +1046,8 @@ function renderPane(){
       <div class="seg spd">${['L','M','H'].map(k=>`<button data-w="${k}" class="${has&&w.spd===k?'on':''}">${SPD[k]}</button>`).join('')}</div>
       <p class="pn sm">Carries to the following holes and turns with each one. Changing it here affects this hole and later holes only.</p>`}
   else if(S.pane==='lie'){b=`<div class="g2">${LIED.map(([k,l])=>`<button data-l2="${k}" class="${(s.lieD==='thick'&&s.lie==='rough'?'thick':s.lie)===k?'on':''}">${l}</button>`).join('')}</div>
-      <p class="pn sm">${s.lieD==='thick'&&s.lie==='rough'?'Thick rough counts as rough plus '+THICK.toFixed(2)+' strokes.':''}</p>`}
+      <p class="pn sm">${s.lieD==='thick'&&s.lie==='rough'?'Thick rough counts as rough plus '+THICK.toFixed(2)+' strokes.':''}</p>
+      ${isSG(s,dist(s,h.pin))?(()=>{const auto=ssiCalc(h,s),cur=s.ssiR||ssiRate(auto),v=ssiOf(h,s),a=ssiAdj(v);return`<div class="pl">Green to work with</div><div class="spd seg">${['easy','med','hard'].map(k=>`<button data-sr="${k}" class="${cur===k?'on':''}">${RATEN[k]}</button>`).join('')}</div><p class="pn sm">Short-sided index ${auto.toFixed(2)} from the map${s.ssiR?', overridden':''}. ${a>=0?'+':'−'}${Math.abs(a).toFixed(2)} strokes vs an average leave.</p>`})():''}`}
   else if(S.pane==='circ'){if(s.circ==='chipout')s.circ='recovery';b=`<div class="g2">${CIRC.map(([k,l])=>`<button data-ci="${k}" class="${s.circ===k?'on':''}">${l}</button>`).join('')}</div>
       ${s.circ==='obstructed'?'<p class="pn sm">Scored halfway between this lie and a recovery shot.</p>':s.circ==='recovery'?'<p class="pn sm">Scored against the recovery baseline: no normal shot at the green.</p>':''}${s.circ==='penalty'?`<div class="g2"><button data-pn="drop" class="${s.pmode==='drop'?'on':''}">Take drop</button><button data-pn="tee" class="${s.pmode==='tee'?'on':''}">${i===1?'Back to tee':'Replay shot'}</button></div><p class="pn sm">${s.pmode==='drop'?`Drag ball ${i+1} to where you dropped. The × marks where it went in.`:s.pmode==='tee'?`Ball ${i+1} is back where shot ${i} was played, with 1 penalty stroke.`:'1 penalty stroke is added to shot '+i+'.'}</p>`:''}`}
   el.innerHTML=head+b;
@@ -1036,6 +1055,7 @@ function renderPane(){
   if(q('#pcx'))q('#pcx').onclick=()=>{S.pane=null;renderRail()};
   el.querySelectorAll('[data-c]').forEach(x=>x.onclick=()=>{const c=x.dataset.c;s.club=(s.club===c&&!teeD(h,i))?null:c;persist(r);hinfo()});
   if(q('#cAll'))q('#cAll').onclick=()=>{S.allClubs=true;renderPane()};
+  el.querySelectorAll('[data-sr]').forEach(x=>x.onclick=()=>{const k=x.dataset.sr;s.ssiR=(s.ssiR===k||(!s.ssiR&&ssiRate(ssiCalc(h,s))===k))?null:k;persist(r);hinfo()});
   el.querySelectorAll('[data-l2]').forEach(x=>x.onclick=()=>{const k=x.dataset.l2;s.lieD=k;s.lie=k==='thick'?'rough':k;persist(r);drawMap();hinfo()});
   el.querySelectorAll('[data-ci]').forEach(x=>x.onclick=()=>{const k=x.dataset.ci,p=h.shots[i-1];
     if(s.circ==='penalty'&&k!=='penalty'){p.pen=0;if(s.hz){s.x=s.hz.x;s.y=s.hz.y;s.lie=guess(s,h);delete s.hz}s.pmode=null}
