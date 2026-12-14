@@ -99,6 +99,9 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .plinfo>*{pointer-events:auto}
 .pli{background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-radius:14px;padding:8px 12px;display:grid;gap:2px;font-size:14px;box-shadow:0 1px 8px #0002;justify-self:start}
 .pli small{color:var(--mute)}
+.plbest{all:unset;cursor:pointer}
+.plbest i{font-style:normal;color:var(--deep);font-weight:600;margin-left:6px}
+#mw .plinfo{top:auto;bottom:72px;right:10px}
 .plc{display:flex;gap:6px;overflow-x:auto}
 .plc button{min-height:44px;padding:2px 10px;display:grid;line-height:1.1;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 6px #0002;flex:none}
 .plc button small{font-size:11px;font-weight:600;color:var(--mute)}.plc button.on{background:var(--deep);color:#fff}.plc button.on small{color:#fff}
@@ -430,9 +433,9 @@ function render(){
 function vRounds(){
   const list=rounds.map(r=>{const c=roundCalc(r);const sc=c.played?c.strokes-c.par:null;
     return`<button class="rc" data-r="${esc(r.id)}"><b>${esc(r.course||'Untitled course')}</b><span class="big ${cls(c.tot)}">${c.played?f2(c.tot):'–'}</span><small>${esc(r.date)} · ${c.played}/${r.holes.length} holes${sc!=null?` · ${c.strokes} (${sc>0?'+':''}${sc===0?'E':sc})`:''}</small></button>`}).join('');
-  app.innerHTML=`<section class="hero"><div class="wrap"><h1>Strokes gained, shot by shot</h1><p>Drag each shot onto the hole. The distance to the pin updates as you drag, and every shot is scored against an approximate PGA Tour baseline.</p><div class="row" style="margin-top:0"><button class="pri" id="nb">Start a round</button><button id="dtb" class="ghost">Dispersion testing</button><button id="plb" class="ghost">Plan round</button></div></div></section>
+  app.innerHTML=`<section class="hero"><div class="wrap"><h1>Strokes gained, shot by shot</h1><p>Drag each shot onto the hole. The distance to the pin updates as you drag, and every shot is scored against an approximate PGA Tour baseline.</p><div class="row" style="margin-top:0"><button class="pri" id="nb">Start a round</button><button id="dtb" class="ghost">Dispersion testing</button></div></div></section>
   <div class="wrap"><h2>Your rounds</h2>${rounds.length?`<div class="cards">${list}</div>`:`<p class="note">No rounds yet.</p>`}${rounds.some(r=>r.id==='demo-dunes-72')?'':`<div class="row"><button id="smp">Load demo round (72 at the Dunes)</button></div>`}</div>`;
-  $('#nb').onclick=()=>go('new');$('#dtb').onclick=()=>{dtTab.t='play';go('dt')};$('#plb').onclick=()=>{PL.h=null;go('plan')};
+  $('#nb').onclick=()=>go('new');$('#dtb').onclick=()=>{dtTab.t='play';go('dt')};
   if($('#smp'))$('#smp').onclick=()=>{try{const r=JSON.parse($('#demo-round').textContent);r.upd=Date.now();rounds.unshift(r);persist(r);S.rid=r.id;go('summary')}catch(e){}};
   app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{S.rid=b.dataset.r;S.mode='hole';go('hole')});
 }
@@ -469,7 +472,7 @@ function vHole(){
   const h=H();
   app.innerHTML=`<div class="play">
   <div class="mw" id="mw">${useG(h)?'<div id="gslot"></div>':'<svg id="map" role="img" aria-label="Hole diagram with draggable shots and pin"></svg>'}<div id="tip" hidden></div>
-    <div class="mtop">${useG(h)&&navigator.geolocation?'<button id="gps">GPS</button>':''}<button id="vh" class="${S.mode==='hole'?'on':''}">Hole</button><button id="vg" class="${S.mode==='green'?'on':''}">Green</button>${h.cid&&COURSES[h.cid]&&COURSES[h.cid].sat&&!useG(h)?`<button id="vs" class="${S.sat?'on':''}">Aerial</button>`:''}</div>
+    <div class="mtop">${useG(h)&&navigator.geolocation?'<button id="gps">GPS</button>':''}<button id="vh" class="${S.mode==='hole'?'on':''}">Hole</button><button id="vg" class="${S.mode==='green'?'on':''}">Green</button>${h.cid?`<button id="vp" class="${S.plan?'on':''}">Plan</button>`:''}${h.cid&&COURSES[h.cid]&&COURSES[h.cid].sat&&!useG(h)?`<button id="vs" class="${S.sat?'on':''}">Aerial</button>`:''}</div>
     <div class="rail" id="rail"></div><div class="pane" id="pane" hidden></div>
     <div id="note" class="note2" hidden></div>
     <button id="pbtn" class="pbtn" hidden>Putt</button>
@@ -495,7 +498,7 @@ function vHole(){
   app.querySelectorAll('#hz button').forEach(b=>b.onclick=()=>{const z=b.dataset.z;h[z]=h[z]===false;b.classList.toggle('on',h[z]);persist(r);drawMap()});
   }
   if($('#vs'))$('#vs').onclick=()=>{S.sat=!S.sat;try{localStorage.setItem('sgtracker.sat',S.sat?'1':'0')}catch(e){}$('#vs').classList.toggle('on',S.sat);drawMap()};
-  $('#vh').onclick=()=>setMode('hole');$('#vg').onclick=()=>setMode('green');
+  $('#vh').onclick=()=>setMode('hole');if($('#vp'))$('#vp').onclick=()=>{S.plan=!S.plan;$('#vp').classList.toggle('on',S.plan);drawMap()};$('#vg').onclick=()=>setMode('green');
   $('#shx').onclick=()=>{S.sheet=false;$('#sheet').hidden=true};
   $('#rsum').onclick=()=>go('summary');$('#exit').onclick=()=>go('rounds');
   $('#pbtn').onclick=()=>{PS.open=true;renderPutt();drawMap()};
@@ -603,6 +606,7 @@ function drawMap(){
   o+=`<polyline points="${pts.join(' ')}" fill="none" stroke="#fff" stroke-width="${2*k}" stroke-dasharray="${5*k} ${4*k}" opacity=".9"/>`;
   const last=h.shots.at(-1);
   if(!h.holed)o+=`<line x1="${last.x}" y1="${-last.y}" x2="${h.pin.x}" y2="${-h.pin.y}" stroke="#ffe066" stroke-width="${1.5*k}" stroke-dasharray="${2*k} ${3*k}"/>`;
+  o+=hpLayer(h,k);
   // pin
   const px=h.pin.x,py=-h.pin.y;
   o+=`<g data-k="pin" style="cursor:grab"><circle cx="${px}" cy="${py}" r="${22*k}" fill="transparent"/><circle cx="${px}" cy="${py}" r="${3.5*k}" fill="#0e1a13"/><line x1="${px}" y1="${py}" x2="${px}" y2="${py-34*k}" stroke="#fff" stroke-width="${2.4*k}"/><path d="M${px} ${py-34*k}l${16*k} ${5*k}l${-16*k} ${5*k}z" fill="var(--acc)"/><rect x="${px-4*k}" y="${py-40*k}" width="${26*k}" height="${44*k}" fill="transparent"/></g>`;
@@ -621,7 +625,7 @@ function drawMap(){
     o+=`<g data-k="${i}" style="cursor:grab"><circle cx="${x}" cy="${y}" r="${22*k}" fill="transparent"/><circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${sel?'var(--acc)':'#0e1a13'}" stroke-width="${2*k}"/><text x="${x}" y="${y+3.6*k}" font-size="${10*k}" text-anchor="middle" fill="#0e1a13">${i+1}</text></g>`;
     if(g||i===h.shots.length-1||sel)o+=`<text x="${x+13*k}" y="${y+4*k}" font-size="${12*k}" fill="#fff" stroke="#0e1a13" stroke-width="${3*k}" paint-order="stroke">${fmtD(s.lie,d)}</text>`;
   });
-  svg.innerHTML=o;
+  svg.innerHTML=o;planSync(h);
 }
 function toYd(e){if(useG(H()))return gPx(e);const svg=$('#map');const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());return{x:p.x,y:-p.y}}
 function tip(e){
@@ -962,6 +966,7 @@ function drawMapG(){
   }
   syncHM(h);updLinesG();
   if(GM.fit&&!drag){GM.fit=false;fitG()}
+  planSync(h);
 }
 function updLinesG(){const h=H(),pts=h.shots.map(s=>toLL(h,s));
   const ti=activeT(h);
@@ -1414,6 +1419,80 @@ function vPlan(){
   svg.onpointerup=svg.onpointercancel=()=>{const d=PL.drag;PL.drag=null;if(d==='ball'||d==='pin'){PL.aim=null;PL.club=null;PL.view=null;PL.lie='auto';plCompute()}else plDraw()};
   new ResizeObserver(()=>{PL.view=null;plDraw()}).observe(svg);
   plInfo();plCompute();
+}
+
+/* ---------- plan overlay on the hole screen ---------- */
+const HP={key:null,res:null,job:0,club:null,info:''};
+function hpCompute(h,ti){
+  const job=++HP.job,st=h.shots[ti],B=bag(),R=raster(h),dPin=dist(st,h.pin),eSt=Es(st,dPin,h),tee=isLineT(h,ti),maxD=Math.max(...B.map(c=>c.d))+5;
+  const res={tee,cells:[],clubs:{},best:null,eSt,step:3,busy:true,ti};HP.res=res;HP.club=null;const pts=[];
+  if(tee){const base=defT(h,ti),ang0=Math.atan2(base.x-st.x,base.y-st.y);
+    B.filter(c=>c.d>=180&&c.d<=dPin+30).forEach(c=>{const dth=2.5/c.d;for(let a=-0.35;a<=0.35;a+=dth){const an=ang0+a;pts.push({x:st.x+Math.sin(an)*c.d,y:st.y+Math.cos(an)*c.d,cl:c})}})}
+  if(!tee||!pts.length){res.tee=false;const s=Math.max(2,Math.min(5,dPin/70));res.step=s;const ux=(h.pin.x-st.x)/(dPin||1),uy=(h.pin.y-st.y)/(dPin||1),rx=uy,ry=-ux;
+    for(let a=Math.min(30,dPin*.5);a<=Math.min(maxD,dPin+35);a+=s)for(let l=-Math.min(70,a*.45);l<=Math.min(70,a*.45);l+=s){const x=st.x+ux*a+rx*l,y=st.y+uy*a+ry*l,D=Math.hypot(x-st.x,y-st.y);if(D>maxD)continue;const c=clubFor(B,D)||{c:'L',d:D,lat:.065,lon:.05,bl:0,bd:0};pts.push({x,y,cl:c})}}
+  let i=0;
+  const tick=()=>{if(job!==HP.job)return;const end=Math.min(pts.length,i+(res.tee?60:120));
+    for(;i<end;i++){const p=pts[i],sg=evalAim(R,h,st,eSt,p,p.cl),cell={x:p.x,y:p.y,c:p.cl.c,sg};res.cells.push(cell);
+      if(!res.best||sg>res.best.sg)res.best=cell;const cb=res.clubs[p.cl.c];if(!cb||sg>cb.sg)res.clubs[p.cl.c]=cell}
+    if(i<pts.length){HP.info=`Calculating… ${Math.round(i/pts.length*100)}%`;hpInfo(h);setTimeout(tick,0)}
+    else{res.busy=false;if(res.tee)HP.club=res.best.c;drawMap()}};
+  HP.info='Calculating…';setTimeout(tick,20);
+}
+function hpAim(h){const r=HP.res;if(!r||r.busy||!r.best)return null;const st=h.shots[r.ti],t=tgt(h,r.ti),B=bag();
+  const c=r.tee?B.find(x=>x.c===HP.club):clubFor(B,dist(st,t))||{c:'L',d:dist(st,t),lat:.065,lon:.05};if(!c)return null;
+  let p=t;if(r.tee){const d=dist(st,t)||1;p={x:st.x+(t.x-st.x)/d*c.d,y:st.y+(t.y-st.y)/d*c.d}}
+  return{sg:evalAim(raster(h),h,st,r.eSt,p,c),c,t:p,st}}
+function hpLayer(h,k){
+  const r=HP.res;if(!S.plan||!r||r.busy||!r.best||(drag&&drag.k!=='t'))return'';let o='';const best=r.best.sg;
+  if(r.tee)r.cells.filter(c=>c.c===HP.club).forEach(c=>{o+=`<circle cx="${c.x}" cy="${-c.y}" r="${Math.max(1.6,3*k)}" fill="${heatCol(c.sg-best)}" opacity=".9"/>`});
+  else{const s=r.step;r.cells.forEach(c=>{const d=c.sg-best;if(d<-0.45)return;o+=`<rect x="${c.x-s/2}" y="${-c.y-s/2}" width="${s+.05}" height="${s+.05}" fill="${heatCol(d)}" opacity="${(0.65*(1+d/0.45)).toFixed(2)}"/>`})}
+  const b=r.tee?r.clubs[HP.club]:r.best;
+  if(b)o+=`<path d="M${b.x} ${-b.y-9*k}l${2.6*k} ${5.6*k}l${6*k} ${.6*k}l${-4.5*k} ${4*k}l${1.4*k} ${6*k}l${-5.5*k} ${-3.2*k}l${-5.5*k} ${3.2*k}l${1.4*k} ${-6*k}l${-4.5*k} ${-4*k}l${6*k} ${-.6*k}z" fill="#ffd60a" stroke="#1d1d1f" stroke-width="${k}"/>`;
+  const a=hpAim(h);
+  if(a){const D=dist(a.t,a.st),ang=Math.atan2(a.t.x-a.st.x,a.t.y-a.st.y)*180/Math.PI,sl=a.c.lat*D,sd=a.c.lon*D;
+    o+=`<g transform="translate(${a.t.x} ${-a.t.y}) rotate(${ang.toFixed(1)})"><ellipse rx="${sl}" ry="${sd}" fill="none" stroke="#fff" stroke-width="${1.6*k}"/><ellipse rx="${2*sl}" ry="${2*sd}" fill="none" stroke="#fff" stroke-width="${1.2*k}" stroke-dasharray="${4*k} ${3*k}"/></g>`}
+  return o}
+function hpInfo(h){
+  let el=$('#plinfo');const mw=$('#mw');if(!mw)return;
+  if(!S.plan){if(el)el.remove();return}
+  if(!el){el=document.createElement('div');el.id='plinfo';el.className='plinfo';mw.appendChild(el)}
+  const r=HP.res,ti=activeT(h);let html='';
+  if(ti==null)html=`<div class="pli"><span>Plan works from a ball off the green.</span></div>`;
+  else if(!r||r.busy)html=`<div class="pli"><span>${HP.info||'Calculating…'}</span></div>`;
+  else{const a=hpAim(h),B=bag(),best=r.best;
+    if(r.tee)html+=`<div class="plc">${B.filter(c=>r.clubs[c.c]).map(c=>`<button data-pc="${c.c}" class="${HP.club===c.c?'on':''}"><b>${esc(c.c)}</b><small>${f2(r.clubs[c.c].sg)}</small></button>`).join('')}</div>`;
+    const cb=r.tee?r.clubs[HP.club]:best;
+    html+=`<div class="pli"><button class="plbest" id="plgo"><b>Best: ${esc(teeName(best.c))}</b> · xSG <b class="${cls(best.sg)}">${f2(best.sg)}</b><i>Aim here ›</i></button>${a?`<span>Your target: ${esc(teeName(a.c.c))} · <b class="${cls(a.sg)}">${f2(a.sg)}</b>${Math.abs(a.sg-cb.sg)>0.005?` <small>(${f2(a.sg-cb.sg)} vs best${r.tee?' with this club':''})</small>`:' <small>(best)</small>'}</span>`:''}</div>`}
+  el.innerHTML=html;
+  el.querySelectorAll('[data-pc]').forEach(b=>b.onclick=()=>{HP.club=b.dataset.pc;const c=r.clubs[HP.club],s=h.shots[r.ti];if(c){s.tgt={x:c.x,y:c.y};persist(R())}drawMap()});
+  const g=$('#plgo');if(g)g.onclick=()=>{const c=r.tee?r.clubs[HP.club]:r.best,s=h.shots[r.ti];s.tgt={x:c.x,y:c.y};persist(R());drawMap()};
+}
+function planSync(h){
+  if(!S.plan){HP.key=null;HP.job++;hpInfo(h);hpG(h);return}
+  const ti=activeT(h);
+  if(ti==null){HP.res=null;HP.key=null;HP.job++}
+  else if(!drag||drag.k==='t'){const s=h.shots[ti],key=[h.cid,h.ci,ti,s.x.toFixed(1),s.y.toFixed(1),s.lie,s.lieD,s.sit,h.pin.x.toFixed(1),h.pin.y.toFixed(1)].join('|');
+    if(key!==HP.key){HP.key=key;hpCompute(h,ti)}}
+  hpInfo(h);hpG(h);
+}
+function hpG(h){
+  if(!useG(h)||!GM)return;
+  if(!GM.plo){class PLO extends google.maps.OverlayView{
+      constructor(){super();this.el=document.createElementNS('http://www.w3.org/2000/svg','svg');this.el.style.cssText='position:absolute;pointer-events:none;overflow:visible'}
+      onAdd(){this.getPanes().overlayLayer.appendChild(this.el)}
+      draw(){hpGPaint()}onRemove(){this.el.remove()}}
+    GM.plo=new PLO();GM.plo.setMap(GM.map);GM.map.addListener('idle',hpGPaint)}
+  hpGPaint();
+}
+function hpGPaint(){
+  if(!GM||!GM.plo)return;const el=GM.plo.el,pr=GM.plo.getProjection(),h=H();
+  if(!pr||S.view!=='hole'||!S.plan){el.innerHTML='';return}
+  const P=(x,y)=>{const ll=toLL(h,{x,y});return pr.fromLatLngToDivPixel(new google.maps.LatLng(ll.lat,ll.lng))};
+  const p0=P(0,0),px=P(100,0),py=P(0,100),ex={x:(px.x-p0.x)/100,y:(px.y-p0.y)/100},ey={x:(py.x-p0.x)/100,y:(py.y-p0.y)/100};
+  const div=GM.div,W=div.clientWidth,Hh=div.clientHeight,c0=pr.fromLatLngToDivPixel(pr.fromContainerPixelToLatLng(new google.maps.Point(0,0)));
+  const L=c0.x-W,T=c0.y-Hh;el.style.left=L+'px';el.style.top=T+'px';el.setAttribute('width',3*W);el.setAttribute('height',3*Hh);
+  const k=1/Math.hypot(ex.x,ex.y);
+  el.innerHTML=`<g transform="matrix(${ex.x} ${ex.y} ${-ey.x} ${-ey.y} ${p0.x-L} ${p0.y-T})">${hpLayer(h,k)}</g>`;
 }
 
 /* ---------- appearance ---------- */
