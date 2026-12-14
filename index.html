@@ -225,6 +225,15 @@ function interp(t,d){
   for(let i=1;i<t.length;i++)if(d<=t[i][0]){const[a,ya]=t[i-1],[b,yb]=t[i];return ya+(yb-ya)*(d-a)/(b-a)}
   const n=t.length,[a,ya]=t[n-2],[b,yb]=t[n-1];return yb+(yb-ya)*(d-b)/(b-a);
 }
+const THICK=0.15; // extra strokes for thick rough (estimate, tunable)
+function Es(s,yds){
+  if(s.lie==='green')return E('green',yds);
+  const circ=s.circ==='chipout'?'recovery':s.circ;
+  if(circ==='recovery')return E('recovery',yds);
+  let base=E(s.lie,yds);if(s.lieD==='thick'&&s.lie==='rough')base+=THICK;
+  if(circ==='obstructed')return(base+E('recovery',yds))/2;
+  return base;
+}
 function E(lie,yds){
   if(lie==='green')return interp(B.green,yds*3);
   if(lie==='tee')return yds<100?interp(B.fairway,yds):interp(B.tee,yds);
@@ -278,7 +287,7 @@ function courseHole(cid,i){const g=geo({cid,ci:i}),c=COURSES[cid];const pin={x:g
 
 function calc(h){
   const rows=h.shots.map((s,i)=>{
-    const d=dist(s,h.pin),e=E(s.lie,d);
+    const d=dist(s,h.pin),e=Es(s,d);
     const cat=s.lie==='green'?'putt':((i===0||s.lie==='tee')&&h.par>=4)?'ott':d<=50?'arg':'app';
     return{i,d,e,cat,lie:s.lie,pen:s.pen||0};
   });
@@ -441,7 +450,7 @@ function hinfo(){
   const r=R(),h=H(),c=calc(h);
   const rows=c.rows.map(x=>{
     const sel=S.sel===x.i;
-    const row=`<button class="sr ${sel?'sel':''}" data-i="${x.i}"><span class="n">${x.i+1}</span><span><b>${effClub(h,x.i)?effClub(h,x.i)+' · ':''}${h.shots[x.i].lieD==='thick'?'Thick rough':LN[x.lie]} · ${fmtD(x.lie,x.d)}</b><br><span class="t">${CAT[x.cat]}${x.pen?` · +${x.pen} penalty`:''}${shotNote(h,x.i)}</span></span><span class="v ${cls(x.sg)}">${x.sg==null?'…':f2(x.sg)}</span></button>`;
+    const row=`<button class="sr ${sel?'sel':''}" data-i="${x.i}"><span class="n">${x.i+1}</span><span><b>${effClub(h,x.i)?effClub(h,x.i)+' · ':''}${h.shots[x.i].lieD==='thick'&&x.lie==='rough'?'Thick rough':LN[x.lie]} · ${fmtD(x.lie,x.d)}</b><br><span class="t">${CAT[x.cat]}${x.pen?` · +${x.pen} penalty`:''}${shotNote(h,x.i)}</span></span><span class="v ${cls(x.sg)}">${x.sg==null?'…':f2(x.sg)}</span></button>`;
     if(!sel)return row;
     const s=h.shots[x.i];
     return row+`<div class="ed"><div class="chips">${LIES.map(l=>`<button data-l="${l}" class="${s.lie===l?'on':''}">${LN[l]}</button>`).join('')}</div>
@@ -554,7 +563,7 @@ function tip(e){
     if(hz){t.hidden=false;const x=Math.max(90,Math.min(mw.width-90,e.clientX-mw.left)),y=Math.max(70,e.clientY-mw.top-46);t.style.left=x+'px';t.style.top=y+'px';return}
     main=fmtD(s.lie,d)+' to pin';
     sub=LN[s.lie];
-    if(i>0){const p=h.shots[i-1],sg=E(p.lie,dist(p,h.pin))-E(s.lie,d)-1-(p.pen||0);sub+=` · shot ${i} went ${fmtD(p.lie==='green'&&s.lie==='green'?'green':'x',dist(p,s))} · SG ${f2(sg)}`}
+    if(i>0){const p=h.shots[i-1],sg=Es(p,dist(p,h.pin))-Es(s,d)-1-(p.pen||0);sub+=` · shot ${i} went ${fmtD(p.lie==='green'&&s.lie==='green'?'green':'x',dist(p,s))} · SG ${f2(sg)}`}
   }
   t.innerHTML=`<b>${main}</b><span>${sub}</span>`;t.hidden=false;
   const x=Math.max(90,Math.min(mw.width-90,e.clientX-mw.left)),y=Math.max(70,e.clientY-mw.top-46);
@@ -983,8 +992,8 @@ const CLUBN={L:'Lob wedge',S:'Sand wedge',G:'Gap wedge',P:'Pitching wedge',H:'Hy
 const clubName=c=>CLUBN[c]||(c+' iron');
 const teeD=(h,i)=>(i===0||h.shots[i].lie==='tee')&&h.par>=4;
 const effClub=(h,i)=>h.shots[i].club||(teeD(h,i)?'D':null);
-const LIED=[['fairway','Fairway'],['rough','Rough'],['thick','Thick rough'],['other','Other']];
-const CIRC=[['clear','Clear'],['obstructed','Obstructed'],['chipout','Chip out'],['penalty','Penalty']];
+const LIED=[['fairway','Fairway'],['rough','Rough'],['thick','Thick rough'],['sand','Sand']];
+const CIRC=[['clear','Clear'],['obstructed','Obstructed'],['recovery','Recovery'],['penalty','Penalty']];
 function detIdx(h){const n=h.shots.length;if(S.sel!=null&&S.sel<n)return S.sel;return h.holed?null:n-1}
 function holeBrg(h){if(h.cid){const G=geo(h);if(G)return Math.atan2(G.sn,G.cs)*180/Math.PI}return 0}
 function screenUp(h){return useG(h)?0:holeBrg(h)}
@@ -999,7 +1008,7 @@ function renderRail(noPane){
   const tabs=[];
   if(s&&!isPutt)tabs.push(['club','Club',effClub(h,i)||'–']);
   tabs.push(['wind','Wind',w?`<span class="wi"><svg width="16" height="16" viewBox="-8 -8 16 16" style="transform:rotate(${(w.brg-screenUp(h)).toFixed(0)}deg)"><path d="M0 7V-3" stroke="currentColor" stroke-width="2.2"/><path d="M0 -8l5 6h-10z" fill="currentColor"/></svg>${w.spd}</span>`:'–']);
-  if(s&&!isPutt&&!isTee){tabs.push(['lie','Lie',({thick:'Thick',other:'Oth'})[s.lieD]||({fairway:'Fwy',rough:'Rgh',sand:'Sand',recovery:'Rec',tee:'Tee',green:'Grn'})[s.lie]]);tabs.push(['circ','Shot',s.circ?({clear:'Clear',obstructed:'Obst',chipout:'Chip',penalty:'Pen'})[s.circ]:'–'])}
+  if(s&&!isPutt&&!isTee){tabs.push(['lie','Lie',({thick:'Thick'})[s.lieD]||({fairway:'Fwy',rough:'Rgh',sand:'Sand',recovery:'Rec',tee:'Tee',green:'Grn'})[s.lie]]);tabs.push(['circ','Shot',s.circ?({clear:'Clear',obstructed:'Obst',chipout:'Rec',recovery:'Rec',penalty:'Pen'})[s.circ]:'–'])}
   if(S.pane&&!tabs.some(t=>t[0]===S.pane))S.pane=null;
   el.innerHTML=tabs.map(([k,l,v])=>`<button data-p="${k}" class="${S.pane===k?'on':''}"><small>${l}</small><b>${v}</b></button>`).join('');
   el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{S.pane=S.pane===b.dataset.p?null:b.dataset.p;renderRail()});
@@ -1018,17 +1027,16 @@ function renderPane(){
       <p class="pn">${has?windWords(windRel(h,w))+' · arrow shows where it blows':'Drag the arrow to set the wind'}</p>
       <div class="seg spd">${['L','M','H'].map(k=>`<button data-w="${k}" class="${has&&w.spd===k?'on':''}">${SPD[k]}</button>`).join('')}</div>
       <p class="pn sm">Carries to the following holes and turns with each one. Changing it here affects this hole and later holes only.</p>`}
-  else if(S.pane==='lie'){b=`<div class="g2">${LIED.map(([k,l])=>`<button data-l2="${k}" class="${(s.lieD||(s.lie==='fairway'?'fairway':s.lie==='rough'?'rough':''))===k?'on':''}">${l}</button>`).join('')}</div>
-      ${s.lieD==='other'?`<div class="chips">${['sand','recovery','fairway','rough'].map(l=>`<button data-l3="${l}" class="${s.lie===l?'on':''}">${LN[l]}</button>`).join('')}</div>`:''}`}
-  else if(S.pane==='circ'){b=`<div class="g2">${CIRC.map(([k,l])=>`<button data-ci="${k}" class="${s.circ===k?'on':''}">${l}</button>`).join('')}</div>
-      ${s.circ==='penalty'?`<div class="g2"><button data-pn="drop" class="${s.pmode==='drop'?'on':''}">Take drop</button><button data-pn="tee" class="${s.pmode==='tee'?'on':''}">${i===1?'Back to tee':'Replay shot'}</button></div><p class="pn sm">${s.pmode==='drop'?`Drag ball ${i+1} to where you dropped. The × marks where it went in.`:s.pmode==='tee'?`Ball ${i+1} is back where shot ${i} was played, with 1 penalty stroke.`:'1 penalty stroke is added to shot '+i+'.'}</p>`:''}`}
+  else if(S.pane==='lie'){b=`<div class="g2">${LIED.map(([k,l])=>`<button data-l2="${k}" class="${(s.lieD==='thick'&&s.lie==='rough'?'thick':s.lie)===k?'on':''}">${l}</button>`).join('')}</div>
+      <p class="pn sm">${s.lieD==='thick'&&s.lie==='rough'?'Thick rough counts as rough plus '+THICK.toFixed(2)+' strokes.':''}</p>`}
+  else if(S.pane==='circ'){if(s.circ==='chipout')s.circ='recovery';b=`<div class="g2">${CIRC.map(([k,l])=>`<button data-ci="${k}" class="${s.circ===k?'on':''}">${l}</button>`).join('')}</div>
+      ${s.circ==='obstructed'?'<p class="pn sm">Scored halfway between this lie and a recovery shot.</p>':s.circ==='recovery'?'<p class="pn sm">Scored against the recovery baseline: no normal shot at the green.</p>':''}${s.circ==='penalty'?`<div class="g2"><button data-pn="drop" class="${s.pmode==='drop'?'on':''}">Take drop</button><button data-pn="tee" class="${s.pmode==='tee'?'on':''}">${i===1?'Back to tee':'Replay shot'}</button></div><p class="pn sm">${s.pmode==='drop'?`Drag ball ${i+1} to where you dropped. The × marks where it went in.`:s.pmode==='tee'?`Ball ${i+1} is back where shot ${i} was played, with 1 penalty stroke.`:'1 penalty stroke is added to shot '+i+'.'}</p>`:''}`}
   el.innerHTML=head+b;
   const q=x=>el.querySelector(x);
   if(q('#pcx'))q('#pcx').onclick=()=>{S.pane=null;renderRail()};
   el.querySelectorAll('[data-c]').forEach(x=>x.onclick=()=>{const c=x.dataset.c;s.club=(s.club===c&&!teeD(h,i))?null:c;persist(r);hinfo()});
   if(q('#cAll'))q('#cAll').onclick=()=>{S.allClubs=true;renderPane()};
-  el.querySelectorAll('[data-l2]').forEach(x=>x.onclick=()=>{const k=x.dataset.l2;s.lieD=k;if(k==='fairway')s.lie='fairway';if(k==='rough'||k==='thick')s.lie='rough';persist(r);drawMap();hinfo()});
-  el.querySelectorAll('[data-l3]').forEach(x=>x.onclick=()=>{s.lie=x.dataset.l3;persist(r);drawMap();hinfo()});
+  el.querySelectorAll('[data-l2]').forEach(x=>x.onclick=()=>{const k=x.dataset.l2;s.lieD=k;s.lie=k==='thick'?'rough':k;persist(r);drawMap();hinfo()});
   el.querySelectorAll('[data-ci]').forEach(x=>x.onclick=()=>{const k=x.dataset.ci,p=h.shots[i-1];
     if(s.circ==='penalty'&&k!=='penalty'){p.pen=0;if(s.hz){s.x=s.hz.x;s.y=s.hz.y;s.lie=guess(s,h);delete s.hz}s.pmode=null}
     s.circ=s.circ===k&&k!=='penalty'?null:k;if(k==='penalty'&&p)p.pen=Math.max(1,p.pen||0);persist(r);drawMap();hinfo()});
