@@ -808,7 +808,7 @@ function collect(){
     r.holes.forEach(h=>{if(!h.holed)return;holes++;any=true;const c=calc(h);
       const fg=h.shots.findIndex(s=>s.lie==='green');
       c.rows.forEach(x=>{const s=h.shots[x.i],n=h.shots[x.i+1]||null,end=n||h.pin;
-        const rec={ssi:x.cat==='arg'?ssiOf(h,s):null,h,r,i:x.i,cat:x.cat,d:x.d,lie:x.lie,sg:x.sg,pen:x.pen,s,n,endD:dist(end,h.pin),endLie:n?n.lie:'holed',made:!n};
+        const rec={ssi:x.cat==='arg'?ssiOf(h,s):null,h,r,i:x.i,cat:(x.cat==='app'||x.cat==='arg')&&isRec(s)?'rec':x.cat,d:x.d,lie:x.lie,sg:x.sg,pen:x.pen,s,n,endD:dist(end,h.pin),endLie:n?n.lie:'holed',made:!n};
         if(x.cat!=='putt'&&!x.pen){const t=s.tgt||(x.cat==='ott'?null:{x:h.pin.x,y:h.pin.y});
           if(t){const L=dist(s,t)||1,ax=(t.x-s.x)/L,ay=(t.y-s.y)/L,dx=end.x-s.x,dy=end.y-s.y;rec.right=dx*ay-dy*ax;rec.long=dx*ax+dy*ay-L}}
         if(x.cat==='putt'){const L=dist(s,h.pin)||1,ux=(h.pin.x-s.x)/L,uy=(h.pin.y-s.y)/L,ex=end.x-h.pin.x,ey=end.y-h.pin.y;
@@ -832,13 +832,15 @@ function dots(pts,sx,sy,r,cls2){return pts.map(p=>`<circle cx="${(p[0]*sx).toFix
 
 function vStats(){
   const C=collect(),sh=C.shots,per=C.per;
+  // recovery shots (chip-outs from trees) say little about a player's skill, so they sit in their own group
   const by=c=>sh.filter(x=>x.cat===c);
-  const tot={ott:0,app:0,arg:0,putt:0};sh.forEach(x=>tot[x.cat]+=x.sg);
+  const tot={ott:0,app:0,arg:0,putt:0,rec:0};sh.forEach(x=>tot[x.cat]+=x.sg);const allC=by('rec').length?[...CATS,'rec']:CATS;
   const tabs=[['ov','Overview'],['ott','Off the tee'],['app','Approach'],['arg','Short game'],['putt','Putting']];
   let body='';
   if(!C.holes){body=`<p class="note">No completed holes yet. Finish a round, or load the demo round from the main screen, to see stats here.</p>`}
   else if(ST.tab==='ov'){
-    body=`<div class="big1"><small>Strokes gained per round</small><b class="${cls(CATS.reduce((a,k)=>a+tot[k],0)*per)}">${f2(CATS.reduce((a,k)=>a+tot[k],0)*per)}</b></div>${sgBars(CATS.map(c=>({l:CAT[c],n:by(c).length+' shots',v:tot[c]*per})))}
+    body=`<div class="big1"><small>Strokes gained per round</small><b class="${cls(allC.reduce((a,k)=>a+tot[k],0)*per)}">${f2(allC.reduce((a,k)=>a+tot[k],0)*per)}</b></div>${sgBars(allC.map(c=>({l:c==='rec'?'Recovery':CAT[c],n:by(c).length+' shots',v:tot[c]*per})))}
+    ${by('rec').length?'<p class="note">Recovery shots are kept out of approach and short game, since a chip-out from the trees says little about your skill. They count toward your total here.</p>':''}
     <p class="note">${C.rounds} round${C.rounds===1?'':'s'} · ${C.holes} holes. Values are per 18 holes against the tour baseline.</p>
     <h3>Export and backup</h3><div class="row"><button id="csv">Save shots as CSV</button><button id="cpj">Copy backup</button><button id="imp">Restore from backup</button></div><div id="io"></div>`;
   }
@@ -860,8 +862,14 @@ function vStats(){
         <p class="note">Each dot is a drive, placed by how far it finished left or right of your aim line. Up and down is spread out only so the dots don't overlap. Fairway is 30 yds wide, trees at 32.5 yds.</p>`}
   }
   else if(ST.tab==='app'){const a=by('app'),sub=ST.sub.app;
-    body=segBtns('sub',[['gen','General'],['sg','By distance'],['disp','Dispersion']],sub);
-    if(sub==='gen'){let gir=0;rounds.forEach(r=>r.holes.forEach(h=>{if(!h.holed)return;const k=h.shots.findIndex(s=>s.lie==='green');const strokesTo=k<0?h.shots.length+h.shots.reduce((q,s)=>q+(s.pen||0),0):k+h.shots.slice(0,k).reduce((q,s)=>q+(s.pen||0),0);if(strokesTo<=h.par-2)gir++}));
+    body=segBtns('sub',[['gen','General'],['sg','By distance'],['disp','Dispersion'],['rec','Recovery']],sub);
+    if(sub==='rec'){const rc=by('rec');
+      if(!rc.length)body+='<p class="note">No recovery shots yet. Shots from the trees, or ones you mark as Recovery, collect here instead of in your approach stats.</p>';
+      else{const ra=rc.map(x=>recAdj(x.h,x.s)),fw=rc.filter(x=>x.endLie==='fairway'||x.endLie==='green').length,adv=rc.filter(x=>x.n).map(x=>x.d-x.endD);
+        body+=tiles([['SG recovery / round',f2(tot.rec*per),cls(tot.rec)],['SG per shot',f2(tot.rec/rc.length),cls(tot.rec)],['Recovery shots',String(rc.length)],['Back to fairway or green',pct(fw,rc.length)],['Avg spot rating',f2(avg(ra)),cls(avg(ra))],['Avg advanced',adv.length?Math.round(avg(adv))+' yds':'–']])
+          +`<div class="scroll"><table><thead><tr><th>Round</th><th>Hole</th><th>From</th><th>Spot</th><th>Finished</th><th>SG</th></tr></thead><tbody>${rc.map((x,j)=>`<tr><td>${esc(x.r.date||'')}</td><td>${x.h.num||''}</td><td>${Math.round(x.d)} yds</td><td class="${cls(ra[j])}">${f2(ra[j])}</td><td>${esc(LN[x.endLie]||x.endLie)}${x.n?' · '+Math.round(x.endD)+' yds':''}</td><td class="${cls(x.sg)}">${f2(x.sg)}</td></tr>`).join('')}</tbody></table></div>
+          <p class="note">Spot rating is how the spot compares with an average tour recovery position. It's charged to the shot that put you there, so the SG here reflects only how well each chip-out was played.</p>`}}
+    else if(sub==='gen'){let gir=0;rounds.forEach(r=>r.holes.forEach(h=>{if(!h.holed)return;const k=h.shots.findIndex(s=>s.lie==='green');const strokesTo=k<0?h.shots.length+h.shots.reduce((q,s)=>q+(s.pen||0),0):k+h.shots.slice(0,k).reduce((q,s)=>q+(s.pen||0),0);if(strokesTo<=h.par-2)gir++}));
       body+=tiles([['SG approach / round',f2(tot.app*per),cls(tot.app)],['Greens in regulation',pct(gir,C.holes)],['Avg proximity',(q=>q.length?Math.round(avg(q))+' ft':'–')(a.filter(x=>!x.pen&&x.endD<=50).map(x=>x.endD*3))],['Approach shots',String(a.length)]])}
     else if(sub==='sg'){body+=`<p class="note">Average strokes gained per shot, by distance to the pin. The small number is shots.</p>`+sgBars(APPB.map(([lo,hi,l])=>{const s=a.filter(x=>x.d>=lo&&x.d<hi);return{l:l+' yds',n:s.length,v:s.length?avg(s.map(x=>x.sg)):null}}))}
     else{const sel=ST.appBins,pts=a.filter(x=>x.right!=null&&(!sel.size||[...sel].some(j=>x.d>=APPB[j][0]&&x.d<APPB[j][1])));
