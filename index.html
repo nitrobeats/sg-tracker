@@ -46,6 +46,10 @@ main{padding-bottom:48px}
 .hero h1{font-size:clamp(32px,8vw,48px);line-height:1.05;font-weight:800;margin:0 0 12px}
 .hero p{max-width:56ch;margin:0 0 20px;color:var(--mute);font-size:17px}
 .cards{display:grid;gap:10px;margin-top:20px}
+.rcw{position:relative}.rcw .rc{width:100%;padding-right:52px}
+.rcm{position:absolute;right:6px;top:50%;transform:translateY(-50%);z-index:2;width:40px;height:40px;min-height:0;padding:0;border-radius:12px;background:transparent;font-size:20px;font-weight:700;color:var(--mute)}
+.rcmenu{position:absolute;right:8px;top:calc(50% + 22px);z-index:3;display:grid;gap:6px;min-width:200px;max-width:260px;padding:10px;border-radius:14px;background:var(--bg);box-shadow:0 6px 24px #0003;font-size:14px}
+.rcmenu .row{margin:0}.danger{color:#fff!important;background:#ff3b30!important}
 .rc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;text-align:left;padding:14px;height:auto;border-radius:16px;background:var(--card)}
 .rc b{font-size:18px}.rc small{color:var(--mute);font-weight:400}
 .rc .big{font-size:24px;font-weight:800;text-align:right;grid-row:span 2;align-self:center}
@@ -600,14 +604,21 @@ function render(){
 }
 
 /* ---------- rounds list ---------- */
+const RM={id:null,ask:false};
+function delRound(id){gone('r',id);rounds=rounds.filter(x=>x.id!==id);lsSave();if(db){Promise.resolve().then(()=>db.doc(col+'/'+id).delete()).catch(()=>{})}}
 function vRounds(){
   const list=rounds.map(r=>{const c=roundCalc(r);const sc=c.played?c.strokes-c.par:null;
-    return`<button class="rc" data-r="${esc(r.id)}"><b>${esc(r.course||'Untitled course')}</b><span class="big ${cls(c.tot)}">${c.played?f2(c.tot):'–'}</span><small>${esc(r.date)} · ${c.played}/${r.holes.length} holes${sc!=null?` · ${c.strokes} (${sc>0?'+':''}${sc===0?'E':sc})`:''}</small></button>`}).join('');
+    const m=RM.id===r.id;
+    return`<div class="rcw"><button class="rcm" data-rm="${esc(r.id)}" aria-label="Round options" aria-expanded="${m}">⋯</button>${m?`<div class="rcmenu">${RM.ask?`<span>Delete this round and all its shots? This can't be undone.</span><div class="row"><button data-rx>Cancel</button><button class="danger" data-rdel="${esc(r.id)}">Delete</button></div>`:`<button class="danger" data-rask>Delete round</button><button data-rx>Cancel</button>`}</div>`:''}<button class="rc" data-r="${esc(r.id)}"><b>${esc(r.course||'Untitled course')}</b><span class="big ${cls(c.tot)}">${c.played?f2(c.tot):'–'}</span><small>${esc(r.date)} · ${c.played}/${r.holes.length} holes${sc!=null?` · ${c.strokes} (${sc>0?'+':''}${sc===0?'E':sc})`:''}</small></button></div>`}).join('');
   app.innerHTML=`<section class="hero"><div class="wrap"><h1>Strokes gained, shot by shot</h1><p>Drag each shot onto the hole. The distance to the pin updates as you drag, and every shot is scored against an approximate PGA Tour baseline.</p><div class="row" style="margin-top:0"><button class="pri" id="nb">Start a round</button><button id="dtb" class="ghost">Dispersion testing</button><button id="wtb" class="ghost">Wedge test</button><button id="ptb" class="ghost">Putting test</button></div></div></section>
   <div class="wrap"><h2>Your rounds</h2>${rounds.length?`<div class="cards">${list}</div>`:`<p class="note">No rounds yet.</p>`}${rounds.some(r=>r.id==='demo-dunes-72')?'':`<div class="row"><button id="smp">Load demo round (72 at the Dunes)</button></div>`}<button class="rc" id="bkcard" style="margin-top:16px;width:100%"><b>Backup &amp; sync ›</b><small>${bkLine()}</small></button></div>`;
   $('#bkcard').onclick=()=>go('backup');$('#nb').onclick=()=>go('new');$('#dtb').onclick=()=>{dtTab.t='play';go('dt')};$('#wtb').onclick=()=>{wtTab.t='play';go('wt')};$('#ptb').onclick=()=>{dtTab.t='res';dtTab.r='putt';dtTab.ptLast=null;go('dt')};
   if($('#smp'))$('#smp').onclick=()=>{try{const r=JSON.parse($('#demo-round').textContent);r.upd=Date.now();rounds.unshift(r);persist(r);S.rid=r.id;go('summary')}catch(e){}};
   app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{S.rid=b.dataset.r;S.mode='hole';go('hole')});
+  app.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{RM.id=RM.id===b.dataset.rm?null:b.dataset.rm;RM.ask=false;vRounds()});
+  app.querySelectorAll('[data-rask]').forEach(b=>b.onclick=()=>{RM.ask=true;vRounds()});
+  app.querySelectorAll('[data-rx]').forEach(b=>b.onclick=()=>{RM.id=null;RM.ask=false;vRounds()});
+  app.querySelectorAll('[data-rdel]').forEach(b=>b.onclick=()=>{delRound(b.dataset.rdel);RM.id=null;RM.ask=false;vRounds()});
 }
 function vNew(){
   app.innerHTML=`<div class="wrap"><h2>New round</h2><form class="form" id="nf">
@@ -936,8 +947,7 @@ function vSummary(){
   $('#rn').onclick=()=>{$('#rnf').innerHTML=`<form class="form" id="rf"><label>Course name<input type="text" id="rv"></label><button class="pri">Save</button></form>`;$('#rv').value=r.course;$('#rf').onsubmit=e=>{e.preventDefault();r.course=$('#rv').value.trim()||r.course;persist(r);vSummary()}};
   $('#dl').onclick=()=>{
     if(!S.delArm){S.delArm=true;vSummary();return}
-    gone('r',r.id);rounds=rounds.filter(x=>x.id!==r.id);lsSave();if(db){Promise.resolve().then(()=>db.doc(col+'/'+r.id).delete()).catch(()=>{})}
-    go('rounds');
+    delRound(r.id);go('rounds');
   };
 }
 
