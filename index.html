@@ -1368,7 +1368,7 @@ function ptPanel(){
     body=`<div class="prow"><div class="pcol"><div class="pl">Where did it miss?</div>${grid('m')}<div class="leg">↑ long · ↓ short · ← → left/right</div></div><div class="mm"><button id="pbk">Back</button></div></div>
     <div class="pl">${PTS2.dir?'How far did it finish from the hole? (ft)':'Pick a direction, then the distance left (ft)'}</div>
     <div class="lv">${PTS2.page>0?'<button id="ppv" aria-label="Shorter distances">‹</button>':''}${Array.from({length:10},(_,j)=>`<button data-ft="${st+j+1}" ${PTS2.dir?'':'disabled'}>${st+j+1}</button>`).join('')}${PTS2.page<4?'<button id="pnx" aria-label="Longer distances">+10</button>':''}</div>`}
-  el.innerHTML=`<div class="ps"><div class="ph"><b>Putt ${h.putts.length} · ${p.ft} ft</b></div>${b.length?`<div class="bl">${esc(brkLabel(b))}</div>`:''}${body}</div>`;
+  el.innerHTML=`<div class="ps">${b.length?`<div class="bl">${esc(brkLabel(b))}</div>`:''}${body}</div>`;
   el.querySelectorAll('[data-b]').forEach(x=>x.onclick=()=>{const d=x.dataset.b;let a=(p.brk||[]).slice();
     if(d==='c')a=a[0]==='c'?[]:['c'];else{a=a.filter(y=>y!=='c');const k=a.indexOf(d);if(k>=0)a.splice(k,1);else if(a.length<3)a.push(d)}p.brk=a;ptPanel()});
   el.querySelectorAll('[data-m]').forEach(x=>x.onclick=()=>{PTS2.dir=x.dataset.m;ptPanel()});
