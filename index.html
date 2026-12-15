@@ -107,6 +107,7 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .ptp #putt{position:static;width:min(420px,100%);box-shadow:none;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;max-height:none;overflow:visible;padding:0}
 .dtname{width:100%;font-size:17px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin:4px 0 10px}
 .dtwho{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 8px}.dtwho b{font-size:20px}.dtwho small{color:var(--mute)}
+.editing .mtop,.editing .rail,.editing .pane,.editing #note,.editing #pbtn,.editing #putt,.editing #plinfo,.editing #pladj,.editing #sug,.editing .bar,.editing #tip{display:none!important}
 .edl{position:absolute;inset:0;z-index:4;pointer-events:none}.edl svg{position:absolute;inset:0;width:100%;height:100%}
 .vh{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#fff;border:3px solid #1d1d1f;pointer-events:auto;touch-action:none;box-shadow:0 1px 4px #0006}
 .edui{position:absolute;inset:0;z-index:8;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between}
@@ -445,8 +446,8 @@ function clsAt(G,p){
   return 5}
 
 /* edit mode */
-function edOn(){S.edit={sel:null,draft:null};S.pane=null;$('#sheet').hidden=true;drawMap();edUI()}
-function edOff(){S.edit=null;const l=$('#edl');if(l)l.remove();const u=$('#edui');if(u)u.remove();drawMap();hinfo()}
+function edOn(){S.edit={sel:null,draft:null};S.sug=null;$('.play').classList.add('editing');S.pane=null;$('#sheet').hidden=true;drawMap();edUI()}
+function edOff(){S.edit=null;const pl=$('.play');if(pl)pl.classList.remove('editing');const l=$('#edl');if(l)l.remove();const u=$('#edui');if(u)u.remove();drawMap();hinfo()}
 function c2h(x,y){return toYd({clientX:x,clientY:y})}
 function h2c(p){const h=H();
   if(useG(h)){if(!GM||!GM.ov.getProjection())return null;const ll=toLL(h,p),q=GM.ov.getProjection().fromLatLngToContainerPixel(new google.maps.LatLng(ll.lat,ll.lng)),r=$('#gmap').getBoundingClientRect();return{x:r.left+q.x,y:r.top+q.y}}
@@ -751,12 +752,12 @@ function drawMap(){
     if(sat){const t=sat,ex=t.gx0-G.ox,ey=t.gy0-G.oy;
       o=`<rect x="${VB.x}" y="${VB.y}" width="${VB.w}" height="${VB.h}" fill="#1d3a22"/><image href="${esc(t.src)}" x="0" y="0" width="${t.w}" height="${t.h}" preserveAspectRatio="none" transform="matrix(${t.sx*G.cs} ${-t.sx*G.sn} ${t.sy*G.sn} ${t.sy*G.cs} ${ex*G.cs-ey*G.sn} ${-(ex*G.sn+ey*G.cs)})"/>`
        +`<path d="${G.bpath}" fill="none" stroke="#fff" stroke-width="${3*k}" stroke-dasharray="${3*k} ${9*k}"/><path d="${P.water}${P.uwater||''}" fill="none" stroke="#ff5a5a" stroke-width="${2*k}"/><path d="${P.ob||''}" fill="none" stroke="#fff" stroke-width="${2*k}" stroke-dasharray="${3*k} ${6*k}"/>`
-       +`<polyline points="${G.line.map(([x,y])=>x+','+(-y)).join(' ')}" fill="none" stroke="#fff" stroke-width="${1.2*k}" opacity=".35"/>`}
+       +(S.edit?'':`<polyline points="${G.line.map(([x,y])=>x+','+(-y)).join(' ')}" fill="none" stroke="#fff" stroke-width="${1.2*k}" opacity=".35"/>`)}
     else o=`<rect x="${VB.x}" y="${VB.y}" width="${VB.w}" height="${VB.h}" fill="#355f30"/><path d="${G.bpath}" fill="var(--rough)" stroke="#fff" stroke-width="${3*k}" stroke-dasharray="${3*k} ${9*k}"/>`
      +`<path d="${P.wood}" fill="#2c6331"/><path d="${P.water}" fill="#2f86c9" stroke="#d93a3a" stroke-width="${1.5*k}"/><path d="${P.fairway}" fill="var(--fw)"/><path d="${P.cut||''}" fill="var(--rough)"/><path d="${P.uwood||''}" fill="#2c6331"/><path d="${P.uwater||''}" fill="#2f86c9" stroke="#d93a3a" stroke-width="${1.5*k}"/><path d="${P.waste||''}" fill="var(--sand)" opacity=".7"/><path d="${P.ob||''}" fill="#ffffff22" stroke="#fff" stroke-width="${2*k}" stroke-dasharray="${3*k} ${6*k}"/><path d="${P.tee}" fill="var(--fw)" stroke="#ffffff66" stroke-width="${k}"/><path d="${P.green}" fill="var(--gr)" stroke="var(--fw)" stroke-width="${4*k}"/><path d="${P.bunker}" fill="var(--sand)"/><path d="${P.cartpath}" fill="none" stroke="#c9c2b0" stroke-width="${2*k}" opacity=".8"/>`
-     +`<polyline points="${G.line.map(([x,y])=>x+','+(-y)).join(' ')}" fill="none" stroke="#fff" stroke-width="${1.2*k}" opacity=".35"/>`;
+     +(S.edit?'':`<polyline points="${G.line.map(([x,y])=>x+','+(-y)).join(' ')}" fill="none" stroke="#fff" stroke-width="${1.2*k}" opacity=".35"/>`);
     if(g){[3,6,10,20,30].forEach(ft=>{o+=`<circle cx="${h.pin.x}" cy="${-h.pin.y}" r="${ft/3}" fill="none" stroke="#0e1a1333" stroke-width="${k}"/><text x="${h.pin.x+ft/3+2*k}" y="${-h.pin.y-2*k}" font-size="${10*k}" fill="#0e1a1388">${ft}ft</text>`})}
-    else{const ln=G.line;[100,150,200,250].forEach(D=>{for(let i=ln.length-1;i>0;i--){const[a,b]=[ln[i],ln[i-1]];const da=Math.hypot(a[0]-h.pin.x,a[1]-h.pin.y),db=Math.hypot(b[0]-h.pin.x,b[1]-h.pin.y);if(da<=D&&db>=D){const t=(D-da)/((db-da)||1),x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;o+=`<circle cx="${x}" cy="${-y}" r="${2.2*k}" fill="#fff"/><text x="${x+5*k}" y="${-y+3.5*k}" font-size="${10*k}" fill="#fff">${D}</text>`;break}}})}
+    else if(!S.edit){const ln=G.line;[100,150,200,250].forEach(D=>{for(let i=ln.length-1;i>0;i--){const[a,b]=[ln[i],ln[i-1]];const da=Math.hypot(a[0]-h.pin.x,a[1]-h.pin.y),db=Math.hypot(b[0]-h.pin.x,b[1]-h.pin.y);if(da<=D&&db>=D){const t=(D-da)/((db-da)||1),x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;o+=`<circle cx="${x}" cy="${-y}" r="${2.2*k}" fill="#fff"/><text x="${x+5*k}" y="${-y+3.5*k}" font-size="${10*k}" fill="#fff">${D}</text>`;break}}})}
   }
   const f=G?null:fwy(h);if(!G){
   if(f)o+=`<rect x="${-f.w/2}" y="${-f.y1}" width="${f.w}" height="${f.y1-f.y0}" rx="${f.w/2}" fill="var(--fw)"/>`;
@@ -768,6 +769,7 @@ function drawMap(){
   if(g){[3,6,10,20,30].forEach(ft=>{o+=`<circle cx="${h.pin.x}" cy="${-h.pin.y}" r="${ft/3}" fill="none" stroke="#0e1a1333" stroke-width="${k}"/><text x="${h.pin.x+ft/3+2*k}" y="${-h.pin.y-2*k}" font-size="${10*k}" fill="#0e1a1388">${ft}ft</text>`})}
   else{[100,150,200,250].forEach(d=>{const y=h.pin.y-d;if(y>20){const x=-((f?f.w:20)/2)-3;o+=`<circle cx="${x}" cy="${-y}" r="${2.2*k}" fill="#fff"/><text x="${x-4*k}" y="${-y+3.5*k}" font-size="${10*k}" fill="#fff" text-anchor="end">${d}</text>`}})}
   }
+  if(S.edit){svg.innerHTML=o;edDraw();return}
   const pts=h.shots.map(s=>`${s.x},${-s.y}`);if(h.holed)pts.push(`${h.pin.x},${-h.pin.y}`);
   o+=`<polyline points="${pts.join(' ')}" fill="none" stroke="#fff" stroke-width="${2*k}" stroke-dasharray="${5*k} ${4*k}" opacity=".9"/>`;
   const last=h.shots.at(-1);
@@ -1161,6 +1163,7 @@ function drawMapG(){
   }
   syncHM(h);updLinesG();
   if(GM.fit&&!drag){GM.fit=false;fitG();requestAnimationFrame(()=>{if(gRot()&&!drag)fitG()})}
+  const ed=!!S.edit;GM.ov.el.style.display=ed?'none':'';[GM.path,GM.aim,GM.tl].forEach(l=>l&&l.setVisible&&l.setVisible(!ed));if(GM.plo)GM.plo.el.style.display=ed?'none':'';
   planSync(h);edDraw();sugUI();
 }
 function updLinesG(){const h=H(),pts=h.shots.map(s=>toLL(h,s));
