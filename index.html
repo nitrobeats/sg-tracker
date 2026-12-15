@@ -2,6 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SG tracker"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
 <title>Strokes gained tracker</title>
 <meta name="claude:search" content="A mobile web app for logging golf rounds shot by shot and scoring every shot in strokes gained against an approximate PGA Tour baseline. You drag ball markers onto a schematic hole, move the pin, and see the live distance to the hole while dragging. Results break down into off the tee, approach, around the green and putting, like golf stat apps such as Upgame or Golfmetrics.">
 <style>
@@ -95,6 +96,7 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .help{font-size:14px;color:var(--mute);margin:10px 0 0}
 .hnote{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:var(--card);font-size:15px}
 .hbar .chips button{min-height:40px}
+.steps{padding-left:20px;display:grid;gap:6px}
 .plinfo{position:absolute;left:10px;right:76px;top:58px;z-index:5;display:grid;gap:6px;pointer-events:none}
 .plinfo>*{pointer-events:auto}
 .pli{background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-radius:14px;padding:8px 12px;display:grid;gap:2px;font-size:14px;box-shadow:0 1px 8px #0002;justify-self:start}
@@ -386,7 +388,8 @@ const LS='sgtracker.rounds.v1';
 let rounds=[];
 try{rounds=JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){rounds=[]}
 let db=null,col=null;const writing={},dirty={};
-function lsSave(){try{localStorage.setItem(LS,JSON.stringify(rounds))}catch(e){}}
+function lsSave0(){try{localStorage.setItem(LS,JSON.stringify(rounds))}catch(e){}}
+function lsSave(){lsSave0();schedSync()}
 function setSync(t){$('#sync').textContent=t}
 function push(id){
   if(!db)return;
@@ -398,10 +401,10 @@ function push(id){
 function persist(r){r.upd=Date.now();lsSave();push(r.id)}
 async function initDb(){
   try{
-    if(!window.claude||!claude.use)return setSync('Saved on this device');
+    if(!window.claude||!claude.use)return setSync('');
     const[d,u]=await Promise.all([claude.use('db'),claude.use('user')]);
-    if(!d||!u||typeof u.id!=='function')return setSync('Saved on this device');
-    const id=await u.id();if(!id)return setSync('Saved on this device');
+    if(!d||!u||typeof u.id!=='function')return setSync('');
+    const id=await u.id();if(!id)return setSync('');
     db=d;col='data/users/'+id;setSync('Syncing…');
     let tm;const snap=await Promise.race([db.collection(col).get(),new Promise((_,rej)=>{tm=setTimeout(()=>rej(new Error('t')),10000)})]);clearTimeout(tm);
     const remote=(snap.docs||[]).map(s=>s.data()).filter(x=>x&&x.id&&Array.isArray(x.holes));
@@ -412,7 +415,7 @@ async function initDb(){
     for(const r of rounds){const rr=remote.find(x=>x.id===r.id);if(!rids.has(r.id)||(r.upd||0)>(rr.upd||0))push(r.id)}
     lsSave();setSync('Synced to your Claude account');
     if(changed&&!drag&&S.view!=='hole')render();
-  }catch(e){setSync('Saved on this device');db=null}
+  }catch(e){setSync('');db=null}
 }
 
 /* ---------- state ---------- */
@@ -427,7 +430,7 @@ $('#home').addEventListener('click',e=>{e.preventDefault();go('rounds')});
 function render(){
   document.querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===S.view));
   document.body.classList.toggle('playing',S.view==='hole'||S.view==='dtplay'||S.view==='plan');if(S.view!=='hole')document.body.classList.remove('putting');
-  ({rounds:vRounds,new:vNew,hole:vHole,summary:vSummary,stats:vStats,dt:vDT,dtplay:vDTPlay,plan:vPlan}[S.view]||vRounds)();
+  ({rounds:vRounds,new:vNew,hole:vHole,summary:vSummary,stats:vStats,dt:vDT,dtplay:vDTPlay,plan:vPlan,backup:vBackup}[S.view]||vRounds)();
 }
 
 /* ---------- rounds list ---------- */
@@ -435,8 +438,8 @@ function vRounds(){
   const list=rounds.map(r=>{const c=roundCalc(r);const sc=c.played?c.strokes-c.par:null;
     return`<button class="rc" data-r="${esc(r.id)}"><b>${esc(r.course||'Untitled course')}</b><span class="big ${cls(c.tot)}">${c.played?f2(c.tot):'–'}</span><small>${esc(r.date)} · ${c.played}/${r.holes.length} holes${sc!=null?` · ${c.strokes} (${sc>0?'+':''}${sc===0?'E':sc})`:''}</small></button>`}).join('');
   app.innerHTML=`<section class="hero"><div class="wrap"><h1>Strokes gained, shot by shot</h1><p>Drag each shot onto the hole. The distance to the pin updates as you drag, and every shot is scored against an approximate PGA Tour baseline.</p><div class="row" style="margin-top:0"><button class="pri" id="nb">Start a round</button><button id="dtb" class="ghost">Dispersion testing</button></div></div></section>
-  <div class="wrap"><h2>Your rounds</h2>${rounds.length?`<div class="cards">${list}</div>`:`<p class="note">No rounds yet.</p>`}${rounds.some(r=>r.id==='demo-dunes-72')?'':`<div class="row"><button id="smp">Load demo round (72 at the Dunes)</button></div>`}</div>`;
-  $('#nb').onclick=()=>go('new');$('#dtb').onclick=()=>{dtTab.t='play';go('dt')};
+  <div class="wrap"><h2>Your rounds</h2>${rounds.length?`<div class="cards">${list}</div>`:`<p class="note">No rounds yet.</p>`}${rounds.some(r=>r.id==='demo-dunes-72')?'':`<div class="row"><button id="smp">Load demo round (72 at the Dunes)</button></div>`}<button class="rc" id="bkcard" style="margin-top:16px;width:100%"><b>Backup &amp; sync ›</b><small>${bkLine()}</small></button></div>`;
+  $('#bkcard').onclick=()=>go('backup');$('#nb').onclick=()=>go('new');$('#dtb').onclick=()=>{dtTab.t='play';go('dt')};
   if($('#smp'))$('#smp').onclick=()=>{try{const r=JSON.parse($('#demo-round').textContent);r.upd=Date.now();rounds.unshift(r);persist(r);S.rid=r.id;go('summary')}catch(e){}};
   app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{S.rid=b.dataset.r;S.mode='hole';go('hole')});
 }
@@ -762,7 +765,7 @@ function vSummary(){
   $('#rn').onclick=()=>{$('#rnf').innerHTML=`<form class="form" id="rf"><label>Course name<input type="text" id="rv"></label><button class="pri">Save</button></form>`;$('#rv').value=r.course;$('#rf').onsubmit=e=>{e.preventDefault();r.course=$('#rv').value.trim()||r.course;persist(r);vSummary()}};
   $('#dl').onclick=()=>{
     if(!S.delArm){S.delArm=true;vSummary();return}
-    rounds=rounds.filter(x=>x.id!==r.id);lsSave();if(db){Promise.resolve().then(()=>db.doc(col+'/'+r.id).delete()).catch(()=>{})}
+    gone('r',r.id);rounds=rounds.filter(x=>x.id!==r.id);lsSave();if(db){Promise.resolve().then(()=>db.doc(col+'/'+r.id).delete()).catch(()=>{})}
     go('rounds');
   };
 }
@@ -1139,7 +1142,8 @@ const TEEBAG=['L','S','G','P','9','8','7','6','5','4','H','5W','3','D'];
 const teeName=c=>({'5W':'5 wood','3':'3 wood','D':'Driver','H':'Hybrid'})[c]||clubName(c);
 let DT={set:{min:100,max:250,bag:['4','H','3','D']},sessions:[]};
 try{const x=JSON.parse(localStorage.getItem(DTK)||'null');if(x&&x.set&&Array.isArray(x.sessions))DT=x}catch(e){}
-function dtSave(){try{localStorage.setItem(DTK,JSON.stringify(DT))}catch(e){}}
+function dtSave0(){try{localStorage.setItem(DTK,JSON.stringify(DT))}catch(e){}}
+function dtSave(){dtSave0();schedSync()}
 let DS=null,dtTimer=null;
 const dtTab={t:'play',edit:null,sess:'all',del:null};
 const sdv=a=>{if(a.length<2)return null;const m=avg(a);return Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/(a.length-1))};
@@ -1286,7 +1290,7 @@ function dtResults(){
 }
 function dtBindResults(){
   app.querySelectorAll('#dtss [data-s]').forEach(b=>b.onclick=()=>{dtTab.sess=b.dataset.s;vDT()});
-  app.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const id=b.dataset.del;if(dtTab.del!==id){dtTab.del=id;vDT();return}DT.sessions=DT.sessions.filter(s=>s.id!==id);dtTab.del=null;if(dtTab.sess===id)dtTab.sess='all';dtSave();vDT()});
+  app.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const id=b.dataset.del;if(dtTab.del!==id){dtTab.del=id;vDT();return}gone('d',id);DT.sessions=DT.sessions.filter(s=>s.id!==id);dtTab.del=null;if(dtTab.sess===id)dtTab.sess='all';dtSave();vDT()});
 }
 
 /* ---------- plan round: strokes gained optimizer ---------- */
@@ -1500,6 +1504,83 @@ function hpGPaint(){
   const k=1/Math.hypot(ex.x,ex.y);
   el.innerHTML=`<g transform="matrix(${ex.x} ${ex.y} ${-ey.x} ${-ey.y} ${p0.x-L} ${p0.y-T})">${hpLayer(h,k)}</g>`;
 }
+
+/* ---------- backup & cloud sync ---------- */
+const BKK='sgtracker.bk',GONEK='sgtracker.gone';
+let BK={};try{BK=JSON.parse(localStorage.getItem(BKK)||'{}')||{}}catch(e){BK={}}
+let GONE={r:{},d:{}};try{const g=JSON.parse(localStorage.getItem(GONEK)||'null');if(g&&g.r&&g.d)GONE=g}catch(e){}
+const bkSave=()=>{try{localStorage.setItem(BKK,JSON.stringify(BK))}catch(e){}};
+function gone(kind,id){GONE[kind][id]=Date.now();try{localStorage.setItem(GONEK,JSON.stringify(GONE))}catch(e){}schedSync()}
+function snapshot(){let theme=null;try{theme=localStorage.getItem('sgtracker.theme')}catch(e){}
+  return{app:'sg-tracker',v:1,at:new Date().toISOString(),rounds,dt:DT,gone:GONE,prefs:{theme}}}
+function mergeIn(sn){
+  if(!sn||sn.app!=='sg-tracker')throw new Error('That file is not an SG tracker backup.');
+  const g=sn.gone||{r:{},d:{}};let nR=0,nD=0;
+  for(const k of ['r','d'])for(const[id,t] of Object.entries(g[k]||{}))if(!GONE[k][id]||GONE[k][id]<t)GONE[k][id]=t;
+  const map=new Map(rounds.map(r=>[r.id,r]));
+  for(const rr of (sn.rounds||[])){if(!rr||!rr.id||!Array.isArray(rr.holes))continue;const l=map.get(rr.id);if(!l){map.set(rr.id,rr);nR++}else if((rr.upd||0)>(l.upd||0))map.set(rr.id,rr)}
+  rounds=[...map.values()].filter(r=>!(GONE.r[r.id]&&GONE.r[r.id]>=(r.upd||0))).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.upd||0)-(a.upd||0));
+  const sd=sn.dt&&Array.isArray(sn.dt.sessions)?sn.dt:null;
+  if(sd){const had=DT.sessions.length,have=new Set(DT.sessions.map(s=>s.id));for(const s of sd.sessions)if(s&&s.id&&!have.has(s.id)){DT.sessions.push(s);nD++}
+    if(!had&&sd.set)DT.set=sd.set}
+  DT.sessions=DT.sessions.filter(s=>!GONE.d[s.id]).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  try{localStorage.setItem(GONEK,JSON.stringify(GONE))}catch(e){}
+  lsSave0();dtSave0();return{nR,nD}}
+function bkExport(){
+  const blob=new Blob([JSON.stringify(snapshot())],{type:'application/json'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=`SG tracker backup ${new Date().toISOString().slice(0,10)}.json`;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);BK.file=Date.now();bkSave()}
+/* GitHub gist sync: the user's own token, stored only on this device */
+const GH='https://api.github.com',GFILE='sg-tracker-backup.json',GDESC='SG tracker backup (private)';
+async function gh(path,opt={}){const r=await fetch(GH+path,{...opt,headers:{'Authorization':'Bearer '+BK.tok,'Accept':'application/vnd.github+json',...(opt.body?{'Content-Type':'application/json'}:{})}});
+  if(r.status===401)throw new Error('GitHub rejected the token. Check it has the gist permission and hasn\'t expired.');
+  if(!r.ok)throw new Error('GitHub error '+r.status);return r.json()}
+let syncing=false,syncAgain=false,syncT=null;
+function schedSync(){if(!BK.tok)return;clearTimeout(syncT);syncT=setTimeout(()=>cloudSync(),4000)}
+async function cloudSync(manual){
+  if(!BK.tok)return;if(syncing){syncAgain=true;return}syncing=true;bkStatus('Syncing…');
+  try{
+    if(!BK.gist){const list=await gh('/gists?per_page=100');const f=list.find(x=>x.description===GDESC&&x.files&&x.files[GFILE]);if(f)BK.gist=f.id}
+    let changed=false;
+    if(BK.gist){const g=await gh('/gists/'+BK.gist),f=g.files&&g.files[GFILE];
+      if(f){let txt=f.content;if(f.truncated)txt=await (await fetch(f.raw_url)).text();
+        const before=JSON.stringify([rounds.map(r=>[r.id,r.upd]),DT.sessions.length]);mergeIn(JSON.parse(txt));changed=before!==JSON.stringify([rounds.map(r=>[r.id,r.upd]),DT.sessions.length])}}
+    const body=JSON.stringify({description:GDESC,files:{[GFILE]:{content:JSON.stringify(snapshot())}}});
+    if(BK.gist)await gh('/gists/'+BK.gist,{method:'PATCH',body});else{const g=await gh('/gists',{method:'POST',body:JSON.stringify({...JSON.parse(body),public:false})});BK.gist=g.id}
+    BK.cloud=Date.now();BK.err=null;bkSave();
+    if(changed&&!drag&&!['hole','dtplay'].includes(S.view))render();
+  }catch(e){BK.err=String(e.message||e);bkSave()}
+  finally{syncing=false;bkStatus();if(syncAgain){syncAgain=false;schedSync()}}
+}
+const ago=t=>{if(!t)return'never';const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':new Date(t).toLocaleDateString()};
+function bkLine(){return BK.tok?(BK.err?`Cloud sync problem: ${esc(BK.err)}`:`Cloud backup: ${ago(BK.cloud)}`):`Only on this device · last file backup ${ago(BK.file)}`}
+function bkStatus(t){const el=$('#bkst');if(el)el.innerHTML=t?esc(t):bkLine();const c=$('#bkcard small');if(c)c.innerHTML=t?esc(t):bkLine()}
+function vBackup(){
+  const n=rounds.length,ns=DT.sessions.length,std=!!(window.navigator.standalone||matchMedia('(display-mode: standalone)').matches);
+  app.innerHTML=`<div class="wrap"><h2>Backup &amp; sync</h2>
+  <p class="note">This device has ${n} round${n===1?'':'s'} and ${ns} dispersion session${ns===1?'':'s'}. They're stored in this browser only, unless you back them up.</p>
+  ${std?'':`<div class="card"><b>Add SG tracker to your Home Screen</b><p class="note">Safari can delete a website's saved data after about 7 days without a visit. Apps on the Home Screen are exempt. In Safari tap Share, then Add to Home Screen, and open it from there. The Home Screen app has its own storage, so turn on cloud sync (or download a backup) here first, then sync or restore inside the app.</p></div>`}
+  <h3>Cloud sync (recommended)</h3>
+  <p class="note">Saves everything to a secret gist on your GitHub account and keeps every device that uses the same token in sync, automatically after each change.</p>
+  ${BK.tok?`<p id="bkst" class="note">${bkLine()}</p><div class="row"><button class="pri" id="bksync">Sync now</button><button id="bkoff" class="ghost">Turn off on this device</button></div>`
+  :`<ol class="note steps"><li>On github.com go to Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token (classic).</li><li>Name it "SG tracker", set no expiration (or a long one), and tick only <b>gist</b>.</li><li>Generate, copy the token, and paste it here. Do the same on any other device to share your data.</li></ol>
+   <label class="pl" for="bktok">GitHub token</label><input id="bktok" type="password" autocomplete="off" placeholder="ghp_…" style="width:100%">
+   <div class="row"><button class="pri" id="bkon">Turn on cloud sync</button></div><p id="bkst" class="note"></p>`}
+  <h3>Backup file</h3>
+  <p class="note">Downloads everything as one file (in Files → Downloads on iPhone). Restoring merges it with what's here, so nothing is overwritten. Last file backup: ${ago(BK.file)}.</p>
+  <div class="row"><button id="bkexp">Download backup</button><button id="bkimp" class="ghost">Restore from file</button></div>
+  <input type="file" id="bkfile" accept="application/json,.json" hidden><p id="bkmsg" class="note"></p></div>`;
+  $('#bkexp').onclick=()=>{bkExport();$('#bkmsg').textContent='Backup downloaded.'};
+  $('#bkimp').onclick=()=>$('#bkfile').click();
+  $('#bkfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const r=mergeIn(JSON.parse(await f.text()));$('#bkmsg').textContent=`Restored: ${r.nR} new round${r.nR===1?'':'s'}, ${r.nD} new session${r.nD===1?'':'s'}.`;schedSync()}catch(err){$('#bkmsg').textContent=err.message||'Could not read that file.'}};
+  if($('#bkon'))$('#bkon').onclick=async()=>{const t=$('#bktok').value.trim();if(!t){$('#bkst').textContent='Paste your token first.';return}
+    BK.tok=t;BK.gist=null;BK.err=null;bkSave();await cloudSync(true);if(BK.err){const m=BK.err;BK.tok=null;bkSave();vBackup();$('#bkst').textContent=m}else vBackup()};
+  if($('#bksync'))$('#bksync').onclick=()=>cloudSync(true);
+  if($('#bkoff'))$('#bkoff').onclick=()=>{BK.tok=null;BK.gist=null;bkSave();vBackup()};
+}
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+setTimeout(()=>cloudSync(),1500);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&BK.tok){clearTimeout(syncT);cloudSync()}});
 
 /* ---------- appearance ---------- */
 {const b=$('#thm'),ICON={light:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',dark:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>'};
