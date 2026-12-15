@@ -317,13 +317,25 @@ function ssiCalc(h,s){
   const d=dist(s,h.pin);if(d<0.5)return 0;const ux=(h.pin.x-s.x)/d,uy=(h.pin.y-s.y)/d;
   for(let t=0;t<=d;t+=0.25)if(inGreenAt(h,{x:s.x+ux*t,y:s.y+uy*t}))return Math.min(1,t/d);
   return 0.5}
+// How this tree spot compares with an average recovery position: the best chip-out's strokes gained against the
+// flat recovery baseline. A bad spot raises the expected strokes from it, so the cost lands on the shot that got
+// there and the chip-out itself is judged only on execution. The hole total doesn't change.
+function recAdj(h,s){
+  if(!h||!h.cid||!COURSES[h.cid]||s.lie==='green'||s.lie==='tee')return 0;
+  const k=[h.cid,h.ci,s.x.toFixed(1),s.y.toFixed(1),h.pin.x.toFixed(1),h.pin.y.toFixed(1)].join('|');
+  if(s.rk===k&&typeof s.ra==='number')return s.ra;
+  let v=0;try{const R=raster(h),d=dist(s,h.pin),eSt=E('recovery',d),ux=(h.pin.x-s.x)/(d||1),uy=(h.pin.y-s.y)/(d||1),a0=Math.atan2(ux,uy);let best=null;
+    for(let r=12;r<=Math.min(130,d+10);r+=4)for(let a=-95;a<=95;a+=Math.max(3,Math.round(300/r))){const an=a0+a*Math.PI/180,p={x:s.x+Math.sin(an)*r,y:s.y+Math.cos(an)*r};
+      if(!chipOK(s,h.pin,p)||!chipClear(R,s,p))continue;const g=evalAim(R,h,s,eSt,p,chipSpread(r),150);if(best==null||g>best)best=g}
+    v=best==null?-0.5:Math.max(-1.5,Math.min(0.5,best))}catch(e){v=0}
+  s.rk=k;s.ra=+v.toFixed(3);return s.ra}
 function isSG(s,d){return s.lie!=='green'&&s.lie!=='tee'&&d<=50}
 function ssiOf(h,s){const d=dist(s,h.pin);if(!isSG(s,d))return null;return s.ssiR?SSI_REP[s.ssiR]:ssiCalc(h,s)}
 function ssiAdj(v){return v>SSI_AVG?(v-SSI_AVG)*SSI_K_HARD:(v-SSI_AVG)*SSI_K_EASY}
 function Es(s,yds,h){
   if(s.lie==='green')return E('green',yds);
   const circ=s.circ==='chipout'?'recovery':s.circ;
-  if(circ==='recovery')return E('recovery',yds);
+  if(circ==='recovery'||s.lie==='recovery')return E('recovery',yds)-recAdj(h,s);
   let base=E(s.lie,yds);if(s.lieD==='thick'&&s.lie==='rough')base+=THICK;
   if(h&&isSG(s,yds)){const v=ssiOf(h,s);if(v!=null)base+=ssiAdj(v)}
   if(circ==='obstructed')return(base+E('recovery',yds))/2;
@@ -1150,7 +1162,7 @@ function renderPane(){
       <p class="pn sm">${s.lieD==='thick'&&s.lie==='rough'?'Thick rough counts as rough plus '+THICK.toFixed(2)+' strokes.':''}</p>
       ${isSG(s,dist(s,h.pin))?(()=>{const auto=ssiCalc(h,s),cur=s.ssiR||ssiRate(auto),v=ssiOf(h,s),a=ssiAdj(v);return`<div class="pl">Green to work with</div><div class="spd seg">${['easy','med','hard'].map(k=>`<button data-sr="${k}" class="${cur===k?'on':''}">${RATEN[k]}</button>`).join('')}</div><p class="pn sm">Short-sided index ${auto.toFixed(2)} from the map${s.ssiR?', overridden':''}. ${a>=0?'+':'−'}${Math.abs(a).toFixed(2)} strokes vs an average leave.</p>`})():''}`}
   else if(S.pane==='circ'){if(s.circ==='chipout')s.circ='recovery';b=`<div class="g2">${CIRC.map(([k,l])=>`<button data-ci="${k}" class="${s.circ===k?'on':''}">${l}</button>`).join('')}</div>
-      ${s.circ==='obstructed'?'<p class="pn sm">Scored halfway between this lie and a recovery shot.</p>':s.circ==='recovery'?'<p class="pn sm">Scored against the recovery baseline: no normal shot at the green.</p>':''}${s.circ==='penalty'?`<div class="g2"><button data-pn="drop" class="${s.pmode==='drop'?'on':''}">Take drop</button><button data-pn="tee" class="${s.pmode==='tee'?'on':''}">${i===1?'Back to tee':'Replay shot'}</button></div><p class="pn sm">${s.pmode==='drop'?`Drag ball ${i+1} to where you dropped. The × marks where it went in.`:s.pmode==='tee'?`Ball ${i+1} is back where shot ${i} was played, with 1 penalty stroke.`:'1 penalty stroke is added to shot '+i+'.'}</p>`:''}`}
+      ${s.circ==='obstructed'?'<p class="pn sm">Scored halfway between this lie and a recovery shot.</p>':(s.circ==='recovery'||s.lie==='recovery')?`<p class="pn sm">Scored against the recovery baseline: no normal shot at the green. This spot rates ${f2(recAdj(h,s))} vs an average recovery position, and that counts against the shot that put you here.</p>`:''}${s.circ==='penalty'?`<div class="g2"><button data-pn="drop" class="${s.pmode==='drop'?'on':''}">Take drop</button><button data-pn="tee" class="${s.pmode==='tee'?'on':''}">${i===1?'Back to tee':'Replay shot'}</button></div><p class="pn sm">${s.pmode==='drop'?`Drag ball ${i+1} to where you dropped. The × marks where it went in.`:s.pmode==='tee'?`Ball ${i+1} is back where shot ${i} was played, with 1 penalty stroke.`:'1 penalty stroke is added to shot '+i+'.'}</p>`:''}`}
   el.innerHTML=head+b;
   const q=x=>el.querySelector(x);
   if(q('#pcx'))q('#pcx').onclick=()=>{S.pane=null;renderRail()};
@@ -1699,7 +1711,7 @@ function hpCompute(h,ti,fast){
       if(cell.c){const cb=res.clubs[cell.c];if(!cb||sg>cb.sg)res.clubs[cell.c]=cell}}
     if(i<pts.length){HP.info=`Calculating… ${Math.round(i/pts.length*100)}%`;hpInfo(h);setTimeout(tick,0);return}
     res.busy=false;hpSmooth(res,st);
-    if(res.rec&&res.best){const c0=res.best.sg;res.spot=c0;res.eSt-=c0;res.cells.forEach(c=>c.sg-=c0)}
+    if(res.rec&&res.best){const c0=res.best.sg;res.spot=recAdj(h,st);res.eSt-=c0;res.cells.forEach(c=>c.sg-=c0)}
     if(res.tee){
       // per club, aim at the middle of the near-best part of the arc (steadier than the single best point)
       for(const c of Object.keys(res.clubs)){const cb=res.clubs[c],top=res.cells.filter(x=>x.c===c&&x.sg>=cb.sg-0.02);let W=0,ax=0,ay=0;
