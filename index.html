@@ -1433,7 +1433,7 @@ function dtFmt(c){
   const lr=c.right===0?'0 yds':Math.abs(c.right)+' yds '+(c.right<0?'L':'R');
   if(c.type==='tee')return c.dist?c.dist+' yds, '+lr:(c.right?lr:'');
   if(c.type==='wedge'){const p=wProx(c),g=wSG(c);if(!c.long&&!c.right)return'Holed · SG '+f2(g);
-    return`${Math.round(p)} ft away · SG ${f2(g)}`}
+    const ly=Math.round(c.long/3);return`${ly?Math.abs(ly)+' yds '+(ly>0?'long':'short'):'pin high'}, ${c.right?Math.abs(c.right)+' ft '+(c.right<0?'L':'R'):'online'} · SG ${f2(g)}`}
   if(!c.long&&!c.right)return'On target';
   return Math.abs(c.long)+' yds '+(c.long>=0?'+':'−')+', '+lr;
 }
@@ -1447,7 +1447,7 @@ function vDTPlay(){
   let inp='';
   if(G){
     inp=`<div class="dtfull"><svg id="dtsvg" role="img" aria-label="Drag to where the ball ${c.type==='wedge'?'finished relative to the hole':'landed relative to the target'}"></svg>
-      <div class="dtvb"><button id="dLp" aria-label="One ${U} longer">+</button><button id="dLm" aria-label="One ${U} shorter">−</button></div>
+      <div class="dtvb"><button id="dLp" aria-label="One yard longer">+</button><button id="dLm" aria-label="One yard shorter">−</button></div>
       <div class="dthb"><button id="dRm" aria-label="One ${U} left">−</button><button id="dRp" aria-label="One ${U} right">+</button></div></div>`}
   else inp=`<label class="dtyd"><input id="dtDist" type="number" inputmode="numeric" placeholder="Yards" value="${c.dist??''}" aria-label="Tee shot yardage"><span>yds</span></label>
       <svg id="dtline" viewBox="-110 -30 220 60" role="img" aria-label="Drag the ball to how far left or right it finished">
@@ -1468,7 +1468,11 @@ function vDTPlay(){
   </div>`;
   const grid=()=>{const g=$('#dtsvg');if(!g)return;const w=g.clientWidth||360,hh=g.clientHeight||480,R=c.R,k=Math.min(w,hh)/2/(R*1.25);c.k=k;c.vx=w/2/k;c.vy=hh/2/k;
     g.setAttribute('viewBox',`${-w/2} ${-hh/2} ${w} ${hh}`);const step=R/3,rings=[];for(let r=step;r*k<Math.hypot(w,hh)/2;r+=step)rings.push(r);
-    g.innerHTML=rings.map(r=>`<circle r="${r*k}" class="drg"/><text x="${r*k+4}" y="15" class="dlb">${Math.round(r)}${c.type==='wedge'?' ft':''}</text>`).join('')
+    // wedges: a square grid, yards long/short and feet left/right
+    const sx=Math.max(5,Math.round(R/3/5)*5),sy=Math.max(1,Math.round(R/9));let gl='';
+    if(c.type==='wedge'){for(let i=1;i*sx*k<w/2;i++)gl+=`<line x1="${i*sx*k}" y1="${-hh/2}" x2="${i*sx*k}" y2="${hh/2}" class="drg"/><line x1="${-i*sx*k}" y1="${-hh/2}" x2="${-i*sx*k}" y2="${hh/2}" class="drg"/><text x="${i*sx*k+3}" y="15" class="dlb">${i*sx} ft</text>`;
+      for(let i=1;i*sy*3*k<hh/2;i++)gl+=`<line x1="${-w/2}" y1="${-i*sy*3*k}" x2="${w/2}" y2="${-i*sy*3*k}" class="drg"/><line x1="${-w/2}" y1="${i*sy*3*k}" x2="${w/2}" y2="${i*sy*3*k}" class="drg"/><text x="4" y="${-i*sy*3*k-4}" class="dlb">${i*sy} yds</text>`}
+    g.innerHTML=(c.type==='wedge'?gl:rings.map(r=>`<circle r="${r*k}" class="drg"/><text x="${r*k+4}" y="15" class="dlb">${Math.round(r)}</text>`).join(''))
       +`<line x1="${-w/2}" y1="0" x2="${w/2}" y2="0" class="dax"/><line x1="0" y1="${-hh/2}" x2="0" y2="${hh/2}" class="dax"/>`
       +`<text x="0" y="${-hh/2+18}" class="dlt" text-anchor="middle">Long</text><text x="0" y="${hh/2-96}" class="dlt" text-anchor="middle">Short</text><text x="${-w/2+72}" y="-8" class="dlt">L</text><text x="${w/2-14}" y="-8" class="dlt" text-anchor="end">R</text>`
       +(c.type==='wedge'?`<circle r="${Math.max(4,0.36*k)}" class="dtcup"/>`:`<circle r="3" class="dtg0"/>`)+`<g id="dball" transform="translate(${c.right*k} ${-c.long*k})"><circle r="11" class="dbl"/></g>`};
@@ -1477,12 +1481,12 @@ function vDTPlay(){
   clearTimeout(dtTimer);
   if(intro){dtTimer=setTimeout(()=>{DS.phase='input';$('#dthd').classList.replace('intro','up');$('.dtin').classList.remove('hid');upd()},2000);
     $('#dthd').onclick=()=>{clearTimeout(dtTimer);DS.phase='input';$('#dthd').classList.replace('intro','up');$('.dtin').classList.remove('hid');upd()}}
-  const step=(k,d)=>{if(k==='l')c.long+=d;else c.right+=d;if(G?(Math.abs(c.right)>c.vx-5||Math.abs(c.long)>c.vy-5):Math.abs(c.right)>c.R){const ae=document.activeElement&&document.activeElement.id;vDTPlay();if(ae&&$('#'+ae))$('#'+ae).focus()}else upd()};
+  const step=(k,d)=>{if(k==='l')c.long+=d*(c.type==='wedge'?3:1);else c.right+=d;if(G?(Math.abs(c.right)>c.vx-5||Math.abs(c.long)>c.vy-5):Math.abs(c.right)>c.R){const ae=document.activeElement&&document.activeElement.id;vDTPlay();if(ae&&$('#'+ae))$('#'+ae).focus()}else upd()};
   [['#dLp','l',1],['#dLm','l',-1],['#dRp','r',1],['#dRm','r',-1]].forEach(([id,k,d])=>{const b=$(id);if(b)b.onclick=()=>step(k,d)});
   grid();if($('#dtsvg')){const ro=new ResizeObserver(()=>{grid()});ro.observe($('#dtsvg'))}
   const svg=$('#dtsvg')||$('#dtline');
   if(svg){const set=e=>{const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
-      if(G){const k=c.k;c.right=Math.max(-Math.floor(c.vx),Math.min(Math.floor(c.vx),Math.round(p.x/k)));c.long=Math.max(-Math.floor(c.vy),Math.min(Math.floor(c.vy),Math.round(-p.y/k)))}
+      if(G){const k=c.k;c.right=Math.max(-Math.floor(c.vx),Math.min(Math.floor(c.vx),Math.round(p.x/k)));c.long=Math.max(-Math.floor(c.vy),Math.min(Math.floor(c.vy),Math.round(-p.y/k)));if(c.type==='wedge')c.long=Math.round(c.long/3)*3}
       else{const L=c.R;c.right=Math.max(-L,Math.min(L,Math.round(p.x*L/100)))}upd()};
     svg.onpointerdown=e=>{e.preventDefault();svg.setPointerCapture(e.pointerId);set(e);svg.onpointermove=set};
     svg.onpointerup=svg.onpointercancel=()=>{svg.onpointermove=null}}
@@ -1508,7 +1512,7 @@ function dtResults(){
   const conf=n=>n>1?'±'+Math.round(100/Math.sqrt(2*(n-1)))+'%':'–';
   let o=`<div class="chips bins" id="dtss"><button data-s="all" class="${dtTab.sess==='all'?'on':''}">All sessions</button>${ss.map(s=>`<button data-s="${esc(s.id)}" class="${dtTab.sess===s.id?'on':''}">${esc(s.date)} · ${s.shots.length}</button>`).join('')}</div>`;
   o=tabsH+o;
-  if(RT==='wedge'){const f=wedgeFit(wg);o+='<h3>Wedges, 50–100 yds</h3>'+wedgeBlock(wg)+(f?`<p class="note">Plan uses your wedge spread inside about 105 yards: ±${(f.lat(60)*3).toFixed(1)} ft left/right and ±${(f.lon(60)*3).toFixed(1)} ft long/short at 60 yards, ±${(f.lat(95)*3).toFixed(1)} and ±${(f.lon(95)*3).toFixed(1)} at 95.</p>`:`<p class="note">Plan starts using your wedge pattern after 8 wedge shots.</p>`)}
+  if(RT==='wedge'){const f=wedgeFit(wg);o+='<h3>Wedges, 50–100 yds</h3>'+wedgeBlock(wg)+(f?`<p class="note">Plan uses your wedge spread inside about 105 yards: ±${(f.lat(60)*3).toFixed(1)} ft left/right and ±${f.lon(60).toFixed(1)} yds long/short at 60 yards, ±${(f.lat(95)*3).toFixed(1)} ft and ±${f.lon(95).toFixed(1)} yds at 95.</p>`:`<p class="note">Plan starts using your wedge pattern after 8 wedge shots.</p>`)}
   if(RT==='app'){o+='<h3>Approach shots</h3>';
   if(ap.length<2)o+='<p class="note">Not enough approach shots yet.</p>';
   else{const rL=ap.map(s=>s.right/s.target),rD=ap.map(s=>s.long/s.target),bL=avg(rL),bD=avg(rD),sL=sdv(rL),sD=sdv(rD);
@@ -1650,7 +1654,7 @@ function wedgeBlock(ws,bins){
   if(ws.length<2)return'<p class="note">Not enough wedge shots yet.</p>';
   const pr=ws.map(wProx),sg=ws.map(wSG),bl=avg(ws.map(s=>s.right)),bd=avg(ws.map(s=>s.long)),sL=sdv(ws.map(s=>s.right)),sD=sdv(ws.map(s=>s.long));
   let o=tiles([['Shots',String(ws.length)],['Strokes gained',f2(sg.reduce((a,x)=>a+x,0)),cls(sg.reduce((a,x)=>a+x,0))],['SG per shot',f2(avg(sg)),cls(avg(sg))],['Average proximity',Math.round(avg(pr))+' ft'],
-    ['Left/right spread','±'+sL.toFixed(1)+' ft'],['Long/short spread','±'+sD.toFixed(1)+' ft'],['Average miss',`${Math.abs(bd).toFixed(1)} ft ${bd>=0?'long':'short'}, ${Math.abs(bl).toFixed(1)} ${bl>=0?'R':'L'}`],['Inside 10 ft',pct(pr.filter(p=>p<=10).length,ws.length)]]);
+    ['Left/right spread','±'+sL.toFixed(1)+' ft'],['Long/short spread','±'+(sD/3).toFixed(1)+' yds'],['Average miss',`${Math.abs(bd/3).toFixed(1)} yds ${bd>=0?'long':'short'}, ${Math.abs(bl).toFixed(1)} ft ${bl>=0?'R':'L'}`],['Inside 10 ft',pct(pr.filter(p=>p<=10).length,ws.length)]]);
   const K=100/45;
   o+=`<div class="figw"><svg viewBox="-110 -110 220 220" class="fig" role="img" aria-label="Wedge finishes around the hole in feet">
     <rect x="-110" y="-110" width="220" height="220" fill="var(--card)"/>
@@ -1661,9 +1665,9 @@ function wedgeBlock(ws,bins){
     ${ws.map(s=>`<circle cx="${Math.max(-106,Math.min(106,s.right*K)).toFixed(1)}" cy="${Math.max(-106,Math.min(106,-s.long*K)).toFixed(1)}" r="2.6" class="dot"/>`).join('')}
     <circle r="2.5" fill="#1d1d1f"/><text x="0" y="-98" class="lab dk" text-anchor="middle">Long</text><text x="0" y="104" class="lab dk" text-anchor="middle">Short</text></svg></div>`;
   const rows=(bins||WBINS).map(([a,b])=>{const w=ws.filter(s=>s.target>=a&&s.target<=b);if(!w.length)return'';const g=w.map(wSG);
-    return`<tr><td>${a===b?a:a+'–'+b}</td><td>${w.length}</td><td>${Math.round(avg(w.map(wProx)))} ft</td><td class="${cls(avg(g))}">${f2(avg(g))}</td><td>${w.length>1?'±'+sdv(w.map(s=>s.right)).toFixed(1):'–'}</td><td>${w.length>1?'±'+sdv(w.map(s=>s.long)).toFixed(1):'–'}</td></tr>`}).join('');
-  o+=`<div class="scroll"><table><thead><tr><th>Yds</th><th>Shots</th><th>Proximity</th><th>SG/shot</th><th>L/R (ft)</th><th>Long/short (ft)</th></tr></thead><tbody>${rows}</tbody></table></div>
-  <p class="note">Strokes gained for each shot = tour expected strokes from the fairway at that yardage, minus expected putts from where it finished, minus one. Every finish is scored as if it's on the green. Spread values are one standard deviation in feet.</p>`;
+    return`<tr><td>${a===b?a:a+'–'+b}</td><td>${w.length}</td><td>${Math.round(avg(w.map(wProx)))} ft</td><td class="${cls(avg(g))}">${f2(avg(g))}</td><td>${w.length>1?'±'+sdv(w.map(s=>s.right)).toFixed(1):'–'}</td><td>${w.length>1?'±'+(sdv(w.map(s=>s.long))/3).toFixed(1):'–'}</td></tr>`}).join('');
+  o+=`<div class="scroll"><table><thead><tr><th>Yds</th><th>Shots</th><th>Proximity</th><th>SG/shot</th><th>L/R (ft)</th><th>Long/short (yds)</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <p class="note">Strokes gained for each shot = tour expected strokes from the fairway at that yardage, minus expected putts from where it finished, minus one. Every finish is scored as if it's on the green. Spread values are one standard deviation: feet left/right, yards long/short.</p>`;
   return o}
 
 /* ---------- wedge test (practice only) ---------- */
