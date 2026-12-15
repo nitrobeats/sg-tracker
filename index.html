@@ -1699,6 +1699,7 @@ function hpCompute(h,ti,fast){
       if(cell.c){const cb=res.clubs[cell.c];if(!cb||sg>cb.sg)res.clubs[cell.c]=cell}}
     if(i<pts.length){HP.info=`Calculating… ${Math.round(i/pts.length*100)}%`;hpInfo(h);setTimeout(tick,0);return}
     res.busy=false;hpSmooth(res,st);
+    if(res.rec&&res.best){const c0=res.best.sg;res.spot=c0;res.eSt-=c0;res.cells.forEach(c=>c.sg-=c0)}
     if(res.tee){
       // per club, aim at the middle of the near-best part of the arc (steadier than the single best point)
       for(const c of Object.keys(res.clubs)){const cb=res.clubs[c],top=res.cells.filter(x=>x.c===c&&x.sg>=cb.sg-0.02);let W=0,ax=0,ay=0;
@@ -1759,8 +1760,10 @@ function hpInfo(h){
   else if(!r.best)html=`<div class="pli"><span>No clear chip-out found from here. Check the lie, or move the ball.</span></div>`;
   else{const a=hpAim(h),best=r.tee?(r.clubs[HP.club]||r.best):r.best,lm=r.tee||r.rec?null:LIEM[lieKey(h.shots[r.ti])],B=bag();
     if(r.tee)html+=`<div class="plc">${teeClubs(B).filter(c=>r.clubs[c.c]).map(c=>`<button data-pc="${c.c}" class="${HP.club===c.c?'on':''}"><b>${esc(c.c)}</b><small>${f2(r.clubs[c.c].sg)}</small></button>`).join('')}</div>`;
+    // the best spot is a smoothed value; a target scored a hair above it is the same aim
+    if(a&&!a.bad){const bs=(r.tee?(r.clubs[HP.club]||r.best):r.best).sg;if(a.sg>bs&&a.sg-bs<0.03)a.sg=bs}
     const srcB=hasMine()?`<button class="plbest" id="plsrc"><small>Pattern: <b>${PL.src==='mine'?'My testing':'Demo player'}</b> · switch</small></button>`:'<small>Pattern: Demo player (play Dispersion testing to use yours)</small>';
-    html+=`<div class="pli">${srcB}${r.rec?'<small>Recovery: only chip-outs that leave the line to the pin by more than 15° or go less than 40% of the way, with a clear path out</small>':''}${lm&&(lm[0]!==1||lm[1]!==1)?`<small>${esc(LIEMN[lieKey(h.shots[r.ti])]||LN[h.shots[r.ti].lie])}${lieKey(h.shots[r.ti])==='obstructed'?'':' lie'}: spread ×${lm[0]} left/right, ×${lm[1]} long/short</small>`:''}
+    html+=`<div class="pli">${srcB}${r.rec?`<small>Recovery: only chip-outs that leave the line to the pin by more than 15° or go less than 40% of the way, with a clear path out. Scored against the best chip-out from this spot.</small><small>This spot is <b class="${cls(r.spot)}">${f2(r.spot)}</b> vs an average recovery position. That counts against the shot that put you here.</small>`:''}${lm&&(lm[0]!==1||lm[1]!==1)?`<small>${esc(LIEMN[lieKey(h.shots[r.ti])]||LN[h.shots[r.ti].lie])}${lieKey(h.shots[r.ti])==='obstructed'?'':' lie'}: spread ×${lm[0]} left/right, ×${lm[1]} long/short</small>`:''}
       <button class="plbest" id="plgo"><span class="plaim">${r.tee?esc(teeName(HP.club))+': aim ':r.rec?'Chip out ':'Aim '}${aimTxt(h,r,best)}</span> · xSG <b class="${cls(best.sg)}">${f2(best.sg)}</b><i>Aim here ›</i></button>
       ${a&&a.bad?`<span>Your target: <small>${a.bad}. Tap Aim here or drag it to a chip-out.</small></span>`:a?`<span>Your target: <b class="${cls(a.sg)}">${f2(a.sg)}</b>${Math.abs(a.sg-best.sg)>0.005?` <small>(${f2(a.sg-best.sg)} vs best${r.tee?' with this club':''})</small>`:' <small>(best)</small>'}<br><small>${aimTxt(h,r,a.t)}${a.capped?' (beyond your longest shot)':''}</small></span>`:''}</div>`}
   el.innerHTML=html;
