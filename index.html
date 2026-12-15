@@ -105,6 +105,8 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .ptp #putt .pl{font-size:15px}.ptp #putt .leg{font-size:13px}.ptp #putt .bl{font-size:14px}
 .ptp #putt .lv{gap:6px}.ptp #putt .lv button{min-width:64px;min-height:64px;font-size:22px}
 .ptp #putt{position:static;width:min(420px,100%);box-shadow:none;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;max-height:none;overflow:visible;padding:0}
+.dtname{width:100%;font-size:17px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin:4px 0 10px}
+.dtwho{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 8px}.dtwho b{font-size:20px}.dtwho small{color:var(--mute)}
 .dtcup{fill:#1d1d1f;stroke:#fff;stroke-width:1.5}
 .wtres{display:grid;gap:2px;text-align:center;padding:18px}.wtres b{font-size:44px;letter-spacing:-.03em}.wtres small,.wtres span{color:var(--mute)}
 .plinfo{position:absolute;left:10px;right:76px;top:58px;z-index:5;display:grid;gap:6px;pointer-events:none}
@@ -1200,6 +1202,20 @@ function dtSave0(){try{localStorage.setItem(DTK,JSON.stringify(DT))}catch(e){}}
 function dtSave(){dtSave0();schedSync()}
 let DS=null,dtTimer=null;
 const dtTab={t:'play',edit:null,sess:'all',del:null,r:'wedge'};
+// player names: each phone has one name; results sent by others can be restored here and viewed by name
+const myName=()=>((DT.set&&DT.set.name)||'').trim();
+const plOf=s=>(s&&s.player)||myName()||'Me';
+const plCur=()=>dtTab.pl||plOf(null);
+const plFilter=a=>a.filter(s=>plOf(s)===plCur());
+function plChips(){const n=[...new Set([...DT.sessions,...WT.sessions,...PTD.sessions].map(plOf))];if(n.length<2)return'';
+  return`<div class="chips bins" id="plf">${n.map(x=>`<button data-pl="${esc(x)}" class="${plCur()===x?'on':''}">${esc(x)}</button>`).join('')}</div>`}
+function plBind(re){app.querySelectorAll('#plf [data-pl]').forEach(b=>b.onclick=()=>{dtTab.pl=b.dataset.pl;dtTab.sess='all';re()})}
+async function shareMine(){
+  const me=myName()||'Player',own=a=>a.filter(s=>plOf(s)===plOf(null)).map(s=>({...s,player:me}));
+  const data={app:'sg-tracker',v:1,from:me,at:new Date().toISOString(),dt:{set:DT.set,sessions:own(DT.sessions)},wt:{sessions:own(WT.sessions)},pt:{sessions:own(PTD.sessions)}};
+  const name=`Testing ${me.replace(/[^\p{L}\p{N} _.-]/gu,'').trim()||'Player'} ${today()}.json`,file=new File([JSON.stringify(data)],name,{type:'application/json'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:`${me}'s testing`});return}}catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 const WTK='sgtracker.wt.v1';let WT={sessions:[]};try{const x=JSON.parse(localStorage.getItem(WTK)||'null');if(x&&Array.isArray(x.sessions))WT=x}catch(e){}
 function wtSave0(){try{localStorage.setItem(WTK,JSON.stringify(WT))}catch(e){}}
 function wtSave(){wtSave0();schedSync()}
@@ -1217,7 +1233,9 @@ function vDT(){
   const editor=(k,v)=>`<form class="dte" data-f="${k}"><input type="number" inputmode="numeric" min="20" max="350" value="${v}" aria-label="Yards"><span>yds</span><button class="pri">Save</button></form>`;
   let body='';
   if(dtTab.t==='play'){
-    body=`<button class="pri dtgo" id="dtStart">Start game</button>
+    body=`<label class="pl" for="dtName">Your name</label><input id="dtName" class="dtname" autocomplete="name" placeholder="First and last name" value="${esc(st.name||'')}">
+    <p class="note" id="dtNameMsg" hidden>Add your name first, so your results are labelled when you send them.</p>
+    <button class="pri dtgo" id="dtStart">Start game</button>
     <div class="dtset">
       <button class="dtr" data-e="min"><span>Shortest full-swing club<small>Carry with a full swing of your shortest wedge</small></span><b>${st.min} yds</b></button>
       ${dtTab.edit==='min'?editor('min',st.min):''}
@@ -1236,7 +1254,9 @@ function vDT(){
     if(k==='min')st.min=Math.max(20,Math.min(v,st.max-20));else st.max=Math.min(350,Math.max(v,st.min+20));dtTab.edit=null;dtSave();vDT()});
   app.querySelectorAll('.bagc [data-c]').forEach(b=>b.onclick=()=>{const c=b.dataset.c,i=st.bag.indexOf(c);if(i>=0)st.bag.splice(i,1);else st.bag.push(c);st.bag.sort((a,b2)=>TEEBAG.indexOf(a)-TEEBAG.indexOf(b2));dtSave();vDT()});
   if($('#dtWg'))$('#dtWg').onclick=()=>{st.wedge=st.wedge===false;dtSave();vDT()};
-  if($('#dtStart'))$('#dtStart').onclick=()=>{DS={mode:'dt',id:uid(),date:today(),set:JSON.parse(JSON.stringify(st)),shots:[],teeQ:[]};dtNext(true);go('dtplay')};
+  if($('#dtName'))$('#dtName').onchange=e=>{st.name=e.target.value.trim();dtSave()};
+  if($('#dtStart'))$('#dtStart').onclick=()=>{st.name=($('#dtName')?$('#dtName').value:st.name||'').trim();dtSave();if(!st.name){$('#dtNameMsg').hidden=false;$('#dtName').focus();return}
+    DS={mode:'dt',id:uid(),date:today(),player:st.name,set:JSON.parse(JSON.stringify(st)),shots:[],teeQ:[]};dtNext(true);go('dtplay')};
   dtBindResults();
 }
 function dtYds(){
@@ -1325,10 +1345,10 @@ function vDTPlay(){
   $('#dtYes').onclick=()=>{clearTimeout(dtTimer);dtStore();const m=DS.mode;DS=null;if(m==='wt'){wtTab.t='res';go('wt')}else{dtTab.t='res';dtTab.sess='all';go('dt')}};
 }
 function dtStore(){if(!DS||!DS.shots.length)return;
-  if(DS.mode==='wt'){const rec={id:DS.id,date:DS.date,mode:DS.queue?'combine':'random',n:DS.n,shots:DS.shots};const i=WT.sessions.findIndex(s=>s.id===DS.id);if(i>=0)WT.sessions[i]=rec;else WT.sessions.unshift(rec);wtSave();return}
-  const rec={id:DS.id,date:DS.date,set:DS.set,shots:DS.shots};const i=DT.sessions.findIndex(s=>s.id===DS.id);if(i>=0)DT.sessions[i]=rec;else DT.sessions.unshift(rec);dtSave()}
+  if(DS.mode==='wt'){const rec={id:DS.id,date:DS.date,player:myName()||undefined,mode:DS.queue?'combine':'random',n:DS.n,shots:DS.shots};const i=WT.sessions.findIndex(s=>s.id===DS.id);if(i>=0)WT.sessions[i]=rec;else WT.sessions.unshift(rec);wtSave();return}
+  const rec={id:DS.id,date:DS.date,player:DS.player||myName()||undefined,set:DS.set,shots:DS.shots};const i=DT.sessions.findIndex(s=>s.id===DS.id);if(i>=0)DT.sessions[i]=rec;else DT.sessions.unshift(rec);dtSave()}
 function dtResults(){
-  const ss=DT.sessions,tabsH=`<div class="tabs" id="dtrt">${[['wedge','Wedges'],['app','Approach'],['tee','Driver'],['putt','Putting']].map(([k,l])=>`<button data-rt="${k}" class="${dtTab.r===k?'on':''}">${l}</button>`).join('')}</div>`;
+  const ss=plFilter(DT.sessions),own=plCur()===plOf(null),tabsH=`<div class="dtwho"><b>${esc(plCur())}</b>${own?'<button id="dtShare" class="ghost">Send my results</button>':'<small>Restored from a shared file</small>'}</div>${plChips()}<div class="tabs" id="dtrt">${[['wedge','Wedges'],['app','Approach'],['tee','Driver'],['putt','Putting']].map(([k,l])=>`<button data-rt="${k}" class="${dtTab.r===k?'on':''}">${l}</button>`).join('')}</div>`;
   if(dtTab.r==='putt')return tabsH+puttTab();
   if(!ss.length)return tabsH+'<p class="note">No sessions yet. Play a round of dispersion testing and your results will collect here.</p>';
   const use=dtTab.sess==='all'?ss:ss.filter(s=>s.id===dtTab.sess);const sh=use.flatMap(s=>s.shots);
@@ -1369,7 +1389,8 @@ function dtResults(){
 }
 function dtBindResults(){
   app.querySelectorAll('#dtss [data-s]').forEach(b=>b.onclick=()=>{dtTab.sess=b.dataset.s;vDT()});
-  app.querySelectorAll('#dtrt [data-rt]').forEach(b=>b.onclick=()=>{dtTab.r=b.dataset.rt;dtTab.ptLast=null;vDT()});ptBind();
+  app.querySelectorAll('#dtrt [data-rt]').forEach(b=>b.onclick=()=>{dtTab.r=b.dataset.rt;dtTab.ptLast=null;vDT()});ptBind();plBind(vDT);
+  if($('#dtShare'))$('#dtShare').onclick=shareMine;
   app.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const id=b.dataset.del;if(dtTab.del!==id){dtTab.del=id;vDT();return}gone('d',id);DT.sessions=DT.sessions.filter(s=>s.id!==id);dtTab.del=null;if(dtTab.sess===id)dtTab.sess='all';dtSave();vDT()});
 }
 
@@ -1385,7 +1406,7 @@ const ptHoleSG=h=>ptE(h.ft0)-h.putts.length;
 const ptSG=s=>s.holes.filter(h=>h.holed).reduce((a,h)=>a+ptHoleSG(h),0);
 let PG=null;const PTS2={stage:'read',dir:null,page:0};
 function ptNewHole(){PG.holes.push({ft0:ptLen(),putts:[{ft:null,brk:[]}],holed:false});PG.holes.at(-1).putts[0].ft=PG.holes.at(-1).ft0;PG.phase='intro';PTS2.stage='read';PTS2.dir=null;PTS2.page=0}
-function ptStore(){if(!PG)return;const done=PG.holes.filter(h=>h.holed);if(!done.length)return;const rec={id:PG.id,date:PG.date,holes:done};
+function ptStore(){if(!PG)return;const done=PG.holes.filter(h=>h.holed);if(!done.length)return;const rec={id:PG.id,date:PG.date,player:myName()||undefined,holes:done};
   const i=PTD.sessions.findIndex(s=>s.id===PG.id);if(i>=0)PTD.sessions[i]=rec;else PTD.sessions.unshift(rec);ptSave()}
 function vPTPlay(){
   if(!PG)return go('dt');
@@ -1433,7 +1454,7 @@ function ptPanel(){
 }
 const PTRB=[[0,3],[3,5],[5,10],[10,15],[15,20],[20,30],[30,50],[50,99]];
 function puttTab(){
-  const ss=PTD.sessions;let o='<h3>Putting test</h3>';
+  const ss=plFilter(PTD.sessions);let o='<h3>Putting test</h3>';
   o+=`<button class="pri dtgo" id="ptStart">Start 18-hole putting test</button>`;
   if(!ss.length)return o+'<p class="note">No putting sessions yet. Each test is 18 holes with realistic first-putt lengths, and your score is strokes gained against the tour.</p>';
   const full=ss.filter(s=>s.holes.length>=18),last=ss.find(s=>s.id===dtTab.ptLast);
@@ -1458,7 +1479,7 @@ function puttTab(){
   <h3>Sessions</h3>${ss.map(s=>`<div class="dtsr"><span>${esc(s.date)} · ${s.holes.length} holes · <b class="${cls(ptSG(s))}">${f2(ptSG(s))}</b></span><button data-pdel="${esc(s.id)}">${dtTab.del===s.id?'Tap again to delete':'Delete'}</button></div>`).join('')}`;
   return o}
 function ptBind(){
-  if($('#ptStart'))$('#ptStart').onclick=()=>{PG={id:uid(),date:today(),holes:[]};dtTab.ptLast=null;ptNewHole();go('ptplay')};
+  if($('#ptStart'))$('#ptStart').onclick=()=>{if(!myName()){const n=prompt('Your name, so your results are labelled when you send them');if(!n||!n.trim())return;DT.set.name=n.trim();dtSave();dtTab.pl=null}PG={id:uid(),date:today(),holes:[]};dtTab.ptLast=null;ptNewHole();go('ptplay')};
   app.querySelectorAll('[data-pdel]').forEach(b=>b.onclick=()=>{const id=b.dataset.pdel;if(dtTab.del!==id){dtTab.del=id;vDT();return}gone('p',id);PTD.sessions=PTD.sessions.filter(s=>s.id!==id);dtTab.del=null;ptSave();vDT()});
 }
 
@@ -1495,7 +1516,7 @@ function wedgeBlock(ws,bins){
 
 /* ---------- wedge test (practice only) ---------- */
 function vWT(){
-  const done=WT.sessions.filter(s=>s.mode==='combine'&&s.shots.length>=s.n),tot=s=>s.shots.reduce((a,x)=>a+wSG(x),0);
+  const WS=plFilter(WT.sessions),done=WS.filter(s=>s.mode==='combine'&&s.shots.length>=s.n),tot=s=>s.shots.reduce((a,x)=>a+wSG(x),0);
   let body='';
   if(wtTab.t==='play'){
     body=`<div class="seg" style="margin-bottom:10px"><button data-wm="combine" class="${wtTab.mode==='combine'?'on':''}">Combine</button><button data-wm="random" class="${wtTab.mode==='random'?'on':''}">Random</button></div>
@@ -1504,8 +1525,8 @@ function vWT(){
     <button class="pri dtgo" id="wtStart">Start ${wtTab.mode==='combine'?'combine':'test'}</button>
     <p class="note">Your score is strokes gained against the tour: positive means better than a tour player from the same yardage. This test is just for practice and isn't used in Plan. Wedges you hit in Dispersion testing feed Plan instead.</p>`;
   }else{
-    const ss=WT.sessions;
-    if(!ss.length)body='<p class="note">No wedge tests yet.</p>';
+    const ss=WS;body=plChips();
+    if(!ss.length)body+='<p class="note">No wedge tests yet.</p>';
     else{
       const last=ss.find(s=>s.id===wtTab.last);
       if(last){const t=tot(last);body+=`<div class="card wtres"><small>${last.mode==='combine'&&last.shots.length>=last.n?'Combine score':'Session score'}</small><b class="${cls(t)}">${f2(t)}</b><span>${last.shots.length} shots · ${Math.round(avg(last.shots.map(wProx)))} ft average · ${f2(t/last.shots.length)} per shot</span></div>`}
@@ -1523,7 +1544,8 @@ function vWT(){
   app.querySelectorAll('[data-wt]').forEach(b=>b.onclick=()=>{wtTab.t=b.dataset.wt;wtTab.last=null;vWT()});
   app.querySelectorAll('[data-wm]').forEach(b=>b.onclick=()=>{wtTab.mode=b.dataset.wm;vWT()});
   app.querySelectorAll('#wtn [data-n]').forEach(b=>b.onclick=()=>{wtTab.n=+b.dataset.n;vWT()});
-  if($('#wtStart'))$('#wtStart').onclick=()=>{const cb=wtTab.mode==='combine';
+  plBind(vWT);
+  if($('#wtStart'))$('#wtStart').onclick=()=>{if(!myName()){const n=prompt('Your name, so your results are labelled when you send them');if(!n||!n.trim())return;DT.set.name=n.trim();dtSave();dtTab.pl=null}const cb=wtTab.mode==='combine';
     const q=cb?COMBINE.flatMap(v=>[v,v,v]).sort(()=>Math.random()-.5):null;
     if(q)for(let i=1;i<q.length;i++)if(q[i]===q[i-1]){const j=q.findIndex((v,k)=>k>i&&v!==q[i]&&v!==q[i-1]&&(k+1>=q.length||q[k+1]!==q[i]));if(j>0)[q[i],q[j]]=[q[j],q[i]]}
     DS={mode:'wt',id:uid(),date:today(),n:cb?q.length:wtTab.n,queue:q,shots:[]};dtNext(true);go('dtplay')};
@@ -1566,7 +1588,7 @@ function evalAim(R,h,st,eSt,aim,cl,n){
   for(let i=0;i<n;i++){const[z1,z2,m]=ZS[i],la=bl+sl*z1*m,lo=bd+sd*z2*m;tot+=outcome(R,h,st,eSt,aim.x+ux*lo+rx*la,aim.y+uy*lo+ry*la)}
   return eSt-tot/n-1}
 function dtFit(){
-  const sh=DT.sessions.flatMap(s=>s.shots),ap=sh.filter(s=>s.type==='app'),out={};
+  const sh=DT.sessions.filter(s=>plOf(s)===plOf(null)).flatMap(s=>s.shots),ap=sh.filter(s=>s.type==='app'),out={};
   if(ap.length>=8){const rL=ap.map(s=>s.right/s.target),rD=ap.map(s=>s.long/s.target);out.app={lat:sdv(rL),lon:sdv(rD),bl:avg(rL),bd:avg(rD),n:ap.length}}
   out.tee={};TEEBAG.forEach(c=>{const a=sh.filter(s=>s.type==='tee'&&s.club===c);if(a.length>=5){const d=avg(a.map(s=>s.dist));out.tee[c]={d,lat:sdv(a.map(s=>s.right))/d,lon:sdv(a.map(s=>s.dist))/d,bl:avg(a.map(s=>s.right))/d,n:a.length}}});
   out.wedge=wedgeFit(sh.filter(s=>s.type==='wedge'));
@@ -1849,7 +1871,7 @@ function mergeIn(sn){
   rounds=[...map.values()].filter(r=>!(GONE.r[r.id]&&GONE.r[r.id]>=(r.upd||0))).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.upd||0)-(a.upd||0));
   const sd=sn.dt&&Array.isArray(sn.dt.sessions)?sn.dt:null;
   if(sd){const had=DT.sessions.length,have=new Set(DT.sessions.map(s=>s.id));for(const s of sd.sessions)if(s&&s.id&&!have.has(s.id)){DT.sessions.push(s);nD++}
-    if(!had&&sd.set)DT.set=sd.set}
+    if(!had&&sd.set)DT.set={...sd.set,name:DT.set.name}}
   DT.sessions=DT.sessions.filter(s=>!GONE.d[s.id]).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
   if(sn.wt&&Array.isArray(sn.wt.sessions)){const have=new Set(WT.sessions.map(s=>s.id));for(const s of sn.wt.sessions)if(s&&s.id&&!have.has(s.id)){WT.sessions.push(s);nD++}}
   WT.sessions=WT.sessions.filter(s=>!GONE.w[s.id]).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
