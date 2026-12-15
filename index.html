@@ -1514,7 +1514,9 @@ function vWT(){
 const DEMO_BAG=[['D',290,.065,.035],['3',262,.065,.038],['H',238,.065,.04],['4',222,.062,.042],['5',208,.061,.041],['6',195,.06,.04],['7',182,.058,.039],['8',169,.057,.039],['9',156,.056,.039],['P',143,.055,.039],['G',128,.055,.04],['S',110,.058,.044],['L',90,.065,.05]];
 const TAIL_P=.04,TAIL_M=2.5,NS=300;
 const PL={cid:'dunes',ci:0,h:null,ball:null,lie:'auto',aim:null,club:null,res:null,src:null,sheet:false,job:0};
-const ZS=(()=>{let s=12345;const r=()=>(s=(s*16807)%2147483647)/2147483647;const a=[];for(let i=0;i<NS;i++){const u1=Math.max(r(),1e-9),u2=r(),m=Math.sqrt(-2*Math.log(u1));a.push([m*Math.cos(2*Math.PI*u2),m*Math.sin(2*Math.PI*u2),r()<TAIL_P?TAIL_M:1])}return a})();
+// evenly spread (low-discrepancy) samples instead of random ones: same average, far less noise between nearby aims
+const ZS=(()=>{const hal=(i,b)=>{let f=1,r=0;while(i>0){f/=b;r+=f*(i%b);i=Math.floor(i/b)}return r};const a=[],every=Math.round(1/TAIL_P);
+  for(let i=0;i<NS;i++){const u1=Math.max(hal(i+21,2),1e-9),u2=hal(i+21,3),m=Math.sqrt(-2*Math.log(u1));a.push([m*Math.cos(2*Math.PI*u2),m*Math.sin(2*Math.PI*u2),i%every===7?TAIL_M:1])}return a})();
 const LIEC=['ob','water','green','sand','fairway','rough','recovery'];
 const RAS={};
 function raster(h){
@@ -1683,7 +1685,7 @@ function hpCompute(h,ti,fast){
     for(;i<end;i++){const p=pts[i],sg=evalAim(R,h,st,eSt,p,p.cl||lieClub(spreadAt(B,p.D),st,false),fast?150:NS),cell={x:p.x,y:p.y,sg,c:p.cl&&p.cl.c};res.cells.push(cell);if(!res.best||sg>res.best.sg)res.best=cell;
       if(cell.c){const cb=res.clubs[cell.c];if(!cb||sg>cb.sg)res.clubs[cell.c]=cell}}
     if(i<pts.length){HP.info=`Calculating… ${Math.round(i/pts.length*100)}%`;hpInfo(h);setTimeout(tick,0);return}
-    res.busy=false;
+    res.busy=false;hpSmooth(res,st);
     if(res.tee){
       // per club, aim at the middle of the near-best part of the arc (steadier than the single best point)
       for(const c of Object.keys(res.clubs)){const cb=res.clubs[c],top=res.cells.filter(x=>x.c===c&&x.sg>=cb.sg-0.02);let W=0,ax=0,ay=0;
@@ -1697,6 +1699,18 @@ function hpCompute(h,ti,fast){
   if(fast&&res.tee){tick();return}
   HP.info='Calculating…';setTimeout(tick,20);
 }
+// smooth the map over a few yards: no one can aim more precisely than that, and it removes leftover simulation noise
+function hpSmooth(res,st){
+  const C=res.cells;if(!C.length)return;const raw=C.map(c=>c.sg);
+  if(res.tee){const by={};C.forEach((c,i)=>{(by[c.c]=by[c.c]||[]).push(i)});
+    for(const ids of Object.values(by)){const ang=ids.map(i=>Math.atan2(C[i].x-st.x,C[i].y-st.y)),R0=dist(C[ids[0]],st),sg=4/R0;
+      ids.forEach((i,k)=>{let W=0,v=0;ids.forEach((j,q)=>{const d=(ang[q]-ang[k])/sg;if(d*d<9){const w=Math.exp(-d*d/2);W+=w;v+=w*raw[j]}});C[i].sg=v/W})}}
+  else{const sgm=Math.max(res.step,3),cell=new Map(),key=(x,y)=>Math.round(x/sgm)+','+Math.round(y/sgm);
+    C.forEach((c,i)=>{const k=key(c.x,c.y);(cell.get(k)||cell.set(k,[]).get(k)).push(i)});
+    C.forEach((c,i)=>{const gx=Math.round(c.x/sgm),gy=Math.round(c.y/sgm);let W=0,v=0;
+      for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)for(const j of (cell.get((gx+a)+','+(gy+b))||[])){const d2=((C[j].x-c.x)**2+(C[j].y-c.y)**2)/(sgm*sgm);if(d2<9){const w=Math.exp(-d2/2);W+=w;v+=w*raw[j]}}
+      c.sg=v/W})}
+  res.best=null;res.clubs={};C.forEach(c=>{if(!res.best||c.sg>res.best.sg)res.best=c;if(c.c){const cb=res.clubs[c.c];if(!cb||c.sg>cb.sg)res.clubs[c.c]=c}})}
 function pinRel(h,st,p){const d=dist(st,h.pin)||1,ux=(h.pin.x-st.x)/d,uy=(h.pin.y-st.y)/d,dx=p.x-h.pin.x,dy=p.y-h.pin.y;
   const far=Math.hypot(dx,dy)>30,u=far?'yds':'ft',k=far?1:3,lo=Math.round((dx*ux+dy*uy)*k),rt=Math.round((dx*uy-dy*ux)*k),pa=[];
   if(Math.abs(rt)>=1)pa.push(`${Math.abs(rt)} ${u} ${rt>0?'right':'left'}`);if(Math.abs(lo)>=1)pa.push(`${Math.abs(lo)} ${u} ${lo>0?'long':'short'}`);
