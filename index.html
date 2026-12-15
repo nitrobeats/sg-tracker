@@ -98,6 +98,8 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .hbar .chips button{min-height:40px}
 .steps{padding-left:20px;display:grid;gap:6px}
 .dtn small{display:block;font-size:12px;color:var(--mute)}
+.ptp .dtin{top:150px;justify-content:flex-start;padding-top:8px}
+.ptp #putt{position:static;width:min(374px,100%);box-shadow:none;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;max-height:none;overflow:visible;padding:0}
 .dtcup{fill:#1d1d1f;stroke:#fff;stroke-width:1.5}
 .wtres{display:grid;gap:2px;text-align:center;padding:18px}.wtres b{font-size:44px;letter-spacing:-.03em}.wtres small,.wtres span{color:var(--mute)}
 .plinfo{position:absolute;left:10px;right:76px;top:58px;z-index:5;display:grid;gap:6px;pointer-events:none}
@@ -432,17 +434,17 @@ $('#home').addEventListener('click',e=>{e.preventDefault();go('rounds')});
 
 function render(){
   document.querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===S.view));
-  document.body.classList.toggle('playing',S.view==='hole'||S.view==='dtplay'||S.view==='plan');if(S.view!=='hole')document.body.classList.remove('putting');
-  ({rounds:vRounds,new:vNew,hole:vHole,summary:vSummary,stats:vStats,dt:vDT,dtplay:vDTPlay,plan:vPlan,backup:vBackup,wt:vWT}[S.view]||vRounds)();
+  document.body.classList.toggle('playing',S.view==='hole'||S.view==='dtplay'||S.view==='plan'||S.view==='ptplay');if(S.view!=='hole')document.body.classList.remove('putting');
+  ({rounds:vRounds,new:vNew,hole:vHole,summary:vSummary,stats:vStats,dt:vDT,dtplay:vDTPlay,plan:vPlan,backup:vBackup,wt:vWT,ptplay:vPTPlay}[S.view]||vRounds)();
 }
 
 /* ---------- rounds list ---------- */
 function vRounds(){
   const list=rounds.map(r=>{const c=roundCalc(r);const sc=c.played?c.strokes-c.par:null;
     return`<button class="rc" data-r="${esc(r.id)}"><b>${esc(r.course||'Untitled course')}</b><span class="big ${cls(c.tot)}">${c.played?f2(c.tot):'–'}</span><small>${esc(r.date)} · ${c.played}/${r.holes.length} holes${sc!=null?` · ${c.strokes} (${sc>0?'+':''}${sc===0?'E':sc})`:''}</small></button>`}).join('');
-  app.innerHTML=`<section class="hero"><div class="wrap"><h1>Strokes gained, shot by shot</h1><p>Drag each shot onto the hole. The distance to the pin updates as you drag, and every shot is scored against an approximate PGA Tour baseline.</p><div class="row" style="margin-top:0"><button class="pri" id="nb">Start a round</button><button id="dtb" class="ghost">Dispersion testing</button><button id="wtb" class="ghost">Wedge test</button></div></div></section>
+  app.innerHTML=`<section class="hero"><div class="wrap"><h1>Strokes gained, shot by shot</h1><p>Drag each shot onto the hole. The distance to the pin updates as you drag, and every shot is scored against an approximate PGA Tour baseline.</p><div class="row" style="margin-top:0"><button class="pri" id="nb">Start a round</button><button id="dtb" class="ghost">Dispersion testing</button><button id="wtb" class="ghost">Wedge test</button><button id="ptb" class="ghost">Putting test</button></div></div></section>
   <div class="wrap"><h2>Your rounds</h2>${rounds.length?`<div class="cards">${list}</div>`:`<p class="note">No rounds yet.</p>`}${rounds.some(r=>r.id==='demo-dunes-72')?'':`<div class="row"><button id="smp">Load demo round (72 at the Dunes)</button></div>`}<button class="rc" id="bkcard" style="margin-top:16px;width:100%"><b>Backup &amp; sync ›</b><small>${bkLine()}</small></button></div>`;
-  $('#bkcard').onclick=()=>go('backup');$('#nb').onclick=()=>go('new');$('#dtb').onclick=()=>{dtTab.t='play';go('dt')};$('#wtb').onclick=()=>{wtTab.t='play';go('wt')};
+  $('#bkcard').onclick=()=>go('backup');$('#nb').onclick=()=>go('new');$('#dtb').onclick=()=>{dtTab.t='play';go('dt')};$('#wtb').onclick=()=>{wtTab.t='play';go('wt')};$('#ptb').onclick=()=>{dtTab.t='res';dtTab.r='putt';dtTab.ptLast=null;go('dt')};
   if($('#smp'))$('#smp').onclick=()=>{try{const r=JSON.parse($('#demo-round').textContent);r.upd=Date.now();rounds.unshift(r);persist(r);S.rid=r.id;go('summary')}catch(e){}};
   app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{S.rid=b.dataset.r;S.mode='hole';go('hole')});
 }
@@ -1277,12 +1279,14 @@ function dtStore(){if(!DS||!DS.shots.length)return;
   if(DS.mode==='wt'){const rec={id:DS.id,date:DS.date,mode:DS.queue?'combine':'random',n:DS.n,shots:DS.shots};const i=WT.sessions.findIndex(s=>s.id===DS.id);if(i>=0)WT.sessions[i]=rec;else WT.sessions.unshift(rec);wtSave();return}
   const rec={id:DS.id,date:DS.date,set:DS.set,shots:DS.shots};const i=DT.sessions.findIndex(s=>s.id===DS.id);if(i>=0)DT.sessions[i]=rec;else DT.sessions.unshift(rec);dtSave()}
 function dtResults(){
-  const ss=DT.sessions;if(!ss.length)return'<p class="note">No sessions yet. Play a round of dispersion testing and your results will collect here.</p>';
+  const ss=DT.sessions,tabsH=`<div class="tabs" id="dtrt">${[['wedge','Wedges'],['app','Approach'],['tee','Driver'],['putt','Putting']].map(([k,l])=>`<button data-rt="${k}" class="${dtTab.r===k?'on':''}">${l}</button>`).join('')}</div>`;
+  if(dtTab.r==='putt')return tabsH+puttTab();
+  if(!ss.length)return tabsH+'<p class="note">No sessions yet. Play a round of dispersion testing and your results will collect here.</p>';
   const use=dtTab.sess==='all'?ss:ss.filter(s=>s.id===dtTab.sess);const sh=use.flatMap(s=>s.shots);
   const ap=sh.filter(s=>s.type==='app'),te=sh.filter(s=>s.type==='tee'),wg=sh.filter(s=>s.type==='wedge'),RT=dtTab.r;
   const conf=n=>n>1?'±'+Math.round(100/Math.sqrt(2*(n-1)))+'%':'–';
   let o=`<div class="chips bins" id="dtss"><button data-s="all" class="${dtTab.sess==='all'?'on':''}">All sessions</button>${ss.map(s=>`<button data-s="${esc(s.id)}" class="${dtTab.sess===s.id?'on':''}">${esc(s.date)} · ${s.shots.length}</button>`).join('')}</div>`;
-  o+=`<div class="tabs" id="dtrt">${[['wedge','Wedges'],['app','Approach'],['tee','Driver']].map(([k,l])=>`<button data-rt="${k}" class="${RT===k?'on':''}">${l}</button>`).join('')}</div>`;
+  o=tabsH+o;
   if(RT==='wedge'){const f=wedgeFit(wg);o+='<h3>Wedges, 50–100 yds</h3>'+wedgeBlock(wg)+(f?`<p class="note">Plan uses your wedge spread inside about 105 yards: ±${(f.lat(60)*3).toFixed(1)} ft left/right and ±${(f.lon(60)*3).toFixed(1)} ft long/short at 60 yards, ±${(f.lat(95)*3).toFixed(1)} and ±${(f.lon(95)*3).toFixed(1)} at 95.</p>`:`<p class="note">Plan starts using your wedge pattern after 8 wedge shots.</p>`)}
   if(RT==='app'){o+='<h3>Approach shots</h3>';
   if(ap.length<2)o+='<p class="note">Not enough approach shots yet.</p>';
@@ -1316,8 +1320,97 @@ function dtResults(){
 }
 function dtBindResults(){
   app.querySelectorAll('#dtss [data-s]').forEach(b=>b.onclick=()=>{dtTab.sess=b.dataset.s;vDT()});
-  app.querySelectorAll('#dtrt [data-rt]').forEach(b=>b.onclick=()=>{dtTab.r=b.dataset.rt;vDT()});
+  app.querySelectorAll('#dtrt [data-rt]').forEach(b=>b.onclick=()=>{dtTab.r=b.dataset.rt;dtTab.ptLast=null;vDT()});ptBind();
   app.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const id=b.dataset.del;if(dtTab.del!==id){dtTab.del=id;vDT();return}gone('d',id);DT.sessions=DT.sessions.filter(s=>s.id!==id);dtTab.del=null;if(dtTab.sess===id)dtTab.sess='all';dtSave();vDT()});
+}
+
+/* ---------- putting test ---------- */
+const PTK='sgtracker.pt.v1';let PTD={sessions:[]};try{const x=JSON.parse(localStorage.getItem(PTK)||'null');if(x&&Array.isArray(x.sessions))PTD=x}catch(e){}
+function ptSave0(){try{localStorage.setItem(PTK,JSON.stringify(PTD))}catch(e){}}
+function ptSave(){ptSave0();schedSync()}
+// share of first putts by length (approximate tour mix across all holes, greens hit and chips)
+const PT_BINS=[[2,3,10],[3,5,8],[5,10,17],[10,15,13],[15,20,11],[20,25,9],[25,30,8],[30,40,11],[40,50,7],[50,60,4],[60,80,2]];
+function ptLen(){let t=Math.random()*PT_BINS.reduce((a,b)=>a+b[2],0);for(const[a,b,w] of PT_BINS){if((t-=w)<=0)return Math.max(2,Math.round(a+Math.random()*(b-a)))}return 20}
+const ptE=ft=>E('green',ft/3);
+const ptHoleSG=h=>ptE(h.ft0)-h.putts.length;
+const ptSG=s=>s.holes.filter(h=>h.holed).reduce((a,h)=>a+ptHoleSG(h),0);
+let PG=null;const PTS2={stage:'read',dir:null,page:0};
+function ptNewHole(){PG.holes.push({ft0:ptLen(),putts:[{ft:null,brk:[]}],holed:false});PG.holes.at(-1).putts[0].ft=PG.holes.at(-1).ft0;PG.phase='intro';PTS2.stage='read';PTS2.dir=null;PTS2.page=0}
+function ptStore(){if(!PG)return;const done=PG.holes.filter(h=>h.holed);if(!done.length)return;const rec={id:PG.id,date:PG.date,holes:done};
+  const i=PTD.sessions.findIndex(s=>s.id===PG.id);if(i>=0)PTD.sessions[i]=rec;else PTD.sessions.unshift(rec);ptSave()}
+function vPTPlay(){
+  if(!PG)return go('dt');
+  const h=PG.holes.at(-1),p=h.putts.at(-1),k=h.putts.length,intro=PG.phase==='intro',hn=PG.holes.length;
+  const sg=PG.holes.filter(x=>x.holed).reduce((a,x)=>a+ptHoleSG(x),0);
+  app.innerHTML=`<div class="play dtp ptp"><div class="dtmain">
+    <div class="dthd ${intro?'intro':'up'}" id="dthd"><div class="dtt">${h.ft0}</div><div class="dtsub">ft · hole ${hn}</div><div class="dtro">${k>1?`Putt ${k} · ${p.ft} ft`:''}</div></div>
+    <div class="dtin ${intro?'hid':''}"><div id="putt"></div></div></div>
+    <div class="bar"><div class="br2"><button id="dtLeave">Leave game</button><span class="dtn">Hole ${hn}/18<small>SG ${f2(sg)}</small></span><button id="ptUn" ${k>1||hn>1?'':'disabled'}>Undo</button></div></div>
+    <div class="dtm" id="dtm" hidden><div class="dtmc"><b>Finish session?</b><p>${hn-1} hole${hn===2?'':'s'} finished. Unfinished sessions are saved but don't count toward 18-hole scores.</p><div class="row"><button id="dtNo">No</button><button id="dtYes" class="pri">Yes</button></div></div></div></div>`;
+  const reveal=()=>{PG.phase='input';$('#dthd').classList.replace('intro','up');$('.dtin').classList.remove('hid')};
+  clearTimeout(dtTimer);if(intro){dtTimer=setTimeout(reveal,2000);$('#dthd').onclick=()=>{clearTimeout(dtTimer);reveal()}}
+  ptPanel();
+  $('#dtLeave').onclick=()=>{$('#dtm').hidden=false};$('#dtNo').onclick=()=>{$('#dtm').hidden=true};
+  $('#dtYes').onclick=()=>{clearTimeout(dtTimer);ptStore();PG=null;dtTab.t='res';dtTab.r='putt';go('dt')};
+  $('#ptUn').onclick=()=>{if(h.putts.length>1){h.putts.pop();const q=h.putts.at(-1);q.miss=null;q.leave=null}
+    else if(PG.holes.length>1){PG.holes.pop();const ph=PG.holes.at(-1);ph.holed=false;const q=ph.putts.at(-1);q.made=false;PG.phase='input';ptStore()}
+    PTS2.stage='read';PTS2.dir=null;PTS2.page=0;vPTPlay()};
+}
+function ptPanel(){
+  const el=$('#putt');if(!el)return;const h=PG.holes.at(-1),p=h.putts.at(-1),b=p.brk||[];
+  const grid=kind=>`<div class="cmp" role="group" aria-label="${kind==='b'?'Slope and break':'Miss direction'}">${DIRS.map(d=>{
+    if(kind==='m'&&d==='c')return'<span></span>';const sel=kind==='b'?b.indexOf(d):(PTS2.dir===d?0:-1);
+    return`<button data-${kind}="${d}" class="${sel>=0?'on':''}" aria-label="${kind==='b'?BRKN[d]:MISSN[d]}" aria-pressed="${sel>=0}">${ARW[d]}${kind==='b'&&sel>=0&&b.length>1?`<sup>${sel+1}</sup>`:''}</button>`}).join('')}</div>`;
+  let body;
+  if(PTS2.stage==='read')body=`<div class="prow"><div class="pcol"><div class="pl">Slope and break</div>${grid('b')}<div class="leg">↑ downhill · ↓ uphill · ← → break</div></div>
+    <div class="mm"><button class="mk" id="pmk">Make</button><button class="ms" id="pms">Miss</button></div></div>`;
+  else{const st=PTS2.page*10;
+    body=`<div class="prow"><div class="pcol"><div class="pl">Where did it miss?</div>${grid('m')}<div class="leg">↑ long · ↓ short · ← → left/right</div></div><div class="mm"><button id="pbk">Back</button></div></div>
+    <div class="pl">${PTS2.dir?'How far did it finish from the hole? (ft)':'Pick a direction, then the distance left (ft)'}</div>
+    <div class="lv">${PTS2.page>0?'<button id="ppv" aria-label="Shorter distances">‹</button>':''}${Array.from({length:10},(_,j)=>`<button data-ft="${st+j+1}" ${PTS2.dir?'':'disabled'}>${st+j+1}</button>`).join('')}${PTS2.page<4?'<button id="pnx" aria-label="Longer distances">+10</button>':''}</div>`}
+  el.innerHTML=`<div class="ps"><div class="ph"><b>Putt ${h.putts.length} · ${p.ft} ft</b></div>${b.length?`<div class="bl">${esc(brkLabel(b))}</div>`:''}${body}</div>`;
+  el.querySelectorAll('[data-b]').forEach(x=>x.onclick=()=>{const d=x.dataset.b;let a=(p.brk||[]).slice();
+    if(d==='c')a=a[0]==='c'?[]:['c'];else{a=a.filter(y=>y!=='c');const k=a.indexOf(d);if(k>=0)a.splice(k,1);else if(a.length<3)a.push(d)}p.brk=a;ptPanel()});
+  el.querySelectorAll('[data-m]').forEach(x=>x.onclick=()=>{PTS2.dir=x.dataset.m;ptPanel()});
+  const q=id=>el.querySelector(id);
+  if(q('#pmk'))q('#pmk').onclick=()=>{p.made=true;h.holed=true;ptStore();
+    if(PG.holes.length>=18){clearTimeout(dtTimer);const id=PG.id;PG=null;dtTab.t='res';dtTab.r='putt';dtTab.ptLast=id;go('dt');return}
+    ptNewHole();vPTPlay()};
+  if(q('#pms'))q('#pms').onclick=()=>{PTS2.stage='miss';ptPanel()};
+  if(q('#pbk'))q('#pbk').onclick=()=>{PTS2.stage='read';PTS2.dir=null;ptPanel()};
+  if(q('#ppv'))q('#ppv').onclick=()=>{PTS2.page--;ptPanel()};
+  if(q('#pnx'))q('#pnx').onclick=()=>{PTS2.page++;ptPanel()};
+  el.querySelectorAll('[data-ft]').forEach(x=>x.onclick=()=>{if(!PTS2.dir)return;const f=+x.dataset.ft;p.miss=PTS2.dir;p.leave=f;h.putts.push({ft:f,brk:[]});PTS2.stage='read';PTS2.dir=null;PTS2.page=0;vPTPlay()});
+}
+const PTRB=[[0,3],[3,5],[5,10],[10,15],[15,20],[20,30],[30,50],[50,99]];
+function puttTab(){
+  const ss=PTD.sessions;let o='<h3>Putting test</h3>';
+  o+=`<button class="pri dtgo" id="ptStart">Start 18-hole putting test</button>`;
+  if(!ss.length)return o+'<p class="note">No putting sessions yet. Each test is 18 holes with realistic first-putt lengths, and your score is strokes gained against the tour.</p>';
+  const full=ss.filter(s=>s.holes.length>=18),last=ss.find(s=>s.id===dtTab.ptLast);
+  if(last){const t=ptSG(last);o+=`<div class="card wtres"><small>${last.holes.length>=18?'18-hole score':'Session score'}</small><b class="${cls(t)}">${f2(t)}</b><span>${last.holes.reduce((a,h)=>a+h.putts.length,0)} putts over ${last.holes.length} holes</span></div>`}
+  const holes=ss.flatMap(s=>s.holes),putts=holes.flatMap(h=>h.putts.map((p,i)=>({...p,made:i===h.putts.length-1})));
+  const sg=holes.reduce((a,h)=>a+ptHoleSG(h),0),np=putts.length;
+  o+=tiles([['Holes',String(holes.length)],['SG per 18 holes',f2(sg/holes.length*18),cls(sg)],['Putts per hole',(np/holes.length).toFixed(2)],['3-putts or worse',pct(holes.filter(h=>h.putts.length>=3).length,holes.length)],['Avg first putt',Math.round(avg(holes.map(h=>h.ft0)))+' ft'],['18-hole tests',String(full.length)]]);
+  if(full.length){const sc=full.slice().reverse().map(ptSG),W=300,Hh=120,mn=Math.min(0,...sc)-0.5,mx=Math.max(0,...sc)+0.5,X=i=>sc.length<2?W/2:10+i*(W-20)/(sc.length-1),Y=v=>Hh-10-(v-mn)/(mx-mn)*(Hh-20);
+    o+=`<h3>18-hole scores</h3><div class="figw"><svg viewBox="0 0 ${W} ${Hh}" class="fig" role="img" aria-label="Putting test strokes gained over time"><line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="#0e1a1333" stroke-dasharray="3 3"/><text x="4" y="${Y(0)-4}" class="lab2">Tour average</text><polyline points="${sc.map((v,i)=>X(i)+','+Y(v)).join(' ')}" fill="none" stroke="var(--deep)" stroke-width="2"/>${sc.map((v,i)=>`<circle cx="${X(i)}" cy="${Y(v)}" r="3.5" fill="var(--deep)"/>`).join('')}</svg></div>`}
+  const TM=[[1,1],[2,.99],[3,.96],[4,.88],[5,.77],[6,.66],[7,.58],[8,.5],[9,.45],[10,.4],[15,.23],[20,.15],[25,.1],[30,.07],[40,.04],[50,.03],[60,.02],[90,.01]],tourMake=ft=>interp(TM,ft);
+  o+=`<h3>By length</h3><div class="scroll"><table><thead><tr><th>Feet</th><th>Putts</th><th>Made</th><th>Tour (approx)</th><th>SG/putt</th><th>Avg leave</th><th>3-putts</th></tr></thead><tbody>${PTRB.map(([a,b])=>{
+    const w=putts.filter(p=>p.ft>a&&p.ft<=b);if(!w.length)return'';const m=w.filter(p=>p.made).length,g=w.map(p=>ptE(p.ft)-(p.made?0:ptE(p.leave))-1),lv=w.filter(p=>!p.made).map(p=>p.leave);
+    const hs=holes.filter(h=>h.ft0>a&&h.ft0<=b);
+    return`<tr><td>${b>=99?a+'+':a+'–'+b}</td><td>${w.length}</td><td>${pct(m,w.length)}</td><td>${Math.round(avg(w.map(p=>tourMake(p.ft)))*100)}%</td><td class="${cls(avg(g))}">${f2(avg(g))}</td><td>${lv.length?n1(avg(lv))+' ft':'–'}</td><td>${hs.length?pct(hs.filter(h=>h.putts.length>=3).length,hs.length):'–'}</td></tr>`}).join('')}</tbody></table></div>`;
+  const ms=putts.filter(p=>!p.made&&p.miss);
+  if(ms.length){const c=d=>ms.filter(p=>p.miss.includes(d)).length;
+    o+=`<h3>Misses</h3>`+tiles([['Short',pct(c('d'),ms.length)],['Long',pct(c('u'),ms.length)],['Left',pct(ms.filter(p=>/l$|^l/.test(p.miss)).length,ms.length)],['Right',pct(ms.filter(p=>/r$|^r/.test(p.miss)).length,ms.length)]]);
+    const sl=[['Uphill',p=>p.brk&&p.brk.some(x=>x[0]==='d')],['Downhill',p=>p.brk&&p.brk.some(x=>x[0]==='u')],['Breaks left',p=>p.brk&&p.brk.some(x=>x.includes('l'))],['Breaks right',p=>p.brk&&p.brk.some(x=>x.includes('r'))],['Flat',p=>p.brk&&p.brk[0]==='c']];
+    const rows=sl.map(([n,f])=>{const w=putts.filter(f).filter(p=>p.ft<=20);if(w.length<3)return'';const g=w.map(p=>ptE(p.ft)-(p.made?0:ptE(p.leave))-1);return`<tr><td>${n}</td><td>${w.length}</td><td>${pct(w.filter(p=>p.made).length,w.length)}</td><td class="${cls(avg(g))}">${f2(avg(g))}</td></tr>`}).join('');
+    if(rows)o+=`<h3>By slope (20 ft and in)</h3><table><thead><tr><th>Slope</th><th>Putts</th><th>Made</th><th>SG/putt</th></tr></thead><tbody>${rows}</tbody></table>`}
+  o+=`<p class="note">First-putt lengths follow an approximate tour mix, from short tap-ins to 60-footers. Strokes gained for each hole = tour expected putts from the first-putt length minus the putts you took. Tour make rates are approximate PGA Tour averages.</p>
+  <h3>Sessions</h3>${ss.map(s=>`<div class="dtsr"><span>${esc(s.date)} · ${s.holes.length} holes · <b class="${cls(ptSG(s))}">${f2(ptSG(s))}</b></span><button data-pdel="${esc(s.id)}">${dtTab.del===s.id?'Tap again to delete':'Delete'}</button></div>`).join('')}`;
+  return o}
+function ptBind(){
+  if($('#ptStart'))$('#ptStart').onclick=()=>{PG={id:uid(),date:today(),holes:[]};dtTab.ptLast=null;ptNewHole();go('ptplay')};
+  app.querySelectorAll('[data-pdel]').forEach(b=>b.onclick=()=>{const id=b.dataset.pdel;if(dtTab.del!==id){dtTab.del=id;vDT();return}gone('p',id);PTD.sessions=PTD.sessions.filter(s=>s.id!==id);dtTab.del=null;ptSave();vDT()});
 }
 
 /* ---------- wedge analysis (shared) ---------- */
@@ -1610,15 +1703,15 @@ function hpGPaint(){
 /* ---------- backup & cloud sync ---------- */
 const BKK='sgtracker.bk',GONEK='sgtracker.gone';
 let BK={};try{BK=JSON.parse(localStorage.getItem(BKK)||'{}')||{}}catch(e){BK={}}
-let GONE={r:{},d:{},w:{}};try{const g=JSON.parse(localStorage.getItem(GONEK)||'null');if(g&&g.r&&g.d)GONE={w:{},...g}}catch(e){}
+let GONE={r:{},d:{},w:{},p:{}};try{const g=JSON.parse(localStorage.getItem(GONEK)||'null');if(g&&g.r&&g.d)GONE={w:{},p:{},...g}}catch(e){}
 const bkSave=()=>{try{localStorage.setItem(BKK,JSON.stringify(BK))}catch(e){}};
 function gone(kind,id){GONE[kind][id]=Date.now();try{localStorage.setItem(GONEK,JSON.stringify(GONE))}catch(e){}schedSync()}
 function snapshot(){let theme=null;try{theme=localStorage.getItem('sgtracker.theme')}catch(e){}
-  return{app:'sg-tracker',v:1,at:new Date().toISOString(),rounds,dt:DT,wt:WT,gone:GONE,prefs:{theme}}}
+  return{app:'sg-tracker',v:1,at:new Date().toISOString(),rounds,dt:DT,wt:WT,pt:PTD,gone:GONE,prefs:{theme}}}
 function mergeIn(sn){
   if(!sn||sn.app!=='sg-tracker')throw new Error('That file is not an SG tracker backup.');
   const g=sn.gone||{r:{},d:{}};let nR=0,nD=0;
-  for(const k of ['r','d','w'])for(const[id,t] of Object.entries(g[k]||{}))if(!GONE[k][id]||GONE[k][id]<t)GONE[k][id]=t;
+  for(const k of ['r','d','w','p'])for(const[id,t] of Object.entries(g[k]||{}))if(!GONE[k][id]||GONE[k][id]<t)GONE[k][id]=t;
   const map=new Map(rounds.map(r=>[r.id,r]));
   for(const rr of (sn.rounds||[])){if(!rr||!rr.id||!Array.isArray(rr.holes))continue;const l=map.get(rr.id);if(!l){map.set(rr.id,rr);nR++}else if((rr.upd||0)>(l.upd||0))map.set(rr.id,rr)}
   rounds=[...map.values()].filter(r=>!(GONE.r[r.id]&&GONE.r[r.id]>=(r.upd||0))).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.upd||0)-(a.upd||0));
@@ -1628,8 +1721,10 @@ function mergeIn(sn){
   DT.sessions=DT.sessions.filter(s=>!GONE.d[s.id]).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
   if(sn.wt&&Array.isArray(sn.wt.sessions)){const have=new Set(WT.sessions.map(s=>s.id));for(const s of sn.wt.sessions)if(s&&s.id&&!have.has(s.id)){WT.sessions.push(s);nD++}}
   WT.sessions=WT.sessions.filter(s=>!GONE.w[s.id]).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  if(sn.pt&&Array.isArray(sn.pt.sessions)){const have=new Map(PTD.sessions.map(s=>[s.id,s]));for(const s of sn.pt.sessions){if(!s||!s.id)continue;const l=have.get(s.id);if(!l){PTD.sessions.push(s);nD++}else if((s.holes||[]).length>l.holes.length)Object.assign(l,s)}}
+  PTD.sessions=PTD.sessions.filter(s=>!GONE.p[s.id]).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   try{localStorage.setItem(GONEK,JSON.stringify(GONE))}catch(e){}
-  lsSave0();dtSave0();wtSave0();return{nR,nD}}
+  lsSave0();dtSave0();wtSave0();ptSave0();return{nR,nD}}
 function bkExport(){
   const blob=new Blob([JSON.stringify(snapshot())],{type:'application/json'}),a=document.createElement('a');
   a.href=URL.createObjectURL(blob);a.download=`SG tracker backup ${new Date().toISOString().slice(0,10)}.json`;document.body.appendChild(a);a.click();
@@ -1648,7 +1743,7 @@ async function cloudSync(manual){
     let changed=false;
     if(BK.gist){const g=await gh('/gists/'+BK.gist),f=g.files&&g.files[GFILE];
       if(f){let txt=f.content;if(f.truncated)txt=await (await fetch(f.raw_url)).text();
-        const sig=()=>JSON.stringify([rounds.map(r=>[r.id,r.upd]),DT.sessions.length,WT.sessions.length]),before=sig();mergeIn(JSON.parse(txt));changed=before!==sig()}}
+        const sig=()=>JSON.stringify([rounds.map(r=>[r.id,r.upd]),DT.sessions.length,WT.sessions.length,PTD.sessions.map(s=>s.holes.length)]),before=sig();mergeIn(JSON.parse(txt));changed=before!==sig()}}
     const body=JSON.stringify({description:GDESC,files:{[GFILE]:{content:JSON.stringify(snapshot())}}});
     if(BK.gist)await gh('/gists/'+BK.gist,{method:'PATCH',body});else{const g=await gh('/gists',{method:'POST',body:JSON.stringify({...JSON.parse(body),public:false})});BK.gist=g.id}
     BK.cloud=Date.now();BK.err=null;bkSave();
@@ -1660,7 +1755,7 @@ const ago=t=>{if(!t)return'never';const m=Math.round((Date.now()-t)/60000);retur
 function bkLine(){return BK.tok?(BK.err?`Cloud sync problem: ${esc(BK.err)}`:`Cloud backup: ${ago(BK.cloud)}`):`Only on this device · last file backup ${ago(BK.file)}`}
 function bkStatus(t){const el=$('#bkst');if(el)el.innerHTML=t?esc(t):bkLine();const c=$('#bkcard small');if(c)c.innerHTML=t?esc(t):bkLine()}
 function vBackup(){
-  const n=rounds.length,ns=DT.sessions.length+WT.sessions.length,std=!!(window.navigator.standalone||matchMedia('(display-mode: standalone)').matches);
+  const n=rounds.length,ns=DT.sessions.length+WT.sessions.length+PTD.sessions.length,std=!!(window.navigator.standalone||matchMedia('(display-mode: standalone)').matches);
   app.innerHTML=`<div class="wrap"><h2>Backup &amp; sync</h2>
   <p class="note">This device has ${n} round${n===1?'':'s'} and ${ns} testing session${ns===1?'':'s'}. They're stored in this browser only, unless you back them up.</p>
   ${std?'':`<div class="card"><b>Add SG tracker to your Home Screen</b><p class="note">Safari can delete a website's saved data after about 7 days without a visit. Apps on the Home Screen are exempt. In Safari tap Share, then Add to Home Screen, and open it from there. The Home Screen app has its own storage, so turn on cloud sync (or download a backup) here first, then sync or restore inside the app.</p></div>`}
