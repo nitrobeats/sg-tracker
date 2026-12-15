@@ -124,7 +124,8 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .pli small{color:var(--mute)}
 .plbest{all:unset;cursor:pointer}
 .plaim{font-weight:700;color:var(--deep)}
-.plrow{display:flex;gap:6px;align-items:flex-end;justify-content:space-between}.plrow .plc{flex:1;min-width:0}
+.plrow{display:flex}.plrow .plc{flex:1;min-width:0}.plrow:empty{display:none}
+.plsm{width:36px;height:36px;min-height:0;border-radius:12px;padding:0;display:grid;place-items:center;font-size:17px;font-weight:700;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 6px #0002}
 .plmore{flex:none;width:44px;height:44px;border-radius:14px;padding:0;font-size:20px;font-weight:700;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 6px #0002}
 .pladj{position:absolute;left:10px;top:64px;z-index:6;width:52px;display:grid;justify-items:center;gap:6px;padding:8px 0;border-radius:16px;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 8px #0002}
 .pladj b{font-size:14px;cursor:pointer}.pladj small{font-size:10px;color:var(--mute)}
@@ -1935,6 +1936,18 @@ function hpLayer(h,k){
   if(a){const D=dist(a.t,a.st),ang=Math.atan2(a.t.x-a.st.x,a.t.y-a.st.y)*180/Math.PI,sl=a.c.lat*D,sd=a.c.lon*D;
     o+=`<g transform="translate(${a.t.x} ${-a.t.y}) rotate(${ang.toFixed(1)})"><ellipse rx="${sl}" ry="${sd}" fill="none" stroke="#fff" stroke-width="${1.6*k}"/><ellipse rx="${2*sl}" ry="${2*sd}" fill="none" stroke="#fff" stroke-width="${1.2*k}" stroke-dasharray="${4*k} ${3*k}"/></g>`}
   return o}
+// frame the ball, the pin, the best aim, your target and the useful part of the heat map
+function planFit(h){const r=HP.res;if(!r||!r.best)return;const st=h.shots[r.ti],a=hpAim(h),P=[st,h.pin,r.tee?(r.clubs[HP.club]||r.best):r.best];if(a)P.push(a.t);
+  const best=(r.tee?(r.clubs[HP.club]||r.best):r.best).sg;r.cells.forEach(c=>{if((!r.tee||c.c===HP.club)&&c.sg-best>-0.25)P.push(c)});
+  const pi=$('#plinfo'),mw=$('#mw').getBoundingClientRect(),TP=80,BP=Math.max(60,pi?mw.bottom-pi.getBoundingClientRect().top+16:60),SP=30;
+  const xs=P.map(p=>p.x),ys=P.map(p=>p.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  if(useG(h)){if(!GM)return;
+    if(gRot()){const div=$('#gmap'),cw=div.clientWidth,ch=div.clientHeight,cl=Math.cos(toLL(h,h.pin).lat*Math.PI/180);
+      const z=Math.max(14,Math.min(21,Math.min(Math.log2(156543.03*cl*(cw-2*SP)/Math.max(1,(x1-x0)*0.9144)),Math.log2(156543.03*cl*(ch-TP-BP)/Math.max(1,(y1-y0)*0.9144)))));
+      const ypx=156543.03*cl/2**z/0.9144;GM.map.moveCamera({center:toLL(h,{x:(x0+x1)/2,y:(y0+y1)/2+(TP-BP)/2*ypx}),zoom:z,heading:holeBrg(h),tilt:0});return}
+    const b=new google.maps.LatLngBounds();P.forEach(p=>b.extend(toLL(h,p)));GM.map.fitBounds(b,{top:TP,bottom:BP,left:SP,right:SP});return}
+  const svg=$('#map'),cw=svg.clientWidth,ch=svg.clientHeight,sc=Math.min((cw-2*SP)/Math.max(10,x1-x0),(ch-TP-BP)/Math.max(10,y1-y0)),w=cw/sc,hh=ch/sc,cy=(y0+y1)/2+(TP-BP)/2/sc;
+  VB={x:(x0+x1)/2-w/2,y:-(cy+hh/2),w,h:hh,k:w/cw};S.zoomV=VB;S.zoomOn=null;drawMap()}
 function hpInfo(h){
   let el=$('#plinfo');const mw=$('#mw');if(!mw)return;
   if(!S.plan){if(el)el.remove();hpSlider(h,false);return}
@@ -1944,8 +1957,9 @@ function hpInfo(h){
   else if(!r||r.busy||r.ti!==ti||!h.shots[r.ti])html=`<div class="pli"><span>${HP.info||'Calculating…'}</span></div>`;
   else if(!r.best)html=`<div class="pli"><span>No clear chip-out found from here. Check the lie, or move the ball.</span></div>`;
   else{const a=hpAim(h),best=r.tee?(r.clubs[HP.club]||r.best):r.best,lm=r.tee||r.rec?null:LIEM[lieKey(h.shots[r.ti])],B=bag();
-    const more=`<button class="plmore" id="plopen" aria-label="Show plan details" aria-expanded="${!!HP.open}">${HP.open?'✕':'⋯'}</button>`;
-    html+=`<div class="plrow">${r.tee?`<div class="plc">${teeClubs(B).filter(c=>r.clubs[c.c]).map(c=>`<button data-pc="${c.c}" class="${HP.club===c.c?'on':''}"><b>${esc(c.c)}</b><small>${f2(r.clubs[c.c].sg)}</small></button>`).join('')}</div>`:'<span></span>'}${more}</div>`;
+    const more=`<button class="plsm" id="plopen" aria-label="Show plan details" aria-expanded="${!!HP.open}">${HP.open?'✕':'⋯'}</button>`;
+    html+=`<button class="plsm" id="plfit" aria-label="Fit the plan on screen"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button>`;
+    html+=`<div class="plrow">${r.tee?`<div class="plc">${teeClubs(B).filter(c=>r.clubs[c.c]).map(c=>`<button data-pc="${c.c}" class="${HP.club===c.c?'on':''}"><b>${esc(c.c)}</b><small>${f2(r.clubs[c.c].sg)}</small></button>`).join('')}</div>`:''}</div>${more}`;
     // the best spot is a smoothed value; a target scored a hair above it is the same aim
     if(a&&!a.bad){const bs=(r.tee?(r.clubs[HP.club]||r.best):r.best).sg;if(a.sg>bs&&a.sg-bs<0.03)a.sg=bs}
     const srcB=hasMine()?`<button class="plbest" id="plsrc"><small>Pattern: <b>${PL.src==='mine'?'My testing':'Demo player'}</b> · switch</small></button>`:'<small>Pattern: Demo player (play Dispersion testing to use yours)</small>';
@@ -1954,6 +1968,7 @@ function hpInfo(h){
       ${a&&a.bad?`<span>Your target: <small>${a.bad}. Tap Aim here or drag it to a chip-out.</small></span>`:a?`<span>Your target: <b class="${cls(a.sg)}">${f2(a.sg)}</b>${Math.abs(a.sg-best.sg)>0.005?` <small>(${f2(a.sg-best.sg)} vs best${r.tee?' with this club':''})</small>`:' <small>(best)</small>'}<br><small>${aimTxt(h,r,a.t)}${a.capped?' (beyond your longest shot)':''}</small></span>`:''}</div>`}
   el.innerHTML=html;
   const po=$('#plopen');if(po)po.onclick=()=>{HP.open=!HP.open;hpInfo(h)};
+  const pf=$('#plfit');if(pf)pf.onclick=()=>planFit(h);
   const ps=$('#plsrc');if(ps)ps.onclick=()=>{PL.src=PL.src==='mine'?'demo':'mine';HP.key=null;drawMap()};
   el.querySelectorAll('[data-pc]').forEach(b=>b.onclick=()=>{HP.club=b.dataset.pc;HP.picked=true;drawMap()});
   const g=$('#plgo');if(g)g.onclick=()=>{const c=r.tee?(r.clubs[HP.club]||r.best):r.best,s=h.shots[r.ti];s.tgt={x:c.x,y:c.y};persist(R());drawMap()};
