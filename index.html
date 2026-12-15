@@ -675,7 +675,9 @@ function zoomAtFinger(e,W,pt){
 function mapRect(){return(useG(H())?$('#gmap'):$('#map')).getBoundingClientRect()}
 function zoomCenter(W,pt){
   if(useG(H())){if(!GM)return;const ll=toLL(H(),pt),cw=$('#gmap').clientWidth,cl=Math.cos(ll.lat*Math.PI/180);
-    GM.map.setZoom(Math.max(15,Math.min(21,Math.round(Math.log2(156543.03*cl*cw/(W*0.9144))))));GM.map.setCenter(ll);return}
+    const z=Math.max(15,Math.min(21,Math.round(Math.log2(156543.03*cl*cw/(W*0.9144)))));
+    if(gRot()){GM.map.moveCamera({zoom:z,center:ll,heading:holeBrg(H()),tilt:0});return}
+    GM.map.setZoom(z);GM.map.setCenter(ll);return}
   const rc=mapRect(),k=W/rc.width;VB={x:pt.x-W/2,y:-pt.y-rc.height*k/2,w:W,h:rc.height*k,k};if(!drag)S.zoomV=VB;drawMap();
 }
 function panView(dx,dy){if(useG(H())){GM&&GM.map.panBy(dx,dy);return}VB={...VB,x:VB.x+dx*VB.k,y:VB.y+dy*VB.k};drawMap()}
@@ -937,10 +939,23 @@ function zoomGAt(W,pt){
   const div=$('#gmap'),cw=div.clientWidth,ch=div.clientHeight,cl=Math.cos(ll.lat*Math.PI/180);
   const z=Math.max(15,Math.min(21,Math.round(Math.log2(156543.03*cl*cw/(W*0.9144))))),mpp=156543.03*cl/2**z;
   const dx=(cw/2-px.x)*mpp,dy=(ch/2-px.y)*mpp;
+  if(gRot()){GM.map.moveCamera({zoom:z,center:toLL(h,{x:pt.x+dx/0.9144,y:pt.y-dy/0.9144}),heading:holeBrg(h),tilt:0});return}
   GM.map.setZoom(z);GM.map.setCenter({lat:ll.lat-dy/110574,lng:ll.lng+dx/(111320*cl)});
 }
+function gRot(){return!!(GM&&GM.map.getRenderingType&&google.maps.RenderingType&&GM.map.getRenderingType()===google.maps.RenderingType.VECTOR)}
 function fitG(){
-  const h=H(),b=new google.maps.LatLngBounds();
+  const h=H();
+  if(gRot()){
+    // vector map: turn the map so the tee is at the bottom and the green at the top, then frame the hole in its own frame
+    const div=$('#gmap'),cw=div.clientWidth,ch=div.clientHeight;let P;
+    if(S.mode==='green'){P=[{x:h.pin.x-22,y:h.pin.y-22},{x:h.pin.x+22,y:h.pin.y+22}];if(puttingOn(h))P.push({x:h.pin.x,y:h.pin.y-40})}
+    else{P=fieldPts(h).slice();P.push({x:P[0].x,y:P[0].y-14})}
+    const xs=P.map(p=>p.x),ys=P.map(p=>p.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+    const cl=Math.cos(toLL(h,h.pin).lat*Math.PI/180),TP=100,BP=50;
+    const zw=Math.log2(156543.03*cl*(cw-48)/Math.max(1,(x1-x0)*0.9144)),zh=Math.log2(156543.03*cl*(ch-TP-BP)/Math.max(1,(y1-y0)*0.9144)),z=Math.max(14,Math.min(21,Math.min(zw,zh)));
+    const ypx=156543.03*cl/2**z/0.9144,c=toLL(h,{x:(x0+x1)/2,y:(y0+y1)/2+(TP-BP)/2*ypx});
+    GM.map.moveCamera({center:c,zoom:z,heading:holeBrg(h),tilt:0});return}
+  const b=new google.maps.LatLngBounds();
   if(S.mode==='green'){[[-22,-22],[22,22]].forEach(([dx,dy])=>b.extend(toLL(h,{x:h.pin.x+dx,y:h.pin.y+dy})));if(puttingOn(h))b.extend(toLL(h,{x:h.pin.x,y:h.pin.y-40}))}
   else{const P=fieldPts(h),bl=P[0];P.forEach(p=>b.extend(toLL(h,p)));b.extend(toLL(h,{x:bl.x,y:bl.y-14}))}
   GM.map.fitBounds(b,{top:60,bottom:70,left:24,right:24});
@@ -965,8 +980,12 @@ function posHM(){if(!GM||!GM.ov.getProjection())return;const pr=GM.ov.getProject
 function drawMapG(){
   const h=H(),div=$('#gmap');if(!div)return;
   if(!GM||GM.div!==div){
-    const map=new google.maps.Map(div,{mapTypeId:'satellite',tilt:0,disableDefaultUI:true,zoomControl:true,gestureHandling:'greedy',clickableIcons:false,keyboardShortcuts:false});
+    const RT=google.maps.RenderingType;
+    const map=new google.maps.Map(div,{mapTypeId:'satellite',tilt:0,heading:holeBrg(h),disableDefaultUI:true,zoomControl:true,gestureHandling:'greedy',clickableIcons:false,keyboardShortcuts:false,
+      ...(RT?{renderingType:RT.VECTOR,headingInteractionEnabled:false,tiltInteractionEnabled:false}:{})});
     GM={div,map,fit:true};
+    // the rendering type is settled after start-up; refit once it is known so the hole can be turned tee-to-green
+    map.addListener('renderingtype_changed',()=>{if(!drag){fitG();if(S.pane==='wind')renderRail()}});
     GM.path=new google.maps.Polyline({map,strokeOpacity:0,icons:[{icon:{path:'M 0,-1 0,1',strokeOpacity:1,strokeColor:'#fff',scale:2},offset:'0',repeat:'9px'}]});
     GM.aim=new google.maps.Polyline({map,strokeColor:'#ffe066',strokeOpacity:.9,strokeWeight:2});
     GM.tl=new google.maps.Polyline({map,strokeColor:'#ff4fd8',strokeOpacity:1,strokeWeight:3});
@@ -980,7 +999,7 @@ function drawMapG(){
     map.addListener('click',e=>{const h=H();if(h.holed||drag)return;const p=fromLL(h,e.latLng);h.shots.push({x:p.x,y:p.y,lie:guess(p,h),pen:0});afterDrop(h.shots.length-1)});
   }
   syncHM(h);updLinesG();
-  if(GM.fit&&!drag){GM.fit=false;fitG()}
+  if(GM.fit&&!drag){GM.fit=false;fitG();requestAnimationFrame(()=>{if(gRot()&&!drag)fitG()})}
   planSync(h);
 }
 function updLinesG(){const h=H(),pts=h.shots.map(s=>toLL(h,s));
@@ -1092,7 +1111,7 @@ const LIED=[['fairway','Fairway'],['rough','Rough'],['thick','Thick rough'],['sa
 const CIRC=[['clear','Clear'],['obstructed','Obstructed'],['recovery','Recovery'],['penalty','Penalty']];
 function detIdx(h){const n=h.shots.length;if(S.sel!=null&&S.sel<n)return S.sel;return h.holed?null:n-1}
 function holeBrg(h){if(h.cid){const G=geo(h);if(G)return Math.atan2(G.sn,G.cs)*180/Math.PI}return 0}
-function screenUp(h){return useG(h)?0:holeBrg(h)}
+function screenUp(h){return useG(h)?(gRot()?holeBrg(h):0):holeBrg(h)}
 function windFor(r,i){const w=(r.winds||[]).filter(x=>x.from<=i).sort((a,b)=>b.from-a.from)[0];return w||null}
 function setWind(r,i,brg,spd){r.winds=(r.winds||[]).filter(x=>x.from!==i);r.winds.push({from:i,brg:((brg%360)+360)%360,spd})}
 function windRel(h,w){return((w.brg-holeBrg(h))%360+360)%360}
