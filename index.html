@@ -133,7 +133,7 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .plrw{width:44px;height:200px;position:relative}
 .plrw input{position:absolute;left:50%;top:50%;width:200px;height:44px;margin:0;transform:translate(-50%,-50%) rotate(-90deg);accent-color:var(--deep);touch-action:none}
 .plbest i{font-style:normal;color:var(--deep);font-weight:600;margin-left:6px}
-#mw .plinfo{top:auto;bottom:72px;right:10px}
+#mw .plinfo{top:auto;bottom:10px;left:10px;right:10px}
 .plc{display:flex;gap:6px;overflow-x:auto}
 .plc button{min-height:44px;padding:2px 10px;display:grid;line-height:1.1;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 6px #0002;flex:none}
 .plc button small{font-size:11px;font-weight:600;color:var(--mute)}.plc button.on{background:var(--deep);color:#fff}.plc button.on small{color:#fff}
@@ -669,7 +669,7 @@ function vHole(){
   app.querySelectorAll('#hz button').forEach(b=>b.onclick=()=>{const z=b.dataset.z;h[z]=h[z]===false;b.classList.toggle('on',h[z]);persist(r);drawMap()});
   }
   if($('#vs'))$('#vs').onclick=()=>{S.sat=!S.sat;try{localStorage.setItem('sgtracker.sat',S.sat?'1':'0')}catch(e){}$('#vs').classList.toggle('on',S.sat);drawMap()};
-  $('#vh').onclick=()=>setMode('hole');if($('#vp'))$('#vp').onclick=()=>{S.plan=!S.plan;$('#vp').classList.toggle('on',S.plan);drawMap()};$('#vg').onclick=()=>setMode('green');
+  $('#vh').onclick=()=>setMode('hole');if($('#vp'))$('#vp').onclick=()=>{S.plan=!S.plan;$('#vp').classList.toggle('on',S.plan);if(!S.zoomOn){S.zoomV=null;if(GM)GM.fit=true}drawMap()};$('#vg').onclick=()=>setMode('green');
   $('#shx').onclick=()=>{S.sheet=false;$('#sheet').hidden=true};
   $('#rsum').onclick=()=>go('summary');$('#exit').onclick=()=>go('rounds');if($('#edit'))$('#edit').onclick=edOn;
   $('#pbtn').onclick=()=>{PS.open=true;renderPutt();drawMap()};
@@ -730,7 +730,7 @@ function vbox(h,cw,ch){
     const P=fieldPts(h);
     const xs=P.map(p=>p.x),ys=P.map(p=>p.y);
     let x0=Math.min(...xs)-32,x1=Math.max(...xs)+32;if(x1-x0<70){const m=(x0+x1)/2;x0=m-35;x1=m+35}const y0=Math.min(...ys)-14,y1=Math.max(...ys)+26;
-    const s0=Math.min(ch/(y1-y0),cw/(x1-x0)),Y0=y0-80/s0,Y1=y1+75/s0;
+    const bp=S.plan?190:80,s0=Math.min(ch/(y1-y0),cw/(x1-x0)),Y0=y0-bp/s0,Y1=y1+75/s0;
     const s=Math.min(ch/(Y1-Y0),cw/(x1-x0));w=cw/s;hh=ch/s;cx=(x0+x1)/2;cy=(Y0+Y1)/2;
   }
   else{
@@ -1117,14 +1117,14 @@ function fitG(){
     if(S.mode==='green'){P=[{x:h.pin.x-22,y:h.pin.y-22},{x:h.pin.x+22,y:h.pin.y+22}];if(puttingOn(h))P.push({x:h.pin.x,y:h.pin.y-40})}
     else{P=fieldPts(h).slice();P.push({x:P[0].x,y:P[0].y-14})}
     const xs=P.map(p=>p.x),ys=P.map(p=>p.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
-    const cl=Math.cos(toLL(h,h.pin).lat*Math.PI/180),TP=100,BP=50;
+    const cl=Math.cos(toLL(h,h.pin).lat*Math.PI/180),TP=100,BP=S.plan&&S.mode!=='green'?180:50;
     const zw=Math.log2(156543.03*cl*(cw-48)/Math.max(1,(x1-x0)*0.9144)),zh=Math.log2(156543.03*cl*(ch-TP-BP)/Math.max(1,(y1-y0)*0.9144)),z=Math.max(14,Math.min(21,Math.min(zw,zh)));
     const ypx=156543.03*cl/2**z/0.9144,c=toLL(h,{x:(x0+x1)/2,y:(y0+y1)/2+(TP-BP)/2*ypx});
     GM.map.moveCamera({center:c,zoom:z,heading:holeBrg(h),tilt:0});return}
   const b=new google.maps.LatLngBounds();
   if(S.mode==='green'){[[-22,-22],[22,22]].forEach(([dx,dy])=>b.extend(toLL(h,{x:h.pin.x+dx,y:h.pin.y+dy})));if(puttingOn(h))b.extend(toLL(h,{x:h.pin.x,y:h.pin.y-40}))}
   else{const P=fieldPts(h),bl=P[0];P.forEach(p=>b.extend(toLL(h,p)));b.extend(toLL(h,{x:bl.x,y:bl.y-14}))}
-  GM.map.fitBounds(b,{top:60,bottom:70,left:24,right:24});
+  GM.map.fitBounds(b,{top:60,bottom:S.plan&&S.mode!=='green'?180:70,left:24,right:24});
 }
 const XHAIR='<svg width="36" height="36" viewBox="0 0 36 36"><circle cx="18" cy="18" r="9" fill="none" stroke="#ff4fd8" stroke-width="3"/><path d="M3 18h10M23 18h10M18 3v10M18 23v10" stroke="#ff4fd8" stroke-width="2.5"/></svg>';
 const FLAG='<svg width="26" height="40" viewBox="0 0 26 40"><line x1="3" y1="4" x2="3" y2="37" stroke="#fff" stroke-width="2.5"/><path d="M3 4l18 6-18 6z" fill="#e4002b"/><circle cx="3" cy="37" r="3" fill="#0e1a13"/></svg>';
