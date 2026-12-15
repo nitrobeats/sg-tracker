@@ -112,6 +112,7 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .pli{background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-radius:14px;padding:8px 12px;display:grid;gap:2px;font-size:14px;box-shadow:0 1px 8px #0002;justify-self:start}
 .pli small{color:var(--mute)}
 .plbest{all:unset;cursor:pointer}
+.plaim{font-weight:700;color:var(--deep)}
 .plbest i{font-style:normal;color:var(--deep);font-weight:600;margin-left:6px}
 #mw .plinfo{top:auto;bottom:72px;right:10px}
 .plc{display:flex;gap:6px;overflow-x:auto}
@@ -1642,12 +1643,22 @@ function hpCompute(h,ti){
     for(;i<end;i++){const p=pts[i],sg=evalAim(R,h,st,eSt,p,lieClub(p.cl,st,res.tee)),cell={x:p.x,y:p.y,c:p.cl.c,sg};res.cells.push(cell);
       if(!res.best||sg>res.best.sg)res.best=cell;const cb=res.clubs[p.cl.c];if(!cb||sg>cb.sg)res.clubs[p.cl.c]=cell}
     if(i<pts.length){HP.info=`Calculating… ${Math.round(i/pts.length*100)}%`;hpInfo(h);setTimeout(tick,0)}
-    else{res.busy=false;if(res.tee)HP.club=res.best.c;drawMap()}};
+    else{res.busy=false;if(res.tee)HP.club=res.best.c;else{
+      // the best region is flat and the simulation is noisy: aim at the centre of the near-best cells
+      const top=res.cells.filter(c=>c.sg>=res.best.sg-0.015);let W=0,cx=0,cy=0;top.forEach(c=>{const w=c.sg-res.best.sg+0.02;W+=w;cx+=c.x*w;cy+=c.y*w});
+      if(W>0){const p={x:cx/W,y:cy/W},D=dist(p,st),cl=clubFor(B,D)||{c:'L',d:D,lat:.065,lon:.05,bl:0,bd:0},sg2=evalAim(R,h,st,eSt,p,lieClub(cl,st,false));
+        if(sg2>=res.best.sg-0.01)res.best={x:p.x,y:p.y,c:cl.c,sg:Math.max(sg2,res.best.sg)}}}
+      drawMap()}};
   HP.info='Calculating…';setTimeout(tick,20);
 }
+function pinRel(h,st,p){const d=dist(st,h.pin)||1,ux=(h.pin.x-st.x)/d,uy=(h.pin.y-st.y)/d,dx=p.x-h.pin.x,dy=p.y-h.pin.y;
+  const far=Math.hypot(dx,dy)>30,u=far?'yds':'ft',k=far?1:3,lo=Math.round((dx*ux+dy*uy)*k),rt=Math.round((dx*uy-dy*ux)*k),pa=[];
+  if(Math.abs(rt)>=1)pa.push(`${Math.abs(rt)} ${u} ${rt>0?'right':'left'}`);if(Math.abs(lo)>=1)pa.push(`${Math.abs(lo)} ${u} ${lo>0?'long':'short'}`);
+  return pa.length?pa.join(', ')+' of the pin':'at the pin'}
 function hpAim(h){const r=HP.res;if(!r||r.busy||!r.best)return null;const st=h.shots[r.ti],t=tgt(h,r.ti),B=bag();
-  const c=r.tee?B.find(x=>x.c===HP.club):clubFor(B,dist(st,t))||{c:'L',d:dist(st,t),lat:.065,lon:.05};if(!c)return null;
-  let p=t;if(r.tee){const d=dist(st,t)||1;p={x:st.x+(t.x-st.x)/d*c.d,y:st.y+(t.y-st.y)/d*c.d}}
+  const Dt=dist(st,t),mx=B.reduce((a,x)=>x.d>a.d?x:a,B[0]);
+  const c=r.tee?B.find(x=>x.c===HP.club):Dt>mx.d+4?mx:clubFor(B,Dt)||{c:'L',d:Dt,lat:.065,lon:.05};if(!c)return null;
+  let p=t;if(!r.tee&&Dt>mx.d+4)p={x:st.x+(t.x-st.x)/Dt*mx.d,y:st.y+(t.y-st.y)/Dt*mx.d};if(r.tee){const d=dist(st,t)||1;p={x:st.x+(t.x-st.x)/d*c.d,y:st.y+(t.y-st.y)/d*c.d}}
   const cl=lieClub(c,st,r.tee);return{sg:evalAim(raster(h),h,st,r.eSt,p,cl),c:cl,t:p,st}}
 function hpLayer(h,k){
   const r=HP.res;if(!S.plan||!r||r.busy||!r.best||(drag&&drag.k!=='t'))return'';let o='';const best=r.best.sg;
@@ -1671,7 +1682,7 @@ function hpInfo(h){
     const cb=r.tee?r.clubs[HP.club]:best;
     const lm=r.tee?null:LIEM[lieKey(h.shots[r.ti])];
     const srcB=hasMine()?`<button class="plbest" id="plsrc"><small>Pattern: <b>${PL.src==='mine'?'My testing':'Demo player'}</b> · switch</small></button>`:'<small>Pattern: Demo player (play Dispersion testing to use yours)</small>';
-    html+=`<div class="pli">${srcB}${lm&&(lm[0]!==1||lm[1]!==1)?`<small>${esc(lieKey(h.shots[r.ti])==='thick'?'Thick rough':LN[h.shots[r.ti].lie])} lie: spread ×${lm[0]} left/right, ×${lm[1]} long/short</small>`:''}<button class="plbest" id="plgo"><b>Best: ${esc(teeName(best.c))}</b> · xSG <b class="${cls(best.sg)}">${f2(best.sg)}</b><i>Aim here ›</i></button>${a?`<span>Your target: ${esc(teeName(a.c.c))} · <b class="${cls(a.sg)}">${f2(a.sg)}</b>${Math.abs(a.sg-cb.sg)>0.005?` <small>(${f2(a.sg-cb.sg)} vs best${r.tee?' with this club':''})</small>`:' <small>(best)</small>'}</span>`:''}</div>`}
+    html+=`<div class="pli">${srcB}${lm&&(lm[0]!==1||lm[1]!==1)?`<small>${esc(lieKey(h.shots[r.ti])==='thick'?'Thick rough':LN[h.shots[r.ti].lie])} lie: spread ×${lm[0]} left/right, ×${lm[1]} long/short</small>`:''}<button class="plbest" id="plgo"><b>Best: ${esc(teeName(best.c))}</b> · xSG <b class="${cls(best.sg)}">${f2(best.sg)}</b><i>Aim here ›</i></button>${r.tee?'':`<span class="plaim">Aim ${pinRel(h,h.shots[r.ti],best)}</span>`}${a?`<span>Your target: ${esc(teeName(a.c.c))} · <b class="${cls(a.sg)}">${f2(a.sg)}</b>${Math.abs(a.sg-cb.sg)>0.005?` <small>(${f2(a.sg-cb.sg)} vs best${r.tee?' with this club':''})</small>`:' <small>(best)</small>'}${r.tee?'':`<br><small>${pinRel(h,h.shots[r.ti],a.t)}</small>`}</span>`:''}</div>`}
   el.innerHTML=html;
   el.querySelectorAll('[data-pc]').forEach(b=>b.onclick=()=>{HP.club=b.dataset.pc;const c=r.clubs[HP.club],s=h.shots[r.ti];if(c){s.tgt={x:c.x,y:c.y};persist(R())}drawMap()});
   const ps=$('#plsrc');if(ps)ps.onclick=()=>{PL.src=PL.src==='mine'?'demo':'mine';HP.key=null;drawMap()};
