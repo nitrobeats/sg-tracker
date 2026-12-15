@@ -124,6 +124,8 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .pli small{color:var(--mute)}
 .plbest{all:unset;cursor:pointer}
 .plaim{font-weight:700;color:var(--deep)}
+.plrow{display:flex;gap:6px;align-items:flex-end;justify-content:space-between}.plrow .plc{flex:1;min-width:0}
+.plmore{flex:none;width:44px;height:44px;border-radius:14px;padding:0;font-size:20px;font-weight:700;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 6px #0002}
 .pladj{position:absolute;left:10px;top:64px;z-index:6;width:52px;display:grid;justify-items:center;gap:6px;padding:8px 0;border-radius:16px;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 8px #0002}
 .pladj b{font-size:14px;cursor:pointer}.pladj small{font-size:10px;color:var(--mute)}
 .plrw{width:44px;height:200px;position:relative}
@@ -1921,10 +1923,14 @@ function hpAim(h){const r=HP.res;if(!r||r.busy||!r.best||!h.shots[r.ti]||r.ti!==
   return{sg:evalAim(raster(h),h,st,r.eSt,p,cl),c:cl,t:p,st,capped:Dt>mx}}
 function hpLayer(h,k){
   const r=HP.res;if(!S.plan||!r||r.busy||!r.best||(drag&&drag.k!=='t')||!h.shots[r.ti]||r.ti!==activeT(h))return'';let o='';const best=r.best.sg,s=r.step;
-  if(r.tee)r.cells.filter(c=>c.c===HP.club).forEach(c=>{o+=`<circle cx="${c.x}" cy="${-c.y}" r="${Math.max(1.6,3*k)}" fill="${heatCol(c.sg-best)}" opacity=".9"/>`});
+  if(r.tee){
+    // one solid arc per club, its colour shading along the arc from best (green) to worst (red)
+    const st=h.shots[r.ti],cs=r.cells.filter(c=>c.c===HP.club).map(c=>({...c,a:Math.atan2(c.x-st.x,c.y-st.y)})).sort((p,q)=>p.a-q.a);
+    o+=cs.length>1?`<polyline points="${cs.map(c=>c.x+','+(-c.y)).join(' ')}" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="${7*k}" stroke-linecap="round" stroke-linejoin="round"/>`:'';
+    for(let i=1;i<cs.length;i++){const p=cs[i-1],q=cs[i];o+=`<line x1="${p.x}" y1="${-p.y}" x2="${q.x}" y2="${-q.y}" stroke="${heatCol((p.sg+q.sg)/2-best)}" stroke-width="${4.5*k}" stroke-linecap="round"/>`}}
   else r.cells.forEach(c=>{const d=c.sg-best;if(d<-0.45)return;o+=`<rect x="${c.x-s/2}" y="${-c.y-s/2}" width="${s+.05}" height="${s+.05}" fill="${heatCol(d)}" opacity="${(0.65*(1+d/0.45)).toFixed(2)}"/>`});
   const b=r.tee?(r.clubs[HP.club]||r.best):r.best;
-  o+=`<path d="M${b.x} ${-b.y-9*k}l${2.6*k} ${5.6*k}l${6*k} ${.6*k}l${-4.5*k} ${4*k}l${1.4*k} ${6*k}l${-5.5*k} ${-3.2*k}l${-5.5*k} ${3.2*k}l${1.4*k} ${-6*k}l${-4.5*k} ${-4*k}l${6*k} ${-.6*k}z" fill="#ffd60a" stroke="#1d1d1f" stroke-width="${k}"/>`;
+  o+=`<circle cx="${b.x}" cy="${-b.y}" r="${7*k}" fill="#fff" stroke="#1d1d1f" stroke-opacity=".45" stroke-width="${1.5*k}"/>`;
   const a=hpAim(h);
   if(a){const D=dist(a.t,a.st),ang=Math.atan2(a.t.x-a.st.x,a.t.y-a.st.y)*180/Math.PI,sl=a.c.lat*D,sd=a.c.lon*D;
     o+=`<g transform="translate(${a.t.x} ${-a.t.y}) rotate(${ang.toFixed(1)})"><ellipse rx="${sl}" ry="${sd}" fill="none" stroke="#fff" stroke-width="${1.6*k}"/><ellipse rx="${2*sl}" ry="${2*sd}" fill="none" stroke="#fff" stroke-width="${1.2*k}" stroke-dasharray="${4*k} ${3*k}"/></g>`}
@@ -1938,14 +1944,16 @@ function hpInfo(h){
   else if(!r||r.busy||r.ti!==ti||!h.shots[r.ti])html=`<div class="pli"><span>${HP.info||'Calculating…'}</span></div>`;
   else if(!r.best)html=`<div class="pli"><span>No clear chip-out found from here. Check the lie, or move the ball.</span></div>`;
   else{const a=hpAim(h),best=r.tee?(r.clubs[HP.club]||r.best):r.best,lm=r.tee||r.rec?null:LIEM[lieKey(h.shots[r.ti])],B=bag();
-    if(r.tee)html+=`<div class="plc">${teeClubs(B).filter(c=>r.clubs[c.c]).map(c=>`<button data-pc="${c.c}" class="${HP.club===c.c?'on':''}"><b>${esc(c.c)}</b><small>${f2(r.clubs[c.c].sg)}</small></button>`).join('')}</div>`;
+    const more=`<button class="plmore" id="plopen" aria-label="Show plan details" aria-expanded="${!!HP.open}">${HP.open?'✕':'⋯'}</button>`;
+    html+=`<div class="plrow">${r.tee?`<div class="plc">${teeClubs(B).filter(c=>r.clubs[c.c]).map(c=>`<button data-pc="${c.c}" class="${HP.club===c.c?'on':''}"><b>${esc(c.c)}</b><small>${f2(r.clubs[c.c].sg)}</small></button>`).join('')}</div>`:'<span></span>'}${more}</div>`;
     // the best spot is a smoothed value; a target scored a hair above it is the same aim
     if(a&&!a.bad){const bs=(r.tee?(r.clubs[HP.club]||r.best):r.best).sg;if(a.sg>bs&&a.sg-bs<0.03)a.sg=bs}
     const srcB=hasMine()?`<button class="plbest" id="plsrc"><small>Pattern: <b>${PL.src==='mine'?'My testing':'Demo player'}</b> · switch</small></button>`:'<small>Pattern: Demo player (play Dispersion testing to use yours)</small>';
-    html+=`<div class="pli">${srcB}${r.rec?`<small>Recovery: only chip-outs that leave the line to the pin by more than 15° or go less than 40% of the way, with a clear path out. Scored against the best chip-out from this spot.</small><small>This spot is <b class="${cls(r.spot)}">${f2(r.spot)}</b> vs an average recovery position. That counts against the shot that put you here.</small>`:''}${lm&&(lm[0]!==1||lm[1]!==1)?`<small>${esc(LIEMN[lieKey(h.shots[r.ti])]||LN[h.shots[r.ti].lie])}${lieKey(h.shots[r.ti])==='obstructed'?'':' lie'}: spread ×${lm[0]} left/right, ×${lm[1]} long/short</small>`:''}
+    if(HP.open)html+=`<div class="pli">${srcB}${r.rec?`<small>Recovery: only chip-outs that leave the line to the pin by more than 15° or go less than 40% of the way, with a clear path out. Scored against the best chip-out from this spot.</small><small>This spot is <b class="${cls(r.spot)}">${f2(r.spot)}</b> vs an average recovery position. That counts against the shot that put you here.</small>`:''}${lm&&(lm[0]!==1||lm[1]!==1)?`<small>${esc(LIEMN[lieKey(h.shots[r.ti])]||LN[h.shots[r.ti].lie])}${lieKey(h.shots[r.ti])==='obstructed'?'':' lie'}: spread ×${lm[0]} left/right, ×${lm[1]} long/short</small>`:''}
       <button class="plbest" id="plgo"><span class="plaim">${r.tee?esc(teeName(HP.club))+': aim ':r.rec?'Chip out ':'Aim '}${aimTxt(h,r,best)}</span> · xSG <b class="${cls(best.sg)}">${f2(best.sg)}</b><i>Aim here ›</i></button>
       ${a&&a.bad?`<span>Your target: <small>${a.bad}. Tap Aim here or drag it to a chip-out.</small></span>`:a?`<span>Your target: <b class="${cls(a.sg)}">${f2(a.sg)}</b>${Math.abs(a.sg-best.sg)>0.005?` <small>(${f2(a.sg-best.sg)} vs best${r.tee?' with this club':''})</small>`:' <small>(best)</small>'}<br><small>${aimTxt(h,r,a.t)}${a.capped?' (beyond your longest shot)':''}</small></span>`:''}</div>`}
   el.innerHTML=html;
+  const po=$('#plopen');if(po)po.onclick=()=>{HP.open=!HP.open;hpInfo(h)};
   const ps=$('#plsrc');if(ps)ps.onclick=()=>{PL.src=PL.src==='mine'?'demo':'mine';HP.key=null;drawMap()};
   el.querySelectorAll('[data-pc]').forEach(b=>b.onclick=()=>{HP.club=b.dataset.pc;HP.picked=true;drawMap()});
   const g=$('#plgo');if(g)g.onclick=()=>{const c=r.tee?(r.clubs[HP.club]||r.best):r.best,s=h.shots[r.ti];s.tgt={x:c.x,y:c.y};persist(R());drawMap()};
