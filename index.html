@@ -97,6 +97,9 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .hnote{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:var(--card);font-size:15px}
 .hbar .chips button{min-height:40px}
 .steps{padding-left:20px;display:grid;gap:6px}
+.dtn small{display:block;font-size:12px;color:var(--mute)}
+.dtcup{fill:#1d1d1f;stroke:#fff;stroke-width:1.5}
+.wtres{display:grid;gap:2px;text-align:center;padding:18px}.wtres b{font-size:44px;letter-spacing:-.03em}.wtres small,.wtres span{color:var(--mute)}
 .plinfo{position:absolute;left:10px;right:76px;top:58px;z-index:5;display:grid;gap:6px;pointer-events:none}
 .plinfo>*{pointer-events:auto}
 .pli{background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-radius:14px;padding:8px 12px;display:grid;gap:2px;font-size:14px;box-shadow:0 1px 8px #0002;justify-self:start}
@@ -430,16 +433,16 @@ $('#home').addEventListener('click',e=>{e.preventDefault();go('rounds')});
 function render(){
   document.querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===S.view));
   document.body.classList.toggle('playing',S.view==='hole'||S.view==='dtplay'||S.view==='plan');if(S.view!=='hole')document.body.classList.remove('putting');
-  ({rounds:vRounds,new:vNew,hole:vHole,summary:vSummary,stats:vStats,dt:vDT,dtplay:vDTPlay,plan:vPlan,backup:vBackup}[S.view]||vRounds)();
+  ({rounds:vRounds,new:vNew,hole:vHole,summary:vSummary,stats:vStats,dt:vDT,dtplay:vDTPlay,plan:vPlan,backup:vBackup,wt:vWT}[S.view]||vRounds)();
 }
 
 /* ---------- rounds list ---------- */
 function vRounds(){
   const list=rounds.map(r=>{const c=roundCalc(r);const sc=c.played?c.strokes-c.par:null;
     return`<button class="rc" data-r="${esc(r.id)}"><b>${esc(r.course||'Untitled course')}</b><span class="big ${cls(c.tot)}">${c.played?f2(c.tot):'–'}</span><small>${esc(r.date)} · ${c.played}/${r.holes.length} holes${sc!=null?` · ${c.strokes} (${sc>0?'+':''}${sc===0?'E':sc})`:''}</small></button>`}).join('');
-  app.innerHTML=`<section class="hero"><div class="wrap"><h1>Strokes gained, shot by shot</h1><p>Drag each shot onto the hole. The distance to the pin updates as you drag, and every shot is scored against an approximate PGA Tour baseline.</p><div class="row" style="margin-top:0"><button class="pri" id="nb">Start a round</button><button id="dtb" class="ghost">Dispersion testing</button></div></div></section>
+  app.innerHTML=`<section class="hero"><div class="wrap"><h1>Strokes gained, shot by shot</h1><p>Drag each shot onto the hole. The distance to the pin updates as you drag, and every shot is scored against an approximate PGA Tour baseline.</p><div class="row" style="margin-top:0"><button class="pri" id="nb">Start a round</button><button id="dtb" class="ghost">Dispersion testing</button><button id="wtb" class="ghost">Wedge test</button></div></div></section>
   <div class="wrap"><h2>Your rounds</h2>${rounds.length?`<div class="cards">${list}</div>`:`<p class="note">No rounds yet.</p>`}${rounds.some(r=>r.id==='demo-dunes-72')?'':`<div class="row"><button id="smp">Load demo round (72 at the Dunes)</button></div>`}<button class="rc" id="bkcard" style="margin-top:16px;width:100%"><b>Backup &amp; sync ›</b><small>${bkLine()}</small></button></div>`;
-  $('#bkcard').onclick=()=>go('backup');$('#nb').onclick=()=>go('new');$('#dtb').onclick=()=>{dtTab.t='play';go('dt')};
+  $('#bkcard').onclick=()=>go('backup');$('#nb').onclick=()=>go('new');$('#dtb').onclick=()=>{dtTab.t='play';go('dt')};$('#wtb').onclick=()=>{wtTab.t='play';go('wt')};
   if($('#smp'))$('#smp').onclick=()=>{try{const r=JSON.parse($('#demo-round').textContent);r.upd=Date.now();rounds.unshift(r);persist(r);S.rid=r.id;go('summary')}catch(e){}};
   app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{S.rid=b.dataset.r;S.mode='hole';go('hole')});
 }
@@ -1145,7 +1148,17 @@ try{const x=JSON.parse(localStorage.getItem(DTK)||'null');if(x&&x.set&&Array.isA
 function dtSave0(){try{localStorage.setItem(DTK,JSON.stringify(DT))}catch(e){}}
 function dtSave(){dtSave0();schedSync()}
 let DS=null,dtTimer=null;
-const dtTab={t:'play',edit:null,sess:'all',del:null};
+const dtTab={t:'play',edit:null,sess:'all',del:null,r:'wedge'};
+const WTK='sgtracker.wt.v1';let WT={sessions:[]};try{const x=JSON.parse(localStorage.getItem(WTK)||'null');if(x&&Array.isArray(x.sessions))WT=x}catch(e){}
+function wtSave0(){try{localStorage.setItem(WTK,JSON.stringify(WT))}catch(e){}}
+function wtSave(){wtSave0();schedSync()}
+const wtTab={t:'play',n:20,del:null,mode:'combine'};
+const COMBINE=[50,60,70,80,90,100,110,120];
+const wProx=s=>Math.hypot(s.long,s.right);
+const wSG=s=>E('fairway',s.target)-E('green',wProx(s)/3)-1;
+function pickY(lo,hi,prev,gap,used){const cnt={};used.forEach(y=>{const b=Math.floor(y/10);cnt[b]=(cnt[b]||0)+1});
+  const c=[];for(let y=lo;y<=hi;y++)if(prev==null||Math.abs(y-prev)>=gap)c.push([y,1/(1+(cnt[Math.floor(y/10)]||0))]);
+  let t=Math.random()*c.reduce((a,x)=>a+x[1],0);for(const [y,w] of c){if((t-=w)<=0)return y}return c.at(-1)[0]}
 const sdv=a=>{if(a.length<2)return null;const m=avg(a);return Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/(a.length-1))};
 
 function vDT(){
@@ -1160,9 +1173,10 @@ function vDT(){
       <button class="dtr" data-e="max"><span>Longest club off the ground<small>Carry with your longest club from the fairway</small></span><b>${st.max} yds</b></button>
       ${dtTab.edit==='max'?editor('max',st.max):''}
       <button class="dtr" data-e="bag"><span>Tee shot bag<small>Clubs the game asks for on tee shots</small></span><b>${st.bag.map(esc).join(' · ')||'None'}</b></button>
+      <button class="dtr" id="dtWg"><span>Wedge shots, 50–100 yds<small>Scored in feet from the hole and in strokes gained</small></span><b>${st.wedge===false?'Off':'On'}</b></button>
       ${dtTab.edit==='bag'?`<div class="chips bagc">${TEEBAG.map(c=>`<button data-c="${c}" class="${st.bag.includes(c)?'on':''}" aria-label="${teeName(c)}">${c}</button>`).join('')}</div>`:''}
     </div>
-    <p class="note">Approach yardages are random between those two carries, never the same twice in a row and spread evenly across the range. About one shot in four is a tee shot with a club from your tee bag.</p>`;
+    <p class="note">Approach yardages are random between those two carries, never the same twice in a row and spread evenly across the range. About one shot in four is a tee shot with a club from your tee bag${st.wedge===false?'':', and about one in five is a wedge shot from 50 to 100 yards'}. Everything you hit here feeds the strokes gained projections in Plan.</p>`;
   } else body=dtResults();
   app.innerHTML=`<div class="wrap"><h2>Dispersion testing</h2><div class="tabs">${[['play','Play'],['res','Dispersion testing results']].map(([k,l])=>`<button data-dt="${k}" class="${dtTab.t===k?'on':''}">${l}</button>`).join('')}</div>${body}</div>`;
   app.querySelectorAll('[data-dt]').forEach(b=>b.onclick=()=>{dtTab.t=b.dataset.dt;dtTab.edit=null;vDT()});
@@ -1170,7 +1184,8 @@ function vDT(){
   app.querySelectorAll('.dte').forEach(f=>f.onsubmit=e=>{e.preventDefault();const k=f.dataset.f,v=Math.round(+f.querySelector('input').value);if(!v)return;
     if(k==='min')st.min=Math.max(20,Math.min(v,st.max-20));else st.max=Math.min(350,Math.max(v,st.min+20));dtTab.edit=null;dtSave();vDT()});
   app.querySelectorAll('.bagc [data-c]').forEach(b=>b.onclick=()=>{const c=b.dataset.c,i=st.bag.indexOf(c);if(i>=0)st.bag.splice(i,1);else st.bag.push(c);st.bag.sort((a,b2)=>TEEBAG.indexOf(a)-TEEBAG.indexOf(b2));dtSave();vDT()});
-  if($('#dtStart'))$('#dtStart').onclick=()=>{DS={id:uid(),date:today(),set:JSON.parse(JSON.stringify(st)),shots:[],teeQ:[]};dtNext(true);go('dtplay')};
+  if($('#dtWg'))$('#dtWg').onclick=()=>{st.wedge=st.wedge===false;dtSave();vDT()};
+  if($('#dtStart'))$('#dtStart').onclick=()=>{DS={mode:'dt',id:uid(),date:today(),set:JSON.parse(JSON.stringify(st)),shots:[],teeQ:[]};dtNext(true);go('dtplay')};
   dtBindResults();
 }
 function dtYds(){
@@ -1180,30 +1195,37 @@ function dtYds(){
   let t=Math.random()*c.reduce((a,x)=>a+x[1],0);for(const [y,w] of c){if((t-=w)<=0)return y}return c.at(-1)[0];
 }
 function dtNext(first){
+  if(DS.mode==='wt'){const done=DS.shots.length,prev=DS.shots.at(-1);
+    const y=DS.queue?DS.queue[done]:pickY(50,125,prev&&prev.target,8,DS.shots.map(x=>x.target));
+    DS.cur={type:'wedge',target:y,long:0,right:0};DS.phase='intro';return}
   const last=DS.shots.at(-1),bag=DS.set.bag;
   const tee=!first&&bag.length&&!(last&&last.type==='tee')&&Math.random()<0.25;
+  const wg=!tee&&DS.set.wedge!==false&&!(last&&last.type==='wedge')&&Math.random()<0.32;
   if(tee){if(!DS.teeQ.length)DS.teeQ=bag.slice().sort(()=>Math.random()-.5);DS.cur={type:'tee',club:DS.teeQ.shift(),right:0,dist:null}}
+  else if(wg){const ws=DS.shots.filter(s=>s.type==='wedge');DS.cur={type:'wedge',target:pickY(50,100,ws.length?ws.at(-1).target:null,8,ws.map(x=>x.target)),long:0,right:0}}
   else DS.cur={type:'app',target:dtYds(),long:0,right:0};
   DS.phase='intro';
 }
 function dtFmt(c){
   const lr=c.right===0?'0 yds':Math.abs(c.right)+' yds '+(c.right<0?'L':'R');
   if(c.type==='tee')return c.dist?c.dist+' yds, '+lr:(c.right?lr:'');
+  if(c.type==='wedge'){const p=wProx(c),g=wSG(c);if(!c.long&&!c.right)return'Holed · SG '+f2(g);
+    return`${Math.round(p)} ft away · SG ${f2(g)}`}
   if(!c.long&&!c.right)return'On target';
   return Math.abs(c.long)+' yds '+(c.long>=0?'+':'−')+', '+lr;
 }
-const dtR0=c=>Math.max(12,Math.round(c.target*0.12));
+const dtR0=c=>c.type==='wedge'?Math.max(24,Math.round(c.target*0.33)):Math.max(12,Math.round(c.target*0.12));
 const dtR=c=>Math.max(dtR0(c),Math.ceil(Math.max(Math.abs(c.long||0),Math.abs(c.right||0))*1.15));
 const dtL=c=>Math.max(40,Math.ceil(Math.abs(c.right||0)/10)*10+10);
 function vDTPlay(){
   if(!DS)return go('dt');
-  const c=DS.cur,n=DS.shots.length+1,intro=DS.phase==='intro';c.R=c.type==='app'?dtR(c):dtL(c);
-  const title=c.type==='tee'?esc(teeName(c.club)):String(c.target),sub=c.type==='tee'?'Tee shot':'yds';
+  const c=DS.cur,n=DS.shots.length+1,intro=DS.phase==='intro',G=c.type!=='tee',U=c.type==='wedge'?'foot':'yard';c.R=G?dtR(c):dtL(c);
+  const title=c.type==='tee'?esc(teeName(c.club)):String(c.target),sub=c.type==='tee'?'Tee shot':c.type==='wedge'&&DS.mode!=='wt'?'yds · wedge':'yds';
   let inp='';
-  if(c.type==='app'){
-    inp=`<div class="dtfull"><svg id="dtsvg" role="img" aria-label="Drag to where the ball landed relative to the target"></svg>
-      <div class="dtvb"><button id="dLp" aria-label="One yard longer">+</button><button id="dLm" aria-label="One yard shorter">−</button></div>
-      <div class="dthb"><button id="dRm" aria-label="One yard left">−</button><button id="dRp" aria-label="One yard right">+</button></div></div>`}
+  if(G){
+    inp=`<div class="dtfull"><svg id="dtsvg" role="img" aria-label="Drag to where the ball ${c.type==='wedge'?'finished relative to the hole':'landed relative to the target'}"></svg>
+      <div class="dtvb"><button id="dLp" aria-label="One ${U} longer">+</button><button id="dLm" aria-label="One ${U} shorter">−</button></div>
+      <div class="dthb"><button id="dRm" aria-label="One ${U} left">−</button><button id="dRp" aria-label="One ${U} right">+</button></div></div>`}
   else inp=`<label class="dtyd"><input id="dtDist" type="number" inputmode="numeric" placeholder="Yards" value="${c.dist??''}" aria-label="Tee shot yardage"><span>yds</span></label>
       <svg id="dtline" viewBox="-110 -30 220 60" role="img" aria-label="Drag the ball to how far left or right it finished">
         ${(()=>{const L=c.R,st=L>60?20:10,a=[];for(let v=-L;v<=L;v+=st)a.push(v);return a})().map(v=>`<line x1="${v*100/c.R}" y1="${v?-8:-16}" x2="${v*100/c.R}" y2="${v?8:16}" class="dax"/><text x="${v*100/c.R}" y="26" class="dlb2" text-anchor="middle">${Math.abs(v)}</text>`).join('')}
@@ -1216,28 +1238,28 @@ function vDTPlay(){
   app.innerHTML=`<div class="play dtp">
     <div class="dtmain">
       <div class="dthd ${intro?'intro':'up'} ${c.type==='tee'?'tee':''}" id="dthd"><div class="dtt">${title}</div><div class="dtsub">${sub}</div><div class="dtro" id="dtro">${intro?'':esc(dtFmt(c))}</div></div>
-      <div class="dtin ${c.type==='app'?'app':''} ${intro?'hid':''}">${inp}</div>
+      <div class="dtin ${G?'app':''} ${intro?'hid':''}">${inp}</div>
     </div>
-    <div class="bar"><div class="br2"><button id="dtLeave">Leave game</button><span class="dtn">Shot ${n}</span><button id="dtNx" class="hol">Next shot</button></div></div>
-    <div class="dtm" id="dtm" hidden><div class="dtmc"><b>Finish session?</b><p>${DS.shots.length} shot${DS.shots.length===1?'':'s'} recorded. The shot on screen isn't saved until you press Next shot.</p><div class="row"><button id="dtNo">No</button><button id="dtYes" class="pri">Yes</button></div></div></div>
+    <div class="bar"><div class="br2"><button id="dtLeave">Leave game</button><span class="dtn">${DS.mode==='wt'?`Shot ${n}/${DS.n}<small>SG ${f2(DS.shots.reduce((a,x)=>a+wSG(x),0))}</small>`:`Shot ${n}`}</span><button id="dtNx" class="hol">Next shot</button></div></div>
+    <div class="dtm" id="dtm" hidden><div class="dtmc"><b>Finish session?</b><p>${DS.shots.length} shot${DS.shots.length===1?'':'s'} recorded. The shot on screen isn't saved until you press Next shot.${DS.mode==='wt'&&DS.queue?' An unfinished combine is saved but not scored.':''}</p><div class="row"><button id="dtNo">No</button><button id="dtYes" class="pri">Yes</button></div></div></div>
   </div>`;
   const grid=()=>{const g=$('#dtsvg');if(!g)return;const w=g.clientWidth||360,hh=g.clientHeight||480,R=c.R,k=Math.min(w,hh)/2/(R*1.25);c.k=k;c.vx=w/2/k;c.vy=hh/2/k;
     g.setAttribute('viewBox',`${-w/2} ${-hh/2} ${w} ${hh}`);const step=R/3,rings=[];for(let r=step;r*k<Math.hypot(w,hh)/2;r+=step)rings.push(r);
-    g.innerHTML=rings.map(r=>`<circle r="${r*k}" class="drg"/><text x="${r*k+4}" y="15" class="dlb">${Math.round(r)}</text>`).join('')
+    g.innerHTML=rings.map(r=>`<circle r="${r*k}" class="drg"/><text x="${r*k+4}" y="15" class="dlb">${Math.round(r)}${c.type==='wedge'?' ft':''}</text>`).join('')
       +`<line x1="${-w/2}" y1="0" x2="${w/2}" y2="0" class="dax"/><line x1="0" y1="${-hh/2}" x2="0" y2="${hh/2}" class="dax"/>`
       +`<text x="0" y="${-hh/2+18}" class="dlt" text-anchor="middle">Long</text><text x="0" y="${hh/2-96}" class="dlt" text-anchor="middle">Short</text><text x="${-w/2+72}" y="-8" class="dlt">L</text><text x="${w/2-14}" y="-8" class="dlt" text-anchor="end">R</text>`
-      +`<circle r="3" class="dtg0"/><g id="dball" transform="translate(${c.right*k} ${-c.long*k})"><circle r="11" class="dbl"/></g>`};
+      +(c.type==='wedge'?`<circle r="${Math.max(4,0.36*k)}" class="dtcup"/>`:`<circle r="3" class="dtg0"/>`)+`<g id="dball" transform="translate(${c.right*k} ${-c.long*k})"><circle r="11" class="dbl"/></g>`};
   const upd=()=>{const ro=$('#dtro');if(ro)ro.textContent=dtFmt(c);const b=$('#dball');if(!b)return;
-    if(c.type==='app'){const k=c.k;b.setAttribute('transform',`translate(${c.right*k} ${-c.long*k})`)}else b.setAttribute('transform',`translate(${c.right*100/c.R} 0)`)};
+    if(G){const k=c.k;b.setAttribute('transform',`translate(${c.right*k} ${-c.long*k})`)}else b.setAttribute('transform',`translate(${c.right*100/c.R} 0)`)};
   clearTimeout(dtTimer);
   if(intro){dtTimer=setTimeout(()=>{DS.phase='input';$('#dthd').classList.replace('intro','up');$('.dtin').classList.remove('hid');upd()},2000);
     $('#dthd').onclick=()=>{clearTimeout(dtTimer);DS.phase='input';$('#dthd').classList.replace('intro','up');$('.dtin').classList.remove('hid');upd()}}
-  const step=(k,d)=>{if(k==='l')c.long+=d;else c.right+=d;if(c.type==='app'?(Math.abs(c.right)>c.vx-5||Math.abs(c.long)>c.vy-5):Math.abs(c.right)>c.R){const ae=document.activeElement&&document.activeElement.id;vDTPlay();if(ae&&$('#'+ae))$('#'+ae).focus()}else upd()};
+  const step=(k,d)=>{if(k==='l')c.long+=d;else c.right+=d;if(G?(Math.abs(c.right)>c.vx-5||Math.abs(c.long)>c.vy-5):Math.abs(c.right)>c.R){const ae=document.activeElement&&document.activeElement.id;vDTPlay();if(ae&&$('#'+ae))$('#'+ae).focus()}else upd()};
   [['#dLp','l',1],['#dLm','l',-1],['#dRp','r',1],['#dRm','r',-1]].forEach(([id,k,d])=>{const b=$(id);if(b)b.onclick=()=>step(k,d)});
   grid();if($('#dtsvg')){const ro=new ResizeObserver(()=>{grid()});ro.observe($('#dtsvg'))}
   const svg=$('#dtsvg')||$('#dtline');
   if(svg){const set=e=>{const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
-      if(c.type==='app'){const k=c.k;c.right=Math.max(-Math.floor(c.vx),Math.min(Math.floor(c.vx),Math.round(p.x/k)));c.long=Math.max(-Math.floor(c.vy),Math.min(Math.floor(c.vy),Math.round(-p.y/k)))}
+      if(G){const k=c.k;c.right=Math.max(-Math.floor(c.vx),Math.min(Math.floor(c.vx),Math.round(p.x/k)));c.long=Math.max(-Math.floor(c.vy),Math.min(Math.floor(c.vy),Math.round(-p.y/k)))}
       else{const L=c.R;c.right=Math.max(-L,Math.min(L,Math.round(p.x*L/100)))}upd()};
     svg.onpointerdown=e=>{e.preventDefault();svg.setPointerCapture(e.pointerId);set(e);svg.onpointermove=set};
     svg.onpointerup=svg.onpointercancel=()=>{svg.onpointermove=null}}
@@ -1245,20 +1267,24 @@ function vDTPlay(){
   $('#dtNx').onclick=()=>{
     if(DS.phase==='intro')return;
     if(c.type==='tee'&&!c.dist){const d=$('#dtDist');d.classList.add('need');d.focus();return}
-    DS.shots.push(c.type==='app'?{type:'app',target:c.target,long:c.long,right:c.right}:{type:'tee',club:c.club,dist:c.dist,right:c.right});
-    dtStore();dtNext();vDTPlay()};
+    DS.shots.push(c.type==='tee'?{type:'tee',club:c.club,dist:c.dist,right:c.right}:{type:c.type,target:c.target,long:c.long,right:c.right});
+    dtStore();if(DS.mode==='wt'&&DS.shots.length>=DS.n){clearTimeout(dtTimer);wtTab.t='res';wtTab.last=DS.id;DS=null;go('wt');return}dtNext();vDTPlay()};
   $('#dtLeave').onclick=()=>{$('#dtm').hidden=false};
   $('#dtNo').onclick=()=>{$('#dtm').hidden=true};
-  $('#dtYes').onclick=()=>{clearTimeout(dtTimer);dtStore();DS=null;dtTab.t='res';dtTab.sess='all';go('dt')};
+  $('#dtYes').onclick=()=>{clearTimeout(dtTimer);dtStore();const m=DS.mode;DS=null;if(m==='wt'){wtTab.t='res';go('wt')}else{dtTab.t='res';dtTab.sess='all';go('dt')}};
 }
-function dtStore(){if(!DS||!DS.shots.length)return;const rec={id:DS.id,date:DS.date,set:DS.set,shots:DS.shots};const i=DT.sessions.findIndex(s=>s.id===DS.id);if(i>=0)DT.sessions[i]=rec;else DT.sessions.unshift(rec);dtSave()}
+function dtStore(){if(!DS||!DS.shots.length)return;
+  if(DS.mode==='wt'){const rec={id:DS.id,date:DS.date,mode:DS.queue?'combine':'random',n:DS.n,shots:DS.shots};const i=WT.sessions.findIndex(s=>s.id===DS.id);if(i>=0)WT.sessions[i]=rec;else WT.sessions.unshift(rec);wtSave();return}
+  const rec={id:DS.id,date:DS.date,set:DS.set,shots:DS.shots};const i=DT.sessions.findIndex(s=>s.id===DS.id);if(i>=0)DT.sessions[i]=rec;else DT.sessions.unshift(rec);dtSave()}
 function dtResults(){
   const ss=DT.sessions;if(!ss.length)return'<p class="note">No sessions yet. Play a round of dispersion testing and your results will collect here.</p>';
   const use=dtTab.sess==='all'?ss:ss.filter(s=>s.id===dtTab.sess);const sh=use.flatMap(s=>s.shots);
-  const ap=sh.filter(s=>s.type==='app'),te=sh.filter(s=>s.type==='tee');
+  const ap=sh.filter(s=>s.type==='app'),te=sh.filter(s=>s.type==='tee'),wg=sh.filter(s=>s.type==='wedge'),RT=dtTab.r;
   const conf=n=>n>1?'±'+Math.round(100/Math.sqrt(2*(n-1)))+'%':'–';
   let o=`<div class="chips bins" id="dtss"><button data-s="all" class="${dtTab.sess==='all'?'on':''}">All sessions</button>${ss.map(s=>`<button data-s="${esc(s.id)}" class="${dtTab.sess===s.id?'on':''}">${esc(s.date)} · ${s.shots.length}</button>`).join('')}</div>`;
-  o+='<h3>Approach shots</h3>';
+  o+=`<div class="tabs" id="dtrt">${[['wedge','Wedges'],['app','Approach'],['tee','Driver']].map(([k,l])=>`<button data-rt="${k}" class="${RT===k?'on':''}">${l}</button>`).join('')}</div>`;
+  if(RT==='wedge'){const f=wedgeFit(wg);o+='<h3>Wedges, 50–100 yds</h3>'+wedgeBlock(wg)+(f?`<p class="note">Plan uses your wedge spread inside about 105 yards: ±${(f.lat(60)*3).toFixed(1)} ft left/right and ±${(f.lon(60)*3).toFixed(1)} ft long/short at 60 yards, ±${(f.lat(95)*3).toFixed(1)} and ±${(f.lon(95)*3).toFixed(1)} at 95.</p>`:`<p class="note">Plan starts using your wedge pattern after 8 wedge shots.</p>`)}
+  if(RT==='app'){o+='<h3>Approach shots</h3>';
   if(ap.length<2)o+='<p class="note">Not enough approach shots yet.</p>';
   else{const rL=ap.map(s=>s.right/s.target),rD=ap.map(s=>s.long/s.target),bL=avg(rL),bD=avg(rD),sL=sdv(rL),sD=sdv(rD);
     const zbig=ap.filter((s,i)=>Math.abs((rL[i]-bL)/sL)>2.5||Math.abs((rD[i]-bD)/sD)>2.5).length;
@@ -1274,8 +1300,8 @@ function dtResults(){
       ${pts.map(([x,y])=>`<circle cx="${Math.max(-106,Math.min(106,x*K)).toFixed(1)}" cy="${Math.max(-106,Math.min(106,-y*K)).toFixed(1)}" r="2.6" class="dot"/>`).join('')}
       <text x="0" y="-98" class="lab dk" text-anchor="middle">Long</text><text x="0" y="104" class="lab dk" text-anchor="middle">Short</text></svg></div>
       <table><thead><tr><th>Distance</th><th>Typical spread (1 SD)</th></tr></thead><tbody>${[100,150,200,250].filter(d=>d>=DT.set.min-10&&d<=DT.set.max+10).map(d=>`<tr><td>${d} yds</td><td>${at(d)} yds</td></tr>`).join('')}</tbody></table>
-      <p class="note">Every shot is scaled to a 150-yard equivalent, since spread grows with distance. The solid ellipse holds about 4 in 10 shots, and the dashed one about 9 in 10.</p>`}
-  o+='<h3>Tee shots</h3>';
+      <p class="note">Every shot is scaled to a 150-yard equivalent, since spread grows with distance. The solid ellipse holds about 4 in 10 shots, and the dashed one about 9 in 10.</p>`}}
+  if(RT==='tee'){o+='<h3>Tee shots</h3>';
   if(!te.length)o+='<p class="note">No tee shots yet.</p>';
   else{const clubs=TEEBAG.filter(c=>te.some(s=>s.club===c)).reverse();
     o+=`<div class="scroll"><table><thead><tr><th>Club</th><th>Shots</th><th>Avg yds</th><th>Yds spread</th><th>Avg miss</th><th>L/R spread</th><th>In 30-yd fairway</th></tr></thead><tbody>${clubs.map(c=>{const a=te.filter(s=>s.club===c),r=a.map(s=>s.right),b=avg(r),sd=sdv(r),dd=sdv(a.map(s=>s.dist));
@@ -1284,19 +1310,88 @@ function dtResults(){
       <rect x="-110" y="-${10+clubs.length*22}" width="220" height="${24+clubs.length*22}" fill="var(--rough)"/><rect x="-37.5" y="-${10+clubs.length*22}" width="75" height="${24+clubs.length*22}" fill="var(--fw)"/>
       ${clubs.map((c,j)=>{const y=-(j+1)*22+4;return`<text x="-106" y="${y+3}" class="lab">${esc(c)}</text>`+te.filter(s=>s.club===c).map(s=>`<circle cx="${Math.max(-100,Math.min(100,s.right*2.5))}" cy="${y}" r="3" class="dot"/>`).join('')}).join('')}
       <line x1="0" y1="-${10+clubs.length*22}" x2="0" y2="14" stroke="#ff4fd8"/></svg></div>
-    <p class="note">Spread values are one standard deviation. The fairway band is 30 yards wide. Accuracy of the estimates: about ${conf(te.length)} for all tee shots together.</p>`}
-  o+=`<h3>Sessions</h3>${ss.map(s=>`<div class="dtsr"><span>${esc(s.date)} · ${s.shots.filter(x=>x.type==='app').length} approach · ${s.shots.filter(x=>x.type==='tee').length} tee</span><button data-del="${esc(s.id)}">${dtTab.del===s.id?'Tap again to delete':'Delete'}</button></div>`).join('')}`;
+    <p class="note">Spread values are one standard deviation. The fairway band is 30 yards wide. Accuracy of the estimates: about ${conf(te.length)} for all tee shots together.</p>`}}
+  o+=`<h3>Sessions</h3>${ss.map(s=>`<div class="dtsr"><span>${esc(s.date)} · ${s.shots.filter(x=>x.type==='wedge').length} wedge · ${s.shots.filter(x=>x.type==='app').length} approach · ${s.shots.filter(x=>x.type==='tee').length} tee</span><button data-del="${esc(s.id)}">${dtTab.del===s.id?'Tap again to delete':'Delete'}</button></div>`).join('')}`;
   return o;
 }
 function dtBindResults(){
   app.querySelectorAll('#dtss [data-s]').forEach(b=>b.onclick=()=>{dtTab.sess=b.dataset.s;vDT()});
+  app.querySelectorAll('#dtrt [data-rt]').forEach(b=>b.onclick=()=>{dtTab.r=b.dataset.rt;vDT()});
   app.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const id=b.dataset.del;if(dtTab.del!==id){dtTab.del=id;vDT();return}gone('d',id);DT.sessions=DT.sessions.filter(s=>s.id!==id);dtTab.del=null;if(dtTab.sess===id)dtTab.sess='all';dtSave();vDT()});
+}
+
+/* ---------- wedge analysis (shared) ---------- */
+const WBINS=[[50,59],[60,69],[70,79],[80,89],[90,100],[101,110],[111,125]];
+function wedgeFit(ws){
+  if(ws.length<8)return null;
+  const bl=avg(ws.map(s=>s.right)),bd=avg(ws.map(s=>s.long)),pts=[];
+  for(const[a,b] of WBINS){const w=ws.filter(s=>s.target>=a&&s.target<=b);if(w.length>=3)pts.push([avg(w.map(s=>s.target)),sdv(w.map(s=>s.right)),sdv(w.map(s=>s.long)),w.length])}
+  const pool={l:sdv(ws.map(s=>s.right)),d:sdv(ws.map(s=>s.long))};
+  const lin=k=>{if(pts.length<2)return()=>pool[k==1?'l':'d'];let W=0,mx=0,my=0;pts.forEach(p=>{W+=p[3];mx+=p[0]*p[3];my+=p[k]*p[3]});mx/=W;my/=W;
+    let sxy=0,sxx=0;pts.forEach(p=>{sxy+=p[3]*(p[0]-mx)*(p[k]-my);sxx+=p[3]*(p[0]-mx)**2});const b=sxx?Math.max(0,sxy/sxx):0,a=my-b*mx;return d=>Math.max(2,a+b*d)};
+  const fl=lin(1),fd=lin(2);
+  return{n:ws.length,bl:bl/3,bd:bd/3,lat:d=>fl(Math.min(125,Math.max(45,d)))/3,lon:d=>fd(Math.min(125,Math.max(45,d)))/3,latFt:fl,lonFt:fd}}
+function wedgeBlock(ws,bins){
+  if(ws.length<2)return'<p class="note">Not enough wedge shots yet.</p>';
+  const pr=ws.map(wProx),sg=ws.map(wSG),bl=avg(ws.map(s=>s.right)),bd=avg(ws.map(s=>s.long)),sL=sdv(ws.map(s=>s.right)),sD=sdv(ws.map(s=>s.long));
+  let o=tiles([['Shots',String(ws.length)],['Strokes gained',f2(sg.reduce((a,x)=>a+x,0)),cls(sg.reduce((a,x)=>a+x,0))],['SG per shot',f2(avg(sg)),cls(avg(sg))],['Average proximity',Math.round(avg(pr))+' ft'],
+    ['Left/right spread','±'+sL.toFixed(1)+' ft'],['Long/short spread','±'+sD.toFixed(1)+' ft'],['Average miss',`${Math.abs(bd).toFixed(1)} ft ${bd>=0?'long':'short'}, ${Math.abs(bl).toFixed(1)} ${bl>=0?'R':'L'}`],['Inside 10 ft',pct(pr.filter(p=>p<=10).length,ws.length)]]);
+  const K=100/45;
+  o+=`<div class="figw"><svg viewBox="-110 -110 220 220" class="fig" role="img" aria-label="Wedge finishes around the hole in feet">
+    <rect x="-110" y="-110" width="220" height="220" fill="var(--card)"/>
+    ${[10,20,30,40].map(v=>`<circle r="${v*K}" fill="none" stroke="#0e1a1333"/><text x="${v*K+2}" y="-2" class="lab2">${v} ft</text>`).join('')}
+    <line x1="-110" y1="0" x2="110" y2="0" stroke="#0e1a1333"/><line x1="0" y1="-110" x2="0" y2="110" stroke="#0e1a1333"/>
+    <ellipse cx="${bl*K}" cy="${-bd*K}" rx="${sL*K}" ry="${sD*K}" fill="none" stroke="var(--deep)" stroke-width="1.5"/>
+    <ellipse cx="${bl*K}" cy="${-bd*K}" rx="${2*sL*K}" ry="${2*sD*K}" fill="none" stroke="var(--deep)" stroke-dasharray="3 3"/>
+    ${ws.map(s=>`<circle cx="${Math.max(-106,Math.min(106,s.right*K)).toFixed(1)}" cy="${Math.max(-106,Math.min(106,-s.long*K)).toFixed(1)}" r="2.6" class="dot"/>`).join('')}
+    <circle r="2.5" fill="#1d1d1f"/><text x="0" y="-98" class="lab dk" text-anchor="middle">Long</text><text x="0" y="104" class="lab dk" text-anchor="middle">Short</text></svg></div>`;
+  const rows=(bins||WBINS).map(([a,b])=>{const w=ws.filter(s=>s.target>=a&&s.target<=b);if(!w.length)return'';const g=w.map(wSG);
+    return`<tr><td>${a===b?a:a+'–'+b}</td><td>${w.length}</td><td>${Math.round(avg(w.map(wProx)))} ft</td><td class="${cls(avg(g))}">${f2(avg(g))}</td><td>${w.length>1?'±'+sdv(w.map(s=>s.right)).toFixed(1):'–'}</td><td>${w.length>1?'±'+sdv(w.map(s=>s.long)).toFixed(1):'–'}</td></tr>`}).join('');
+  o+=`<div class="scroll"><table><thead><tr><th>Yds</th><th>Shots</th><th>Proximity</th><th>SG/shot</th><th>L/R (ft)</th><th>Long/short (ft)</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <p class="note">Strokes gained for each shot = tour expected strokes from the fairway at that yardage, minus expected putts from where it finished, minus one. Every finish is scored as if it's on the green. Spread values are one standard deviation in feet.</p>`;
+  return o}
+
+/* ---------- wedge test (practice only) ---------- */
+function vWT(){
+  const done=WT.sessions.filter(s=>s.mode==='combine'&&s.shots.length>=s.n),tot=s=>s.shots.reduce((a,x)=>a+wSG(x),0);
+  let body='';
+  if(wtTab.t==='play'){
+    body=`<div class="seg" style="margin-bottom:10px"><button data-wm="combine" class="${wtTab.mode==='combine'?'on':''}">Combine</button><button data-wm="random" class="${wtTab.mode==='random'?'on':''}">Random</button></div>
+    ${wtTab.mode==='combine'?`<p class="note">24 shots: 50, 60, 70, 80, 90, 100, 110 and 120 yards, three times each, in random order. The same test every time, so your score is comparable from week to week.${done.length?` Best: <b class="${cls(Math.max(...done.map(tot)))}">${f2(Math.max(...done.map(tot)))}</b>.`:''}</p>`
+    :`<p class="note">Random yardages from 50 to 125, never two close yardages in a row.</p><div class="chips" id="wtn">${[10,20,30,50].map(v=>`<button data-n="${v}" class="${wtTab.n===v?'on':''}">${v} shots</button>`).join('')}</div>`}
+    <button class="pri dtgo" id="wtStart">Start ${wtTab.mode==='combine'?'combine':'test'}</button>
+    <p class="note">Your score is strokes gained against the tour: positive means better than a tour player from the same yardage. This test is just for practice and isn't used in Plan. Wedges you hit in Dispersion testing feed Plan instead.</p>`;
+  }else{
+    const ss=WT.sessions;
+    if(!ss.length)body='<p class="note">No wedge tests yet.</p>';
+    else{
+      const last=ss.find(s=>s.id===wtTab.last);
+      if(last){const t=tot(last);body+=`<div class="card wtres"><small>${last.mode==='combine'&&last.shots.length>=last.n?'Combine score':'Session score'}</small><b class="${cls(t)}">${f2(t)}</b><span>${last.shots.length} shots · ${Math.round(avg(last.shots.map(wProx)))} ft average · ${f2(t/last.shots.length)} per shot</span></div>`}
+      if(done.length){const sc=done.slice().reverse().map(tot),W=300,Hh=120,mn=Math.min(0,...sc)-0.5,mx=Math.max(0,...sc)+0.5,X=i=>sc.length<2?W/2:10+i*(W-20)/(sc.length-1),Y=v=>Hh-10-(v-mn)/(mx-mn)*(Hh-20);
+        body+=`<h3>Combine scores</h3><div class="figw"><svg viewBox="0 0 ${W} ${Hh}" class="fig" role="img" aria-label="Combine strokes gained over time">
+          <line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="#0e1a1333" stroke-dasharray="3 3"/><text x="4" y="${Y(0)-4}" class="lab2">Tour average</text>
+          <polyline points="${sc.map((v,i)=>X(i)+','+Y(v)).join(' ')}" fill="none" stroke="var(--deep)" stroke-width="2"/>
+          ${sc.map((v,i)=>`<circle cx="${X(i)}" cy="${Y(v)}" r="3.5" fill="var(--deep)"/>`).join('')}</svg></div>
+          ${tiles([['Combines',String(done.length)],['Best',f2(Math.max(...sc)),cls(Math.max(...sc))],['Latest',f2(sc.at(-1)),cls(sc.at(-1))],['Average',f2(avg(sc)),cls(avg(sc))]])}`}
+      const all=ss.flatMap(s=>s.shots);
+      body+=`<h3>All wedge test shots</h3>${wedgeBlock(all,[...COMBINE.map(v=>[v,v]),[51,59],[61,69],[71,79],[81,89],[91,99],[101,109],[111,119],[121,125]].filter(([a,b])=>all.some(s=>s.target>=a&&s.target<=b)).sort((x,y)=>x[0]-y[0]||x[1]-y[1]))}
+      <h3>Sessions</h3>${ss.map(s=>`<div class="dtsr"><span>${esc(s.date)} · ${s.mode==='combine'?(s.shots.length>=s.n?'Combine':'Combine (unfinished)'):'Random'} · ${s.shots.length} shots · <b class="${cls(tot(s))}">${f2(tot(s))}</b></span><button data-wdel="${esc(s.id)}">${wtTab.del===s.id?'Tap again to delete':'Delete'}</button></div>`).join('')}`}
+  }
+  app.innerHTML=`<div class="wrap"><h2>Wedge test</h2><div class="tabs">${[['play','Play'],['res','Results']].map(([k,l])=>`<button data-wt="${k}" class="${wtTab.t===k?'on':''}">${l}</button>`).join('')}</div>${body}</div>`;
+  app.querySelectorAll('[data-wt]').forEach(b=>b.onclick=()=>{wtTab.t=b.dataset.wt;wtTab.last=null;vWT()});
+  app.querySelectorAll('[data-wm]').forEach(b=>b.onclick=()=>{wtTab.mode=b.dataset.wm;vWT()});
+  app.querySelectorAll('#wtn [data-n]').forEach(b=>b.onclick=()=>{wtTab.n=+b.dataset.n;vWT()});
+  if($('#wtStart'))$('#wtStart').onclick=()=>{const cb=wtTab.mode==='combine';
+    const q=cb?COMBINE.flatMap(v=>[v,v,v]).sort(()=>Math.random()-.5):null;
+    if(q)for(let i=1;i<q.length;i++)if(q[i]===q[i-1]){const j=q.findIndex((v,k)=>k>i&&v!==q[i]&&v!==q[i-1]&&(k+1>=q.length||q[k+1]!==q[i]));if(j>0)[q[i],q[j]]=[q[j],q[i]]}
+    DS={mode:'wt',id:uid(),date:today(),n:cb?q.length:wtTab.n,queue:q,shots:[]};dtNext(true);go('dtplay')};
+  app.querySelectorAll('[data-wdel]').forEach(b=>b.onclick=()=>{const id=b.dataset.wdel;if(wtTab.del!==id){wtTab.del=id;vWT();return}gone('w',id);WT.sessions=WT.sessions.filter(s=>s.id!==id);wtTab.del=null;wtSave();vWT()});
 }
 
 /* ---------- plan round: strokes gained optimizer ---------- */
 const DEMO_BAG=[['D',290,.065,.035],['3',262,.065,.038],['H',238,.065,.04],['4',222,.062,.042],['5',208,.061,.041],['6',195,.06,.04],['7',182,.058,.039],['8',169,.057,.039],['9',156,.056,.039],['P',143,.055,.039],['G',128,.055,.04],['S',110,.058,.044],['L',90,.065,.05]];
 const TAIL_P=.04,TAIL_M=2.5,NS=300;
-const PL={cid:'dunes',ci:0,h:null,ball:null,lie:'auto',aim:null,club:null,res:null,src:'demo',sheet:false,job:0};
+const PL={cid:'dunes',ci:0,h:null,ball:null,lie:'auto',aim:null,club:null,res:null,src:null,sheet:false,job:0};
 const ZS=(()=>{let s=12345;const r=()=>(s=(s*16807)%2147483647)/2147483647;const a=[];for(let i=0;i<NS;i++){const u1=Math.max(r(),1e-9),u2=r(),m=Math.sqrt(-2*Math.log(u1));a.push([m*Math.cos(2*Math.PI*u2),m*Math.sin(2*Math.PI*u2),r()<TAIL_P?TAIL_M:1])}return a})();
 const LIEC=['ob','water','green','sand','fairway','rough','recovery'];
 const RAS={};
@@ -1330,13 +1425,17 @@ function dtFit(){
   const sh=DT.sessions.flatMap(s=>s.shots),ap=sh.filter(s=>s.type==='app'),out={};
   if(ap.length>=8){const rL=ap.map(s=>s.right/s.target),rD=ap.map(s=>s.long/s.target);out.app={lat:sdv(rL),lon:sdv(rD),bl:avg(rL),bd:avg(rD),n:ap.length}}
   out.tee={};TEEBAG.forEach(c=>{const a=sh.filter(s=>s.type==='tee'&&s.club===c);if(a.length>=5){const d=avg(a.map(s=>s.dist));out.tee[c]={d,lat:sdv(a.map(s=>s.right))/d,lon:sdv(a.map(s=>s.dist))/d,bl:avg(a.map(s=>s.right))/d,n:a.length}}});
+  out.wedge=wedgeFit(sh.filter(s=>s.type==='wedge'));
   return out}
 function bag(){
   const b=DEMO_BAG.map(([c,d,lat,lon])=>({c,d,lat,lon,bl:0,bd:0}));
   if(PL.src!=='mine')return b;const f=dtFit();
-  return b.map(x=>{const t=f.tee[x.c];if(t)return{c:x.c,d:Math.round(t.d),lat:t.lat,lon:t.lon,bl:t.bl,bd:0,mine:true};if(f.app&&!['D','3','H','5W'].includes(x.c))return{...x,lat:f.app.lat,lon:f.app.lon,bl:f.app.bl,bd:f.app.bd,mine:true};return x});
+  const o=b.map(x=>{const t=f.tee[x.c];if(t)return{c:x.c,d:Math.round(t.d),lat:t.lat,lon:t.lon,bl:t.bl,bd:0,mine:true};if(f.app&&!['D','3','H','5W'].includes(x.c))return{...x,lat:f.app.lat,lon:f.app.lon,bl:f.app.bl,bd:f.app.bd,mine:true};return x});
+  if(f.wedge)o.wedge=f.wedge;return o;
 }
-function clubFor(B,D){const s=B.slice().sort((a,b)=>a.d-b.d);for(const c of s)if(c.d>=D-4)return c;return null}
+const hasMine=()=>{const f=dtFit();return!!(f.app||f.wedge||Object.keys(f.tee).length)};
+function clubFor(B,D){const s=B.slice().sort((a,b)=>a.d-b.d);let c=null;for(const x of s)if(x.d>=D-4){c=x;break}
+  if(c&&B.wedge&&D<=105){const w=B.wedge,d=Math.max(D,20);return{...c,lat:w.lat(D)/d,lon:w.lon(D)/d,bl:w.bl/d,bd:w.bd/d,mine:true}}return c}
 const plTee=()=>PL.ball.x*PL.ball.x+PL.ball.y*PL.ball.y<1&&PL.h.par>=4;
 function plLie(){if(PL.lie!=='auto')return PL.lie;if(PL.ball.x*PL.ball.x+PL.ball.y*PL.ball.y<1)return'tee';const c=rAt(raster(PL.h),PL.ball.x,PL.ball.y);return c<2?'rough':LIEC[c]}
 function plStartE(){const d=dist(PL.ball,PL.h.pin),l=plLie();return E(l,d)}
@@ -1395,14 +1494,14 @@ function plInfo(){
   const bar=$('#plbar');if(bar){const h=PL.h;bar.querySelector('.bh').innerHTML=`<b>Hole ${h.num}</b><small>Par ${h.par} · ${Math.round(dist(PL.ball,h.pin))} yds to pin · lie ${LN[plLie()]||plLie()}</small>`}
 }
 function vPlan(){
-  if(!PL.h)planHole(0);const h=PL.h,f=dtFit(),hasMine=!!(f.app||Object.keys(f.tee).length);if(!hasMine)PL.src='demo';
+  if(!PL.h)planHole(0);const h=PL.h,hm=hasMine();if(!hm)PL.src='demo';
   app.innerHTML=`<div class="play"><div class="mw" id="pmw"><svg id="pmap" role="img" aria-label="Hole map with strokes gained heat map"></svg>
     <div class="mtop"><button id="plsat" class="${PL.sat!==false?'on':''}">Aerial</button></div>
     <div id="plinfo" class="plinfo"></div>
     <div class="sheet" id="plsheet" hidden>
       <div class="shh"><b>Plan settings</b><button id="plx" aria-label="Close">✕</button></div>
-      <div class="pl">Dispersion</div><div class="seg"><button data-src="demo" class="${PL.src==='demo'?'on':''}">Demo player</button><button data-src="mine" class="${PL.src==='mine'?'on':''}" ${hasMine?'':'disabled'}>My testing</button></div>
-      ${hasMine?'':'<p class="note">Play a few rounds of Dispersion testing to use your own pattern.</p>'}
+      <div class="pl">Dispersion</div><div class="seg"><button data-src="demo" class="${PL.src==='demo'?'on':''}">Demo player</button><button data-src="mine" class="${PL.src==='mine'?'on':''}" ${hm?'':'disabled'}>My testing</button></div>
+      ${hm?'':'<p class="note">Play a few rounds of Dispersion testing to use your own pattern.</p>'}
       <div class="pl" style="margin-top:12px">Ball lie</div><div class="chips" id="pllie">${['auto','tee','fairway','rough','sand','recovery'].map(l=>`<button data-l="${l}" class="${PL.lie===l?'on':''}">${l==='auto'?'From map':LN[l]}</button>`).join('')}</div>
       <h3>Bag and spread</h3><div class="scroll"><table><thead><tr><th>Club</th><th>Distance</th><th>Left/right (1 SD)</th><th>Long/short (1 SD)</th></tr></thead><tbody>${bag().map(c=>`<tr><td>${esc(teeName(c.c))}${c.mine?' ·':''}</td><td>${c.d} yds</td><td>±${(c.lat*c.d).toFixed(1)}</td><td>±${(c.lon*c.d).toFixed(1)}</td></tr>`).join('')}</tbody></table></div>
       <p class="note">The demo player is a tour-average pattern: driver spread matches the tour's roughly 58% fairway rate, and iron spread (about 6% of distance left/right, 4% long/short) is calibrated so an average approach at the pin scores close to zero against the tour baseline. Every club also has a 4% chance of a big miss at 2.5× its normal spread. Each target is tested with ${NS} simulated shots on the real hole. Expected strokes after the shot use the same baseline as your rounds, including penalties, lies and short-sided leaves.</p>
@@ -1433,6 +1532,7 @@ const LIEM={tee:[1,1],fairway:[1,1],rough:[1.3,1.6],thick:[1.5,1.9],sand:[1.5,1.
 function lieKey(s){return s.lie==='rough'&&s.lieD==='thick'?'thick':s.lie}
 function lieClub(c,s,tee){const m=tee?[1,1]:(LIEM[lieKey(s)]||[1,1]);return m[0]===1&&m[1]===1?c:{...c,lat:c.lat*m[0],lon:c.lon*m[1]}}
 function hpCompute(h,ti){
+  if(PL.src==null||(PL.src==='mine'&&!hasMine()))PL.src=hasMine()?'mine':'demo';
   const job=++HP.job,st=h.shots[ti],B=bag(),R=raster(h),dPin=dist(st,h.pin),eSt=Es(st,dPin,h),tee=isLineT(h,ti),maxD=Math.max(...B.map(c=>c.d))+5;
   const res={tee,cells:[],clubs:{},best:null,eSt,step:3,busy:true,ti};HP.res=res;HP.club=null;const pts=[];
   if(tee){const base=defT(h,ti),ang0=Math.atan2(base.x-st.x,base.y-st.y);
@@ -1472,9 +1572,11 @@ function hpInfo(h){
     if(r.tee)html+=`<div class="plc">${B.filter(c=>r.clubs[c.c]).map(c=>`<button data-pc="${c.c}" class="${HP.club===c.c?'on':''}"><b>${esc(c.c)}</b><small>${f2(r.clubs[c.c].sg)}</small></button>`).join('')}</div>`;
     const cb=r.tee?r.clubs[HP.club]:best;
     const lm=r.tee?null:LIEM[lieKey(h.shots[r.ti])];
-    html+=`<div class="pli">${lm&&(lm[0]!==1||lm[1]!==1)?`<small>${esc(lieKey(h.shots[r.ti])==='thick'?'Thick rough':LN[h.shots[r.ti].lie])} lie: spread ×${lm[0]} left/right, ×${lm[1]} long/short</small>`:''}<button class="plbest" id="plgo"><b>Best: ${esc(teeName(best.c))}</b> · xSG <b class="${cls(best.sg)}">${f2(best.sg)}</b><i>Aim here ›</i></button>${a?`<span>Your target: ${esc(teeName(a.c.c))} · <b class="${cls(a.sg)}">${f2(a.sg)}</b>${Math.abs(a.sg-cb.sg)>0.005?` <small>(${f2(a.sg-cb.sg)} vs best${r.tee?' with this club':''})</small>`:' <small>(best)</small>'}</span>`:''}</div>`}
+    const srcB=hasMine()?`<button class="plbest" id="plsrc"><small>Pattern: <b>${PL.src==='mine'?'My testing':'Demo player'}</b> · switch</small></button>`:'<small>Pattern: Demo player (play Dispersion testing to use yours)</small>';
+    html+=`<div class="pli">${srcB}${lm&&(lm[0]!==1||lm[1]!==1)?`<small>${esc(lieKey(h.shots[r.ti])==='thick'?'Thick rough':LN[h.shots[r.ti].lie])} lie: spread ×${lm[0]} left/right, ×${lm[1]} long/short</small>`:''}<button class="plbest" id="plgo"><b>Best: ${esc(teeName(best.c))}</b> · xSG <b class="${cls(best.sg)}">${f2(best.sg)}</b><i>Aim here ›</i></button>${a?`<span>Your target: ${esc(teeName(a.c.c))} · <b class="${cls(a.sg)}">${f2(a.sg)}</b>${Math.abs(a.sg-cb.sg)>0.005?` <small>(${f2(a.sg-cb.sg)} vs best${r.tee?' with this club':''})</small>`:' <small>(best)</small>'}</span>`:''}</div>`}
   el.innerHTML=html;
   el.querySelectorAll('[data-pc]').forEach(b=>b.onclick=()=>{HP.club=b.dataset.pc;const c=r.clubs[HP.club],s=h.shots[r.ti];if(c){s.tgt={x:c.x,y:c.y};persist(R())}drawMap()});
+  const ps=$('#plsrc');if(ps)ps.onclick=()=>{PL.src=PL.src==='mine'?'demo':'mine';HP.key=null;drawMap()};
   const g=$('#plgo');if(g)g.onclick=()=>{const c=r.tee?r.clubs[HP.club]:r.best,s=h.shots[r.ti];s.tgt={x:c.x,y:c.y};persist(R());drawMap()};
 }
 function planSync(h){
@@ -1508,15 +1610,15 @@ function hpGPaint(){
 /* ---------- backup & cloud sync ---------- */
 const BKK='sgtracker.bk',GONEK='sgtracker.gone';
 let BK={};try{BK=JSON.parse(localStorage.getItem(BKK)||'{}')||{}}catch(e){BK={}}
-let GONE={r:{},d:{}};try{const g=JSON.parse(localStorage.getItem(GONEK)||'null');if(g&&g.r&&g.d)GONE=g}catch(e){}
+let GONE={r:{},d:{},w:{}};try{const g=JSON.parse(localStorage.getItem(GONEK)||'null');if(g&&g.r&&g.d)GONE={w:{},...g}}catch(e){}
 const bkSave=()=>{try{localStorage.setItem(BKK,JSON.stringify(BK))}catch(e){}};
 function gone(kind,id){GONE[kind][id]=Date.now();try{localStorage.setItem(GONEK,JSON.stringify(GONE))}catch(e){}schedSync()}
 function snapshot(){let theme=null;try{theme=localStorage.getItem('sgtracker.theme')}catch(e){}
-  return{app:'sg-tracker',v:1,at:new Date().toISOString(),rounds,dt:DT,gone:GONE,prefs:{theme}}}
+  return{app:'sg-tracker',v:1,at:new Date().toISOString(),rounds,dt:DT,wt:WT,gone:GONE,prefs:{theme}}}
 function mergeIn(sn){
   if(!sn||sn.app!=='sg-tracker')throw new Error('That file is not an SG tracker backup.');
   const g=sn.gone||{r:{},d:{}};let nR=0,nD=0;
-  for(const k of ['r','d'])for(const[id,t] of Object.entries(g[k]||{}))if(!GONE[k][id]||GONE[k][id]<t)GONE[k][id]=t;
+  for(const k of ['r','d','w'])for(const[id,t] of Object.entries(g[k]||{}))if(!GONE[k][id]||GONE[k][id]<t)GONE[k][id]=t;
   const map=new Map(rounds.map(r=>[r.id,r]));
   for(const rr of (sn.rounds||[])){if(!rr||!rr.id||!Array.isArray(rr.holes))continue;const l=map.get(rr.id);if(!l){map.set(rr.id,rr);nR++}else if((rr.upd||0)>(l.upd||0))map.set(rr.id,rr)}
   rounds=[...map.values()].filter(r=>!(GONE.r[r.id]&&GONE.r[r.id]>=(r.upd||0))).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.upd||0)-(a.upd||0));
@@ -1524,8 +1626,10 @@ function mergeIn(sn){
   if(sd){const had=DT.sessions.length,have=new Set(DT.sessions.map(s=>s.id));for(const s of sd.sessions)if(s&&s.id&&!have.has(s.id)){DT.sessions.push(s);nD++}
     if(!had&&sd.set)DT.set=sd.set}
   DT.sessions=DT.sessions.filter(s=>!GONE.d[s.id]).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  if(sn.wt&&Array.isArray(sn.wt.sessions)){const have=new Set(WT.sessions.map(s=>s.id));for(const s of sn.wt.sessions)if(s&&s.id&&!have.has(s.id)){WT.sessions.push(s);nD++}}
+  WT.sessions=WT.sessions.filter(s=>!GONE.w[s.id]).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   try{localStorage.setItem(GONEK,JSON.stringify(GONE))}catch(e){}
-  lsSave0();dtSave0();return{nR,nD}}
+  lsSave0();dtSave0();wtSave0();return{nR,nD}}
 function bkExport(){
   const blob=new Blob([JSON.stringify(snapshot())],{type:'application/json'}),a=document.createElement('a');
   a.href=URL.createObjectURL(blob);a.download=`SG tracker backup ${new Date().toISOString().slice(0,10)}.json`;document.body.appendChild(a);a.click();
@@ -1544,7 +1648,7 @@ async function cloudSync(manual){
     let changed=false;
     if(BK.gist){const g=await gh('/gists/'+BK.gist),f=g.files&&g.files[GFILE];
       if(f){let txt=f.content;if(f.truncated)txt=await (await fetch(f.raw_url)).text();
-        const before=JSON.stringify([rounds.map(r=>[r.id,r.upd]),DT.sessions.length]);mergeIn(JSON.parse(txt));changed=before!==JSON.stringify([rounds.map(r=>[r.id,r.upd]),DT.sessions.length])}}
+        const sig=()=>JSON.stringify([rounds.map(r=>[r.id,r.upd]),DT.sessions.length,WT.sessions.length]),before=sig();mergeIn(JSON.parse(txt));changed=before!==sig()}}
     const body=JSON.stringify({description:GDESC,files:{[GFILE]:{content:JSON.stringify(snapshot())}}});
     if(BK.gist)await gh('/gists/'+BK.gist,{method:'PATCH',body});else{const g=await gh('/gists',{method:'POST',body:JSON.stringify({...JSON.parse(body),public:false})});BK.gist=g.id}
     BK.cloud=Date.now();BK.err=null;bkSave();
@@ -1556,9 +1660,9 @@ const ago=t=>{if(!t)return'never';const m=Math.round((Date.now()-t)/60000);retur
 function bkLine(){return BK.tok?(BK.err?`Cloud sync problem: ${esc(BK.err)}`:`Cloud backup: ${ago(BK.cloud)}`):`Only on this device · last file backup ${ago(BK.file)}`}
 function bkStatus(t){const el=$('#bkst');if(el)el.innerHTML=t?esc(t):bkLine();const c=$('#bkcard small');if(c)c.innerHTML=t?esc(t):bkLine()}
 function vBackup(){
-  const n=rounds.length,ns=DT.sessions.length,std=!!(window.navigator.standalone||matchMedia('(display-mode: standalone)').matches);
+  const n=rounds.length,ns=DT.sessions.length+WT.sessions.length,std=!!(window.navigator.standalone||matchMedia('(display-mode: standalone)').matches);
   app.innerHTML=`<div class="wrap"><h2>Backup &amp; sync</h2>
-  <p class="note">This device has ${n} round${n===1?'':'s'} and ${ns} dispersion session${ns===1?'':'s'}. They're stored in this browser only, unless you back them up.</p>
+  <p class="note">This device has ${n} round${n===1?'':'s'} and ${ns} testing session${ns===1?'':'s'}. They're stored in this browser only, unless you back them up.</p>
   ${std?'':`<div class="card"><b>Add SG tracker to your Home Screen</b><p class="note">Safari can delete a website's saved data after about 7 days without a visit. Apps on the Home Screen are exempt. In Safari tap Share, then Add to Home Screen, and open it from there. The Home Screen app has its own storage, so turn on cloud sync (or download a backup) here first, then sync or restore inside the app.</p></div>`}
   <h3>Cloud sync (recommended)</h3>
   <p class="note">Saves everything to a secret gist on your GitHub account and keeps every device that uses the same token in sync, automatically after each change.</p>
