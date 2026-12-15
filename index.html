@@ -1539,10 +1539,10 @@ function outcome(R,h,st,eSt,x,y){const c=rAt(R,x,y);
   if(c===0)return eSt+1;
   if(c===1){const L=Math.hypot(st.x-x,st.y-y)||1,ux=(st.x-x)/L,uy=(st.y-y)/L;let t=0;while(t<L&&rAt(R,x+ux*t,y+uy*t)===1)t+=1;t=Math.min(L,t+2);return eAt(R,h,x+ux*t,y+uy*t)+1}
   return eAt(R,h,x,y)}
-function evalAim(R,h,st,eSt,aim,cl){
-  const dx=aim.x-st.x,dy=aim.y-st.y,D=Math.hypot(dx,dy)||1,ux=dx/D,uy=dy/D,rx=uy,ry=-ux,sl=cl.lat*D,sd=cl.lon*D,bl=(cl.bl||0)*D,bd=(cl.bd||0)*D;let tot=0;
-  for(const[z1,z2,m] of ZS){const la=bl+sl*z1*m,lo=bd+sd*z2*m;tot+=outcome(R,h,st,eSt,aim.x+ux*lo+rx*la,aim.y+uy*lo+ry*la)}
-  return eSt-tot/NS-1}
+function evalAim(R,h,st,eSt,aim,cl,n){
+  const dx=aim.x-st.x,dy=aim.y-st.y,D=Math.hypot(dx,dy)||1,ux=dx/D,uy=dy/D,rx=uy,ry=-ux,sl=cl.lat*D,sd=cl.lon*D,bl=(cl.bl||0)*D,bd=(cl.bd||0)*D;let tot=0;n=Math.min(n||NS,NS);
+  for(let i=0;i<n;i++){const[z1,z2,m]=ZS[i],la=bl+sl*z1*m,lo=bd+sd*z2*m;tot+=outcome(R,h,st,eSt,aim.x+ux*lo+rx*la,aim.y+uy*lo+ry*la)}
+  return eSt-tot/n-1}
 function dtFit(){
   const sh=DT.sessions.flatMap(s=>s.shots),ap=sh.filter(s=>s.type==='app'),out={};
   if(ap.length>=8){const rL=ap.map(s=>s.right/s.target),rD=ap.map(s=>s.long/s.target);out.app={lat:sdv(rL),lon:sdv(rD),bl:avg(rL),bd:avg(rD),n:ap.length}}
@@ -1664,14 +1664,14 @@ function spreadAt(B,D){
   return o}
 const maxReach=B=>Math.max(...B.map(c=>c.d));
 const teeClubs=B=>{const tb=(DT.set&&DT.set.bag&&DT.set.bag.length?DT.set.bag:['D','3','H','4']);return B.filter(c=>tb.includes(c.c)).sort((a,b)=>b.d-a.d)};
-function hpCompute(h,ti){
+function hpCompute(h,ti,fast){
   if(PL.src==null||(PL.src==='mine'&&!hasMine()))PL.src=hasMine()?'mine':'demo';
   const job=++HP.job,st=h.shots[ti],B=bag(),R=raster(h),dPin=dist(st,h.pin),eSt=Es(st,dPin,h),tee=isLineT(h,ti),maxD=maxReach(B);
   const res={tee,cells:[],best:null,clubs:{},eSt,step:3,busy:true,ti,adj:HP.adj||0};HP.res=res;const pts=[];
   if(tee){
     // tee shots on par 4s and 5s: each club keeps its own distance, scaled by the conditions slider
     const f=1+(HP.adj||0)/100,base=defT(h,ti),ang0=Math.atan2(base.x-st.x,base.y-st.y);
-    teeClubs(B).forEach(c0=>{const c={...c0,d:c0.d*f};if(c.d>dPin+30)return;const dth=2.5/c.d;for(let a=-0.35;a<=0.35;a+=dth){const an=ang0+a;pts.push({x:st.x+Math.sin(an)*c.d,y:st.y+Math.cos(an)*c.d,D:c.d,cl:c})}})}
+    teeClubs(B).forEach(c0=>{const c={...c0,d:c0.d*f};if(c.d>dPin+30)return;const dth=(fast?5:2.5)/c.d;for(let a=-0.35;a<=0.35;a+=dth){const an=ang0+a;pts.push({x:st.x+Math.sin(an)*c.d,y:st.y+Math.cos(an)*c.d,D:c.d,cl:c})}})}
   if(!pts.length){res.tee=false;
   // approaches: grid along the line to the pin, spread by distance
   const tgtP=h.pin,dT=dist(st,tgtP)||1,ux=(tgtP.x-st.x)/dT,uy=(tgtP.y-st.y)/dT,rx=uy,ry=-ux;
@@ -1679,16 +1679,22 @@ function hpCompute(h,ti){
   const a0=Math.min(30,dPin*.5),a1=Math.min(maxD,dPin+35);
   for(let a=a0;a<=a1;a+=s)for(let l=-Math.min(70,a*.45);l<=Math.min(70,a*.45);l+=s){const x=st.x+ux*a+rx*l,y=st.y+uy*a+ry*l,D=Math.hypot(x-st.x,y-st.y);if(D>maxD)continue;pts.push({x,y,D})}}
   let i=0;
-  const tick=()=>{if(job!==HP.job)return;const end=Math.min(pts.length,i+120);
-    for(;i<end;i++){const p=pts[i],sg=evalAim(R,h,st,eSt,p,p.cl||lieClub(spreadAt(B,p.D),st,false)),cell={x:p.x,y:p.y,sg,c:p.cl&&p.cl.c};res.cells.push(cell);if(!res.best||sg>res.best.sg)res.best=cell;
+  const tick=()=>{if(job!==HP.job)return;const end=fast&&res.tee?pts.length:Math.min(pts.length,i+120);
+    for(;i<end;i++){const p=pts[i],sg=evalAim(R,h,st,eSt,p,p.cl||lieClub(spreadAt(B,p.D),st,false),fast?150:NS),cell={x:p.x,y:p.y,sg,c:p.cl&&p.cl.c};res.cells.push(cell);if(!res.best||sg>res.best.sg)res.best=cell;
       if(cell.c){const cb=res.clubs[cell.c];if(!cb||sg>cb.sg)res.clubs[cell.c]=cell}}
     if(i<pts.length){HP.info=`Calculating… ${Math.round(i/pts.length*100)}%`;hpInfo(h);setTimeout(tick,0);return}
     res.busy=false;
-    if(res.tee){HP.club=res.best.c;drawMap();return}
+    if(res.tee){
+      // per club, aim at the middle of the near-best part of the arc (steadier than the single best point)
+      for(const c of Object.keys(res.clubs)){const cb=res.clubs[c],top=res.cells.filter(x=>x.c===c&&x.sg>=cb.sg-0.02);let W=0,ax=0,ay=0;
+        top.forEach(x=>{const w=x.sg-cb.sg+0.03;W+=w;ax+=x.x*w;ay+=x.y*w});if(W>0){ax/=W;ay/=W;const d0=dist(cb,st),k=d0/(Math.hypot(ax-st.x,ay-st.y)||1);res.clubs[c]={...cb,x:st.x+(ax-st.x)*k,y:st.y+(ay-st.y)*k}}}
+      res.best=Object.values(res.clubs).reduce((a,x)=>!a||x.sg>a.sg?x:a,null);
+      if(!HP.picked||!HP.club||!res.clubs[HP.club])HP.club=res.best.c;if(!fast)drawMap();return}
     // the best region is flat and the simulation is noisy: aim at the centre of the near-best cells
     const top=res.cells.filter(c=>c.sg>=res.best.sg-0.015);let W=0,cx=0,cy=0;top.forEach(c=>{const w=c.sg-res.best.sg+0.02;W+=w;cx+=c.x*w;cy+=c.y*w});
     if(W>0){const p={x:cx/W,y:cy/W},sg2=evalAim(R,h,st,eSt,p,lieClub(spreadAt(B,dist(p,st)),st,false));if(sg2>=res.best.sg-0.01)res.best={x:p.x,y:p.y,sg:Math.max(sg2,res.best.sg)}}
     drawMap()};
+  if(fast&&res.tee){tick();return}
   HP.info='Calculating…';setTimeout(tick,20);
 }
 function pinRel(h,st,p){const d=dist(st,h.pin)||1,ux=(h.pin.x-st.x)/d,uy=(h.pin.y-st.y)/d,dx=p.x-h.pin.x,dy=p.y-h.pin.y;
@@ -1728,7 +1734,7 @@ function hpInfo(h){
       ${a?`<span>Your target: <b class="${cls(a.sg)}">${f2(a.sg)}</b>${Math.abs(a.sg-best.sg)>0.005?` <small>(${f2(a.sg-best.sg)} vs best${r.tee?' with this club':''})</small>`:' <small>(best)</small>'}<br><small>${aimTxt(h,r,a.t)}${a.capped?' (beyond your longest shot)':''}</small></span>`:''}</div>`}
   el.innerHTML=html;
   const ps=$('#plsrc');if(ps)ps.onclick=()=>{PL.src=PL.src==='mine'?'demo':'mine';HP.key=null;drawMap()};
-  el.querySelectorAll('[data-pc]').forEach(b=>b.onclick=()=>{HP.club=b.dataset.pc;drawMap()});
+  el.querySelectorAll('[data-pc]').forEach(b=>b.onclick=()=>{HP.club=b.dataset.pc;HP.picked=true;drawMap()});
   const g=$('#plgo');if(g)g.onclick=()=>{const c=r.tee?(r.clubs[HP.club]||r.best):r.best,s=h.shots[r.ti];s.tgt={x:c.x,y:c.y};persist(R());drawMap()};
   hpSlider(h,r&&r.tee&&ti!=null);
 }
@@ -1738,17 +1744,18 @@ function hpSlider(h,show){
   if(!el){el=document.createElement('div');el.id='pladj';el.className='pladj';
     el.innerHTML=`<b id="pladjv"></b><div class="plrw"><input type="range" id="pladjr" min="-20" max="20" step="1" aria-label="Distance adjustment for wind, slope and firmness"></div><small>Distance</small>`;mw.appendChild(el);
     const inp=el.querySelector('input'),lab=()=>{const v=HP.adj||0;$('#pladjv').textContent=(v>0?'+':v<0?'−':'')+Math.abs(v)+'%'};
-    inp.oninput=()=>{HP.adj=+inp.value;lab()};inp.onchange=()=>{HP.adj=+inp.value;HP.key=null;drawMap()};
+    let raf=0;inp.oninput=()=>{HP.adj=+inp.value;lab();if(raf)return;raf=requestAnimationFrame(()=>{raf=0;HP.fast=true;HP.key=null;drawMap()})};
+    inp.onchange=()=>{HP.adj=+inp.value;lab();HP.fast=false;HP.key=null;drawMap()};
     el.querySelector('#pladjv').onclick=()=>{HP.adj=0;inp.value=0;lab();HP.key=null;drawMap()}}
   const inp=el.querySelector('input');if(+inp.value!==(HP.adj||0))inp.value=HP.adj||0;const v=HP.adj||0;$('#pladjv').textContent=(v>0?'+':v<0?'−':'')+Math.abs(v)+'%';
 }
 function planSync(h){
-  const hk=R().id+':'+(R().cur||0);if(HP.hole!==hk){HP.hole=hk;HP.adj=0}
+  const hk=R().id+':'+(R().cur||0);if(HP.hole!==hk){HP.hole=hk;HP.adj=0;HP.picked=false}
   if(!S.plan){HP.key=null;HP.job++;hpInfo(h);hpG(h);return}
   const ti=activeT(h);
   if(ti==null){HP.res=null;HP.key=null;HP.job++}
   else if(!drag||drag.k==='t'){const s=h.shots[ti],key=[h.cid,h.ci,ti,s.x.toFixed(1),s.y.toFixed(1),s.lie,s.lieD,s.sit,h.pin.x.toFixed(1),h.pin.y.toFixed(1),HP.adj||0,PL.src].join('|');
-    if(key!==HP.key){HP.key=key;hpCompute(h,ti)}}
+    if(key!==HP.key){HP.key=key;const f=HP.fast;HP.fast=false;hpCompute(h,ti,f);if(f&&HP.res&&!HP.res.busy){drawMap();return}}}
   hpInfo(h);hpG(h);
 }
 function hpG(h){
