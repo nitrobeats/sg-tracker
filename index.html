@@ -1394,10 +1394,10 @@ function vDT(){
       <button class="dtr" data-e="max"><span>Longest club off the ground<small>Carry with your longest club from the fairway</small></span><b>${st.max} yds</b></button>
       ${dtTab.edit==='max'?editor('max',st.max):''}
       <button class="dtr" data-e="bag"><span>Tee shot bag<small>Clubs the game asks for on tee shots</small></span><b>${st.bag.map(esc).join(' · ')||'None'}</b></button>
-      <button class="dtr" id="dtWg"><span>Wedge shots, 50–100 yds<small>Scored in feet from the hole and in strokes gained</small></span><b>${st.wedge===false?'Off':'On'}</b></button>
+      <button class="dtr" id="dtWg"><span>Wedge shots, 50–100 yds<small>Yards long/short, feet left/right, and strokes gained</small></span><b>${st.wedge===false?'Off':'On'}</b></button>
       ${dtTab.edit==='bag'?`<div class="chips bagc">${TEEBAG.map(c=>`<button data-c="${c}" class="${st.bag.includes(c)?'on':''}" aria-label="${teeName(c)}">${c}</button>`).join('')}</div>`:''}
     </div>
-    <p class="note">Approach yardages are random between those two carries, never the same twice in a row and spread evenly across the range. About one shot in four is a tee shot with a club from your tee bag${st.wedge===false?'':', and about one in five is a wedge shot from 50 to 100 yards'}. Everything you hit here feeds the strokes gained projections in Plan.</p>`;
+    <p class="note">Each game is one round of full swings, 32 shots in random order: 14 tee shots (8 driver, 4 three wood, 2 hybrid or long iron from your tee bag) and 18 approaches${st.wedge===false?' (wedges from 50 to 100 are off, so 14)':''}: 4 from 50–100 yds, 3 from 100–125, 3 from 125–150, 3 from 150–175, 2 from 175–200, 2 from 200–225 and 1 from 225+ (capped at your longest club). Everything you hit here feeds the strokes gained projections in Plan.</p>`;
   } else body=dtResults();
   app.innerHTML=`<div class="wrap"><h2>Dispersion testing</h2><div class="tabs">${[['play','Play'],['res','Dispersion testing results']].map(([k,l])=>`<button data-dt="${k}" class="${dtTab.t===k?'on':''}">${l}</button>`).join('')}</div>${body}</div>`;
   app.querySelectorAll('[data-dt]').forEach(b=>b.onclick=()=>{dtTab.t=b.dataset.dt;dtTab.edit=null;vDT()});
@@ -1408,7 +1408,7 @@ function vDT(){
   if($('#dtWg'))$('#dtWg').onclick=()=>{st.wedge=st.wedge===false;dtSave();vDT()};
   if($('#dtName'))$('#dtName').onchange=e=>{st.name=e.target.value.trim();dtSave()};
   if($('#dtStart'))$('#dtStart').onclick=()=>{st.name=($('#dtName')?$('#dtName').value:st.name||'').trim();dtSave();if(!st.name){$('#dtNameMsg').hidden=false;$('#dtName').focus();return}
-    DS={mode:'dt',id:uid(),date:today(),player:st.name,set:JSON.parse(JSON.stringify(st)),shots:[],teeQ:[]};dtNext(true);go('dtplay')};
+    const q=dtRound(st);DS={mode:'dt',id:uid(),date:today(),player:st.name,set:JSON.parse(JSON.stringify(st)),shots:[],teeQ:[],queue:q,n:q.length};dtNext(true);go('dtplay')};
   dtBindResults();
 }
 function dtYds(){
@@ -1417,7 +1417,21 @@ function dtYds(){
   const c=[];for(let y=lo;y<=hi;y++)if(prev==null||Math.abs(y-prev)>=gap)c.push([y,1/(1+(cnt[Math.floor(y/10)]||0))]);
   let t=Math.random()*c.reduce((a,x)=>a+x[1],0);for(const [y,w] of c){if((t-=w)<=0)return y}return c.at(-1)[0];
 }
+// one "round" of full swings: 14 tee shots (8 driver, 4 three wood, 2 hybrid or long iron) and 18 approaches
+const RND_APP=[[50,100,4],[100,125,3],[125,150,3],[150,175,3],[175,200,2],[200,225,2],[225,250,1]];
+function dtRound(set){
+  const bag=set.bag||[],has=c=>bag.includes(c),q=[];
+  const drv=has('D')?'D':bag[bag.length-1],fw=has('3')?'3':has('5W')?'5W':drv,longs=['H','4','5'].filter(has);
+  const lo1=longs[0]||fw,lo2=longs[1]||lo1;
+  if(bag.length){for(let i=0;i<8;i++)q.push({type:'tee',club:drv});for(let i=0;i<4;i++)q.push({type:'tee',club:fw});q.push({type:'tee',club:lo1},{type:'tee',club:lo2})}
+  const mx=Math.max(set.max||250,105);
+  for(const[a,b,n] of RND_APP){if(a<100&&set.wedge===false)continue;for(let i=0;i<n;i++){const hi=Math.min(b,mx),lo=Math.min(a,hi-1);q.push({type:a<100?'wedge':'app',target:Math.round(lo+Math.random()*(hi-lo))})}}
+  // shuffle, then avoid two tee shots in a row where possible
+  for(let i=q.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[q[i],q[j]]=[q[j],q[i]]}
+  for(let k=0;k<4;k++)for(let i=1;i<q.length;i++)if(q[i].type==='tee'&&q[i-1].type==='tee'){const j=q.findIndex((x,m)=>x.type!=='tee'&&(m===0||q[m-1].type!=='tee')&&(m+1>=q.length||q[m+1].type!=='tee'));if(j>=0)[q[i],q[j]]=[q[j],q[i]]}
+  return q}
 function dtNext(first){
+  if(DS.mode==='dt'&&DS.queue){const x=DS.queue[DS.shots.length];DS.cur=x.type==='tee'?{type:'tee',club:x.club,right:0,dist:null}:{type:x.type,target:x.target,long:0,right:0};DS.phase='intro';return}
   if(DS.mode==='wt'){const done=DS.shots.length,prev=DS.shots.at(-1);
     const y=DS.queue?DS.queue[done]:pickY(50,125,prev&&prev.target,8,DS.shots.map(x=>x.target));
     DS.cur={type:'wedge',target:y,long:0,right:0};DS.phase='intro';return}
@@ -1463,7 +1477,7 @@ function vDTPlay(){
       <div class="dthd ${intro?'intro':'up'} ${c.type==='tee'?'tee':''}" id="dthd"><div class="dtt">${title}</div><div class="dtsub">${sub}</div><div class="dtro" id="dtro">${intro?'':esc(dtFmt(c))}</div></div>
       <div class="dtin ${G?'app':''} ${intro?'hid':''}">${inp}</div>
     </div>
-    <div class="bar"><div class="br2"><button id="dtLeave">Leave game</button><span class="dtn">${DS.mode==='wt'?`Shot ${n}/${DS.n}<small>SG ${f2(DS.shots.reduce((a,x)=>a+wSG(x),0))}</small>`:`Shot ${n}`}</span><button id="dtNx" class="hol">Next shot</button></div></div>
+    <div class="bar"><div class="br2"><button id="dtLeave">Leave game</button><span class="dtn">${DS.mode==='wt'?`Shot ${n}/${DS.n}<small>SG ${f2(DS.shots.reduce((a,x)=>a+wSG(x),0))}</small>`:DS.n?`Shot ${n}/${DS.n}`:`Shot ${n}`}</span><button id="dtNx" class="hol">Next shot</button></div></div>
     <div class="dtm" id="dtm" hidden><div class="dtmc"><b>Finish session?</b><p>${DS.shots.length} shot${DS.shots.length===1?'':'s'} recorded. The shot on screen isn't saved until you press Next shot.${DS.mode==='wt'&&DS.queue?' An unfinished combine is saved but not scored.':''}</p><div class="row"><button id="dtNo">No</button><button id="dtYes" class="pri">Yes</button></div></div></div>
   </div>`;
   const grid=()=>{const g=$('#dtsvg');if(!g)return;const w=g.clientWidth||360,hh=g.clientHeight||480,R=c.R,k=Math.min(w,hh)/2/(R*1.25);c.k=k;c.vx=w/2/k;c.vy=hh/2/k;
@@ -1495,7 +1509,8 @@ function vDTPlay(){
     if(DS.phase==='intro')return;
     if(c.type==='tee'&&!c.dist){const d=$('#dtDist');d.classList.add('need');d.focus();return}
     DS.shots.push(c.type==='tee'?{type:'tee',club:c.club,dist:c.dist,right:c.right}:{type:c.type,target:c.target,long:c.long,right:c.right});
-    dtStore();if(DS.mode==='wt'&&DS.shots.length>=DS.n){clearTimeout(dtTimer);wtTab.t='res';wtTab.last=DS.id;DS=null;go('wt');return}dtNext();vDTPlay()};
+    dtStore();if(DS.mode==='wt'&&DS.shots.length>=DS.n){clearTimeout(dtTimer);wtTab.t='res';wtTab.last=DS.id;DS=null;go('wt');return}
+    if(DS.mode==='dt'&&DS.n&&DS.shots.length>=DS.n){clearTimeout(dtTimer);DS=null;dtTab.t='res';dtTab.sess='all';go('dt');return}dtNext();vDTPlay()};
   $('#dtLeave').onclick=()=>{$('#dtm').hidden=false};
   $('#dtNo').onclick=()=>{$('#dtm').hidden=true};
   $('#dtYes').onclick=()=>{clearTimeout(dtTimer);dtStore();const m=DS.mode;DS=null;if(m==='wt'){wtTab.t='res';go('wt')}else{dtTab.t='res';dtTab.sess='all';go('dt')}};
