@@ -1,11 +1,14 @@
 <!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SG tracker"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
 <title>Strokes gained tracker</title>
 <meta name="claude:search" content="A mobile web app for logging golf rounds shot by shot and scoring every shot in strokes gained against an approximate PGA Tour baseline. You drag ball markers onto a schematic hole, move the pin, and see the live distance to the hole while dragging. Results break down into off the tee, approach, around the green and putting, like golf stat apps such as Upgame or Golfmetrics.">
 <style>
+/* no double-tap zoom on taps; maps and sliders keep their own touch handling */
+html,body,*{touch-action:manipulation}
+
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#000000);--ink:light-dark(#1d1d1f,#f5f5f7);--mute:light-dark(#6e6e73,#98989d);--line:light-dark(#e5e5ea,#38383a);--card:light-dark(#f2f2f7,#1c1c1e);--deep:light-dark(#007aff,#0a84ff);--acc:light-dark(#ff3b30,#ff453a);--pos:light-dark(#248a3d,#30d158);--neg:light-dark(#d70015,#ff453a);--rough:#4a8c3d;--fw:#78bd5a;--gr:#a5df88;--sand:#ecdca6;--glass:light-dark(rgba(255,255,255,.82),rgba(28,28,30,.82))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
