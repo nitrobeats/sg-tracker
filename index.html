@@ -184,6 +184,15 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .dlb{font:500 11px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;fill:var(--mute)}.dlt{font:600 12px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;fill:var(--mute);letter-spacing:.02em}
 .dtg0{fill:var(--mute)}
 .dbl{fill:var(--deep);stroke:#fff;stroke-width:2;filter:drop-shadow(0 2px 4px rgba(0,0,0,.25))}
+.dsv{position:absolute;left:10px;top:8px;bottom:92px;width:56px;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:2}
+.dsh{position:absolute;left:10px;right:10px;bottom:22px;height:56px;display:flex;align-items:center;gap:8px;z-index:2}
+.dsv button,.dsh button{flex:none;width:48px;height:48px;min-height:48px;padding:0;border-radius:50%;font-size:24px;font-weight:400;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 8px rgba(0,0,0,.12);color:var(--ink)}
+.dst{position:relative;flex:1;align-self:stretch;touch-action:none;cursor:pointer}
+.dst i{position:absolute;background:light-dark(#c7c7cc,#48484a);border-radius:3px}
+.dsv .dst i{left:50%;top:0;bottom:0;width:5px;transform:translateX(-50%)}.dsh .dst i{top:50%;left:0;right:0;height:5px;transform:translateY(-50%)}
+.dst::after{content:'';position:absolute;background:var(--mute)}.dsv .dst::after{left:16px;right:16px;top:50%;height:2px}.dsh .dst::after{top:16px;bottom:16px;left:50%;width:2px}
+.dst b{position:absolute;min-width:48px;height:34px;padding:0 8px;border-radius:17px;background:var(--deep);color:#fff;font-size:16px;font-weight:700;display:grid;place-items:center;transform:translate(-50%,-50%);box-shadow:0 2px 8px rgba(0,0,0,.25);transition:transform .1s;white-space:nowrap;pointer-events:none}
+.dsv .dst b{left:50%}.dsh .dst b{top:50%}.dst.on b{transform:translate(-50%,-50%) scale(1.12)}
 .dtvb{position:absolute;left:14px;top:50%;transform:translateY(-50%);display:grid;gap:12px}
 .dthb{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:120px}
 .dtvb button,.dthb button{width:52px;height:52px;min-height:52px;padding:0;border-radius:50%;font-size:26px;font-weight:400;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 8px rgba(0,0,0,.12);color:var(--ink)}
@@ -1450,9 +1459,8 @@ function dtFmt(c){
   const lr=c.right===0?'0 yds':Math.abs(c.right)+' yds '+(c.right<0?'L':'R');
   if(c.type==='tee')return c.dist?c.dist+' yds, '+lr:(c.right?lr:'');
   if(c.type==='wedge'){const p=wProx(c),g=wSG(c);if(!c.long&&!c.right)return'Holed · SG '+f2(g);
-    const ly=Math.round(c.long/3);return`${ly?Math.abs(ly)+' yds '+(ly>0?'long':'short'):'pin high'}, ${c.right?Math.abs(c.right)+' ft '+(c.right<0?'L':'R'):'online'} · SG ${f2(g)}`}
-  if(!c.long&&!c.right)return'On target';
-  return Math.abs(c.long)+' yds '+(c.long>=0?'+':'−')+', '+lr;
+    return`${c.target+Math.round(c.long/3)} yds, ${c.right?Math.abs(c.right)+' ft '+(c.right<0?'L':'R'):'on line'} · SG ${f2(g)}`}
+  return(c.target+c.long)+' yds, '+(c.right?lr:'on line');
 }
 const dtR0=c=>c.type==='wedge'?Math.max(24,Math.round(c.target*0.33)):Math.max(12,Math.round(c.target*0.12));
 const dtR=c=>Math.max(dtR0(c),Math.ceil(Math.max(Math.abs(c.long||0),Math.abs(c.right||0))*1.15));
@@ -1464,8 +1472,8 @@ function vDTPlay(){
   let inp='';
   if(G){
     inp=`<div class="dtfull"><svg id="dtsvg" role="img" aria-label="Drag to where the ball ${c.type==='wedge'?'finished relative to the hole':'landed relative to the target'}"></svg>
-      <div class="dtvb"><button id="dLp" aria-label="One yard longer">+</button><button id="dLm" aria-label="One yard shorter">−</button></div>
-      <div class="dthb"><button id="dRm" aria-label="One ${U} left">−</button><button id="dRp" aria-label="One ${U} right">+</button></div></div>`}
+      <div class="dsv"><button id="dLp" aria-label="One yard longer">+</button><div class="dst" id="dsL" role="slider" aria-label="Yardage"><i></i><b id="dsLt"></b></div><button id="dLm" aria-label="One yard shorter">−</button></div>
+      <div class="dsh"><button id="dRm" aria-label="One ${U} left">−</button><div class="dst" id="dsR" role="slider" aria-label="Left or right"><i></i><b id="dsRt"></b></div><button id="dRp" aria-label="One ${U} right">+</button></div></div>`}
   else inp=`<label class="dtyd"><input id="dtDist" type="number" inputmode="numeric" placeholder="Yards" value="${c.dist??''}" aria-label="Tee shot yardage"><span>yds</span></label>
       <svg id="dtline" viewBox="-110 -30 220 60" role="img" aria-label="Drag the ball to how far left or right it finished">
         ${(()=>{const L=c.R,st=L>60?20:10,a=[];for(let v=-L;v<=L;v+=st)a.push(v);return a})().map(v=>`<line x1="${v*100/c.R}" y1="${v?-8:-16}" x2="${v*100/c.R}" y2="${v?8:16}" class="dax"/><text x="${v*100/c.R}" y="26" class="dlb2" text-anchor="middle">${Math.abs(v)}</text>`).join('')}
@@ -1491,16 +1499,26 @@ function vDTPlay(){
       for(let i=1;i*sy*3*k<hh/2;i++)gl+=`<line x1="${-w/2}" y1="${-i*sy*3*k}" x2="${w/2}" y2="${-i*sy*3*k}" class="drg"/><line x1="${-w/2}" y1="${i*sy*3*k}" x2="${w/2}" y2="${i*sy*3*k}" class="drg"/><text x="4" y="${-i*sy*3*k-4}" class="dlb">${i*sy} yds</text>`}
     g.innerHTML=(c.type==='wedge'?gl:rings.map(r=>`<circle r="${r*k}" class="drg"/><text x="${r*k+4}" y="15" class="dlb">${Math.round(r)}</text>`).join(''))
       +`<line x1="${-w/2}" y1="0" x2="${w/2}" y2="0" class="dax"/><line x1="0" y1="${-hh/2}" x2="0" y2="${hh/2}" class="dax"/>`
-      +`<text x="0" y="${-hh/2+18}" class="dlt" text-anchor="middle">Long</text><text x="0" y="${hh/2-96}" class="dlt" text-anchor="middle">Short</text><text x="${-w/2+72}" y="-8" class="dlt">L</text><text x="${w/2-14}" y="-8" class="dlt" text-anchor="end">R</text>`
+      +`<text x="-8" y="${-hh/2+18}" class="dlt" text-anchor="end">Long</text><text x="0" y="${hh/2-96}" class="dlt" text-anchor="middle">Short</text><text x="${-w/2+72}" y="-8" class="dlt">L</text><text x="${w/2-14}" y="-8" class="dlt" text-anchor="end">R</text>`
       +(c.type==='wedge'?`<circle r="${Math.max(4,0.36*k)}" class="dtcup"/>`:`<circle r="3" class="dtg0"/>`)+`<g id="dball" transform="translate(${c.right*k} ${-c.long*k})"><circle r="11" class="dbl"/></g>`};
   const upd=()=>{const ro=$('#dtro');if(ro)ro.textContent=dtFmt(c);const b=$('#dball');if(!b)return;
-    if(G){const k=c.k;b.setAttribute('transform',`translate(${c.right*k} ${-c.long*k})`)}else b.setAttribute('transform',`translate(${c.right*100/c.R} 0)`)};
+    if(G){const k=c.k;b.setAttribute('transform',`translate(${c.right*k} ${-c.long*k})`);sl()}else b.setAttribute('transform',`translate(${c.right*100/c.R} 0)`)};
+  const W=c.type==='wedge',lim=()=>({L:Math.max(1,Math.floor((c.vy||30)/(W?3:1))),Rr:Math.max(1,Math.floor(c.vx||30))});
+  const sl=()=>{const t1=$('#dsLt'),t2=$('#dsRt');if(!t1)return;const{L,Rr}=lim(),ly=W?Math.round(c.long/3):c.long;
+    t1.style.top=(50-Math.max(-1,Math.min(1,ly/L))*50)+'%';t1.textContent=c.target+ly;
+    t2.style.left=(50+Math.max(-1,Math.min(1,c.right/Rr))*50)+'%';t2.textContent=c.right?Math.abs(c.right)+(c.right<0?'L':'R'):'0'};
+  const drag=(el,vert)=>{if(!el)return;const set=e=>{const r=el.getBoundingClientRect(),{L,Rr}=lim();
+      if(vert){const f=1-2*Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));c.long=Math.round(f*L)*(W?3:1)}
+      else{const f=2*Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))-1;c.right=Math.round(f*Rr)}upd()};
+    el.onpointerdown=e=>{e.preventDefault();el.setPointerCapture(e.pointerId);el.classList.add('on');set(e);el.onpointermove=set};
+    el.onpointerup=el.onpointercancel=()=>{el.onpointermove=null;el.classList.remove('on')}};
   clearTimeout(dtTimer);
   if(intro){dtTimer=setTimeout(()=>{DS.phase='input';$('#dthd').classList.replace('intro','up');$('.dtin').classList.remove('hid');upd()},2000);
     $('#dthd').onclick=()=>{clearTimeout(dtTimer);DS.phase='input';$('#dthd').classList.replace('intro','up');$('.dtin').classList.remove('hid');upd()}}
   const step=(k,d)=>{if(k==='l')c.long+=d*(c.type==='wedge'?3:1);else c.right+=d;if(G?(Math.abs(c.right)>c.vx-5||Math.abs(c.long)>c.vy-5):Math.abs(c.right)>c.R){const ae=document.activeElement&&document.activeElement.id;vDTPlay();if(ae&&$('#'+ae))$('#'+ae).focus()}else upd()};
   [['#dLp','l',1],['#dLm','l',-1],['#dRp','r',1],['#dRm','r',-1]].forEach(([id,k,d])=>{const b=$(id);if(b)b.onclick=()=>step(k,d)});
-  grid();if($('#dtsvg')){const ro=new ResizeObserver(()=>{grid()});ro.observe($('#dtsvg'))}
+  grid();if($('#dtsvg')){const ro=new ResizeObserver(()=>{grid();upd()});ro.observe($('#dtsvg'))}
+  drag($('#dsL'),1);drag($('#dsR'),0);
   const svg=$('#dtsvg')||$('#dtline');
   if(svg){const set=e=>{const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
       if(G){const k=c.k;c.right=Math.max(-Math.floor(c.vx),Math.min(Math.floor(c.vx),Math.round(p.x/k)));c.long=Math.max(-Math.floor(c.vy),Math.min(Math.floor(c.vy),Math.round(-p.y/k)));if(c.type==='wedge')c.long=Math.round(c.long/3)*3}
