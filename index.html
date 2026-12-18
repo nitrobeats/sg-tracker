@@ -184,13 +184,12 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .dlb{font:500 11px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;fill:var(--mute)}.dlt{font:600 12px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;fill:var(--mute);letter-spacing:.02em}
 .dtg0{fill:var(--mute)}
 .dbl{fill:var(--deep);stroke:#fff;stroke-width:2;filter:drop-shadow(0 2px 4px rgba(0,0,0,.25))}
-.dsv{position:absolute;left:10px;top:8px;bottom:92px;width:56px;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:2}
+.dsv{position:absolute;right:10px;top:8px;bottom:92px;width:56px;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:2}
 .dsh{position:absolute;left:10px;right:10px;bottom:22px;height:56px;display:flex;align-items:center;gap:8px;z-index:2}
 .dsv button,.dsh button{flex:none;width:48px;height:48px;min-height:48px;padding:0;border-radius:50%;font-size:24px;font-weight:400;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 8px rgba(0,0,0,.12);color:var(--ink)}
 .dst{position:relative;flex:1;align-self:stretch;touch-action:none;cursor:pointer}
 .dst i{position:absolute;background:light-dark(#c7c7cc,#48484a);border-radius:3px}
 .dsv .dst i{left:50%;top:0;bottom:0;width:5px;transform:translateX(-50%)}.dsh .dst i{top:50%;left:0;right:0;height:5px;transform:translateY(-50%)}
-.dst::after{content:'';position:absolute;background:var(--mute)}.dsv .dst::after{left:16px;right:16px;top:50%;height:2px}.dsh .dst::after{top:16px;bottom:16px;left:50%;width:2px}
 .dst b{position:absolute;min-width:48px;height:34px;padding:0 8px;border-radius:17px;background:var(--deep);color:#fff;font-size:16px;font-weight:700;display:grid;place-items:center;transform:translate(-50%,-50%);box-shadow:0 2px 8px rgba(0,0,0,.25);transition:transform .1s;white-space:nowrap;pointer-events:none}
 .dsv .dst b{left:50%}.dsh .dst b{top:50%}.dst.on b{transform:translate(-50%,-50%) scale(1.12)}
 .dtvb{position:absolute;left:14px;top:50%;transform:translateY(-50%);display:grid;gap:12px}
@@ -1456,7 +1455,7 @@ function dtNext(first){
   DS.phase='intro';
 }
 function dtFmt(c){
-  const lr=c.right===0?'0 yds':Math.abs(c.right)+' yds '+(c.right<0?'L':'R');
+  const lr=c.right===0?'0 yds':Math.abs(c.right)+(Math.abs(c.right)===1?' yd ':' yds ')+(c.right<0?'L':'R');
   if(c.type==='tee')return c.dist?c.dist+' yds, '+lr:(c.right?lr:'');
   if(c.type==='wedge'){const p=wProx(c),g=wSG(c);if(!c.long&&!c.right)return'Holed · SG '+f2(g);
     return`${c.target+Math.round(c.long/3)} yds, ${c.right?Math.abs(c.right)+' ft '+(c.right<0?'L':'R'):'on line'} · SG ${f2(g)}`}
@@ -1491,15 +1490,15 @@ function vDTPlay(){
     <div class="bar"><div class="br2"><button id="dtLeave">Leave game</button><span class="dtn">${DS.mode==='wt'?`Shot ${n}/${DS.n}<small>SG ${f2(DS.shots.reduce((a,x)=>a+wSG(x),0))}</small>`:DS.n?`Shot ${n}/${DS.n}`:`Shot ${n}`}</span><button id="dtNx" class="hol">Next shot</button></div></div>
     <div class="dtm" id="dtm" hidden><div class="dtmc"><b>Finish session?</b><p>${DS.shots.length} shot${DS.shots.length===1?'':'s'} recorded. The shot on screen isn't saved until you press Next shot.${DS.mode==='wt'&&DS.queue?' An unfinished combine is saved but not scored.':''}</p><div class="row"><button id="dtNo">No</button><button id="dtYes" class="pri">Yes</button></div></div></div>
   </div>`;
-  const grid=()=>{const g=$('#dtsvg');if(!g)return;const w=g.clientWidth||360,hh=g.clientHeight||480,R=c.R,k=Math.min(w,hh)/2/(R*1.25);c.k=k;c.vx=w/2/k;c.vy=hh/2/k;
-    g.setAttribute('viewBox',`${-w/2} ${-hh/2} ${w} ${hh}`);const step=R/3,rings=[];for(let r=step;r*k<Math.hypot(w,hh)/2;r+=step)rings.push(r);
+  const grid=()=>{const g=$('#dtsvg');if(!g)return;const w=g.clientWidth||360,hh=g.clientHeight||480,R=c.R,cy=Math.max(60,(hh-84)/2),T=-cy,B=hh-cy,k=Math.min(w/2,cy)/(R*1.25);c.k=k;c.vx=w/2/k;c.vy=cy/k;
+    g.setAttribute('viewBox',`${-w/2} ${T} ${w} ${hh}`);const step=R/3,rings=[];for(let r=step;r*k<Math.hypot(w/2,Math.max(cy,B));r+=step)rings.push(r);
     // wedges: a square grid, yards long/short and feet left/right
     const sx=Math.max(5,Math.round(R/3/5)*5),sy=Math.max(1,Math.round(R/9));let gl='';
-    if(c.type==='wedge'){for(let i=1;i*sx*k<w/2;i++)gl+=`<line x1="${i*sx*k}" y1="${-hh/2}" x2="${i*sx*k}" y2="${hh/2}" class="drg"/><line x1="${-i*sx*k}" y1="${-hh/2}" x2="${-i*sx*k}" y2="${hh/2}" class="drg"/><text x="${i*sx*k+3}" y="15" class="dlb">${i*sx} ft</text>`;
-      for(let i=1;i*sy*3*k<hh/2;i++)gl+=`<line x1="${-w/2}" y1="${-i*sy*3*k}" x2="${w/2}" y2="${-i*sy*3*k}" class="drg"/><line x1="${-w/2}" y1="${i*sy*3*k}" x2="${w/2}" y2="${i*sy*3*k}" class="drg"/><text x="4" y="${-i*sy*3*k-4}" class="dlb">${i*sy} yds</text>`}
-    g.innerHTML=(c.type==='wedge'?gl:rings.map(r=>`<circle r="${r*k}" class="drg"/><text x="${r*k+4}" y="15" class="dlb">${Math.round(r)}</text>`).join(''))
-      +`<line x1="${-w/2}" y1="0" x2="${w/2}" y2="0" class="dax"/><line x1="0" y1="${-hh/2}" x2="0" y2="${hh/2}" class="dax"/>`
-      +`<text x="-8" y="${-hh/2+18}" class="dlt" text-anchor="end">Long</text><text x="0" y="${hh/2-96}" class="dlt" text-anchor="middle">Short</text><text x="${-w/2+72}" y="-8" class="dlt">L</text><text x="${w/2-14}" y="-8" class="dlt" text-anchor="end">R</text>`
+    if(c.type==='wedge'){for(let i=1;i*sx*k<w/2;i++)gl+=`<line x1="${i*sx*k}" y1="${T}" x2="${i*sx*k}" y2="${B}" class="drg"/><line x1="${-i*sx*k}" y1="${T}" x2="${-i*sx*k}" y2="${B}" class="drg"/><text x="${-i*sx*k-3}" y="15" class="dlb" text-anchor="end">${i*sx} ft</text>`;
+      for(let i=1;i*sy*3*k<Math.max(cy,B);i++)gl+=`<line x1="${-w/2}" y1="${-i*sy*3*k}" x2="${w/2}" y2="${-i*sy*3*k}" class="drg"/><line x1="${-w/2}" y1="${i*sy*3*k}" x2="${w/2}" y2="${i*sy*3*k}" class="drg"/><text x="4" y="${-i*sy*3*k-4}" class="dlb">${i*sy} yds</text>`}
+    g.innerHTML=(c.type==='wedge'?gl:rings.map(r=>`<circle r="${r*k}" class="drg"/><text x="${-r*k-4}" y="15" class="dlb" text-anchor="end">${Math.round(r)}</text>`).join(''))
+      +`<line x1="${-w/2}" y1="0" x2="${w/2}" y2="0" class="dax"/><line x1="0" y1="${T}" x2="0" y2="${B}" class="dax"/>`
+      +`<text x="-8" y="${T+18}" class="dlt" text-anchor="end">Long</text><text x="-8" y="${B-96}" class="dlt" text-anchor="end">Short</text><text x="${-w/2+14}" y="-8" class="dlt">L</text><text x="${w/2-72}" y="-8" class="dlt" text-anchor="end">R</text>`
       +(c.type==='wedge'?`<circle r="${Math.max(4,0.36*k)}" class="dtcup"/>`:`<circle r="3" class="dtg0"/>`)+`<g id="dball" transform="translate(${c.right*k} ${-c.long*k})"><circle r="11" class="dbl"/></g>`};
   const upd=()=>{const ro=$('#dtro');if(ro)ro.textContent=dtFmt(c);const b=$('#dball');if(!b)return;
     if(G){const k=c.k;b.setAttribute('transform',`translate(${c.right*k} ${-c.long*k})`);sl()}else b.setAttribute('transform',`translate(${c.right*100/c.R} 0)`)};
