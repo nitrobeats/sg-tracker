@@ -1788,11 +1788,16 @@ function dtFit(){
   if(ap.length>=8){const rL=ap.map(s=>s.right/s.target),rD=ap.map(s=>s.long/s.target);const r0=corr(rL,rD);out.app={lat:sdv(rL),lon:sdv(rD),bl:avg(rL),bd:avg(rD),n:ap.length,r:r0,rho:shrinkRho(r0,ap.length)}}
   out.tee={};TEEBAG.forEach(c=>{const a=sh.filter(s=>s.type==='tee'&&s.club===c);if(a.length>=5){const d=avg(a.map(s=>s.dist));out.tee[c]={d,lat:sdv(a.map(s=>s.right))/d,lon:sdv(a.map(s=>s.dist))/d,bl:avg(a.map(s=>s.right))/d,n:a.length}}});
   out.wedge=wedgeFit(sh.filter(s=>s.type==='wedge'));
+  // one tilt for the whole bag: approaches and every tee club, each standardised, pooled into one correlation
+  const zx=[],zy=[],push=(xs,ys)=>{if(xs.length<3)return;const mx=avg(xs),my=avg(ys),sx=sdv(xs),sy=sdv(ys);if(!sx||!sy)return;xs.forEach((x,i)=>{zx.push((x-mx)/sx);zy.push((ys[i]-my)/sy)})};
+  if(ap.length)push(ap.map(s=>s.right/s.target),ap.map(s=>s.long/s.target));
+  TEEBAG.forEach(c=>{const a=sh.filter(s=>s.type==='tee'&&s.club===c&&s.dist);push(a.map(s=>s.right),a.map(s=>s.dist))});
+  if(zx.length>=8){const r=corr(zx,zy);out.tilt={r,n:zx.length,rho:shrinkRho(r,zx.length)};if(out.app)out.app.rho=out.tilt.rho}
   return out}
 function bag(){
-  const b=DEMO_BAG.map(([c,d,lat,lon])=>({c,d,lat,lon,bl:0,bd:0,rho:['D','3','H','5W'].includes(c)?0:DEMO_RHO}));
+  const b=DEMO_BAG.map(([c,d,lat,lon])=>({c,d,lat,lon,bl:0,bd:0,rho:DEMO_RHO}));
   if(PL.src!=='mine')return b;const f=dtFit();
-  const o=b.map(x=>{const t=f.tee[x.c];if(t)return{c:x.c,d:Math.round(t.d),lat:t.lat,lon:t.lon,bl:t.bl,bd:0,mine:true};if(f.app&&!['D','3','H','5W'].includes(x.c))return{...x,lat:f.app.lat,lon:f.app.lon,bl:f.app.bl,bd:f.app.bd,rho:f.app.rho,mine:true};return x});
+  const o=b.map(x=>{const t=f.tee[x.c];const rho=f.tilt?f.tilt.rho:DEMO_RHO;if(t)return{c:x.c,d:Math.round(t.d),lat:t.lat,lon:t.lon,bl:t.bl,bd:0,rho,mine:true};if(f.app&&!['D','3','H','5W'].includes(x.c))return{...x,lat:f.app.lat,lon:f.app.lon,bl:f.app.bl,bd:f.app.bd,rho,mine:true};return x});
   if(f.wedge)o.wedge=f.wedge;return o;
 }
 const hasMine=()=>{const f=dtFit();return!!(f.app||f.wedge||Object.keys(f.tee).length)};
