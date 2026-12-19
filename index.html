@@ -1389,6 +1389,12 @@ const wSG=s=>E('fairway',s.target)-E('green',wProx(s)/3)-1;
 function pickY(lo,hi,prev,gap,used){const cnt={};used.forEach(y=>{const b=Math.floor(y/10);cnt[b]=(cnt[b]||0)+1});
   const c=[];for(let y=lo;y<=hi;y++)if(prev==null||Math.abs(y-prev)>=gap)c.push([y,1/(1+(cnt[Math.floor(y/10)]||0))]);
   let t=Math.random()*c.reduce((a,x)=>a+x[1],0);for(const [y,w] of c){if((t-=w)<=0)return y}return c.at(-1)[0]}
+const corr=(a,b)=>{if(a.length<3)return 0;const ma=avg(a),mb=avg(b);let sab=0,saa=0,sbb=0;a.forEach((x,i)=>{sab+=(x-ma)*(b[i]-mb);saa+=(x-ma)**2;sbb+=(b[i]-mb)**2});return saa&&sbb?sab/Math.sqrt(saa*sbb):0};
+// tilt: correlation of left/right with long/short, pulled toward zero when there are few shots
+const shrinkRho=(r,n)=>Math.max(-.6,Math.min(.6,r*n/(n+15)));
+const DEMO_RHO=-0.2;
+// a tilted spread ellipse in SVG space (x = right, y = short): radii and clockwise rotation
+function ellT(sl,sd,rho){const a=sl*sl,c=sd*sd,b=-(rho||0)*sl*sd,m=(a+c)/2,q=Math.sqrt(((a-c)/2)**2+b*b);return{rx:Math.sqrt(m+q),ry:Math.sqrt(Math.max(0,m-q)),deg:Math.atan2(2*b,a-c)*90/Math.PI}}
 const sdv=a=>{if(a.length<2)return null;const m=avg(a);return Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/(a.length-1))};
 
 function vDT(){
@@ -1550,17 +1556,17 @@ function dtResults(){
   if(RT==='wedge'){const f=wedgeFit(wg);o+='<h3>Wedges, 50–100 yds</h3>'+wedgeBlock(wg)+(f?`<p class="note">Plan uses your wedge spread inside about 105 yards: ±${(f.lat(60)*3).toFixed(1)} ft left/right and ±${f.lon(60).toFixed(1)} yds long/short at 60 yards, ±${(f.lat(95)*3).toFixed(1)} ft and ±${f.lon(95).toFixed(1)} yds at 95.</p>`:`<p class="note">Plan starts using your wedge pattern after 8 wedge shots.</p>`)}
   if(RT==='app'){o+='<h3>Approach shots</h3>';
   if(ap.length<2)o+='<p class="note">Not enough approach shots yet.</p>';
-  else{const rL=ap.map(s=>s.right/s.target),rD=ap.map(s=>s.long/s.target),bL=avg(rL),bD=avg(rD),sL=sdv(rL),sD=sdv(rD);
+  else{const rL=ap.map(s=>s.right/s.target),rD=ap.map(s=>s.long/s.target),bL=avg(rL),bD=avg(rD),sL=sdv(rL),sD=sdv(rD),r0=corr(rL,rD),rho=shrinkRho(r0,ap.length),ET=ellT(sL,sD,rho);
     const zbig=ap.filter((s,i)=>Math.abs((rL[i]-bL)/sL)>2.5||Math.abs((rD[i]-bD)/sD)>2.5).length;
     const at=d=>`±${(sL*d).toFixed(1)} L/R · ±${(sD*d).toFixed(1)} long/short`;
     const N=150,K=100/25,pts=ap.map(s=>[s.right/s.target*N,s.long/s.target*N]);
-    o+=tiles([['Shots',String(ap.length)],['Left/right spread',(sL*100).toFixed(1)+'% of distance'],['Long/short spread',(sD*100).toFixed(1)+'% of distance'],['Average miss',`${(Math.abs(bD)*N).toFixed(1)} yds ${bD>=0?'long':'short'}, ${(Math.abs(bL)*N).toFixed(1)} ${bL>=0?'R':'L'} at 150`],['Big misses (2.5× spread)',pct(zbig,ap.length)],['Estimate accuracy',conf(ap.length)]]);
+    o+=tiles([['Shots',String(ap.length)],['Left/right spread',(sL*100).toFixed(1)+'% of distance'],['Long/short spread',(sD*100).toFixed(1)+'% of distance'],['Average miss',`${(Math.abs(bD)*N).toFixed(1)} yds ${bD>=0?'long':'short'}, ${(Math.abs(bL)*N).toFixed(1)} ${bL>=0?'R':'L'} at 150`],['Big misses (2.5× spread)',pct(zbig,ap.length)],['Tilt',Math.abs(rho)<.05?'None yet':rho<0?'Short right → long left':'Short left → long right'],['Estimate accuracy',conf(ap.length)]]);
     o+=`<div class="figw"><svg viewBox="-110 -110 220 220" class="fig" role="img" aria-label="Approach dispersion scaled to 150 yards">
       <rect x="-110" y="-110" width="220" height="220" fill="var(--card)"/>
       ${[10,20].map(v=>`<circle r="${v*K}" fill="none" stroke="#0e1a1333"/><text x="${v*K+2}" y="-2" class="lab2">${v} yds</text>`).join('')}
       <line x1="-110" y1="0" x2="110" y2="0" stroke="#0e1a1333"/><line x1="0" y1="-110" x2="0" y2="110" stroke="#0e1a1333"/>
-      <ellipse cx="${bL*N*K}" cy="${-bD*N*K}" rx="${sL*N*K}" ry="${sD*N*K}" fill="none" stroke="var(--deep)" stroke-width="1.5"/>
-      <ellipse cx="${bL*N*K}" cy="${-bD*N*K}" rx="${2*sL*N*K}" ry="${2*sD*N*K}" fill="none" stroke="var(--deep)" stroke-dasharray="3 3"/>
+      <g transform="translate(${bL*N*K} ${-bD*N*K}) rotate(${ET.deg.toFixed(1)})"><ellipse rx="${ET.rx*N*K}" ry="${ET.ry*N*K}" fill="none" stroke="var(--deep)" stroke-width="1.5"/>
+      <ellipse rx="${2*ET.rx*N*K}" ry="${2*ET.ry*N*K}" fill="none" stroke="var(--deep)" stroke-dasharray="3 3"/></g>
       ${pts.map(([x,y])=>`<circle cx="${Math.max(-106,Math.min(106,x*K)).toFixed(1)}" cy="${Math.max(-106,Math.min(106,-y*K)).toFixed(1)}" r="2.6" class="dot"/>`).join('')}
       <text x="0" y="-98" class="lab dk" text-anchor="middle">Long</text><text x="0" y="104" class="lab dk" text-anchor="middle">Short</text></svg></div>
       <table><thead><tr><th>Distance</th><th>Typical spread (1 SD)</th></tr></thead><tbody>${[100,150,200,250].filter(d=>d>=DT.set.min-10&&d<=DT.set.max+10).map(d=>`<tr><td>${d} yds</td><td>${at(d)} yds</td></tr>`).join('')}</tbody></table>
@@ -1774,19 +1780,19 @@ function outcome(R,h,st,eSt,x,y){const c=rAt(R,x,y);
   if(c===1){const L=Math.hypot(st.x-x,st.y-y)||1,ux=(st.x-x)/L,uy=(st.y-y)/L;let t=0;while(t<L&&rAt(R,x+ux*t,y+uy*t)===1)t+=1;t=Math.min(L,t+2);return eAt(R,h,x+ux*t,y+uy*t)+1}
   return eAt(R,h,x,y)}
 function evalAim(R,h,st,eSt,aim,cl,n){
-  const dx=aim.x-st.x,dy=aim.y-st.y,D=Math.hypot(dx,dy)||1,ux=dx/D,uy=dy/D,rx=uy,ry=-ux,sl=cl.lat*D,sd=cl.lon*D,bl=(cl.bl||0)*D,bd=(cl.bd||0)*D;let tot=0;n=Math.min(n||NS,NS);
-  for(let i=0;i<n;i++){const[z1,z2,m]=ZS[i],la=bl+sl*z1*m,lo=bd+sd*z2*m;tot+=outcome(R,h,st,eSt,aim.x+ux*lo+rx*la,aim.y+uy*lo+ry*la)}
+  const dx=aim.x-st.x,dy=aim.y-st.y,D=Math.hypot(dx,dy)||1,ux=dx/D,uy=dy/D,rx=uy,ry=-ux,sl=cl.lat*D,sd=cl.lon*D,bl=(cl.bl||0)*D,bd=(cl.bd||0)*D,rho=cl.rho||0,rc=Math.sqrt(1-rho*rho);let tot=0;n=Math.min(n||NS,NS);
+  for(let i=0;i<n;i++){const[z1,z2,m]=ZS[i],la=bl+sl*z1*m,lo=bd+sd*(rho*z1+rc*z2)*m;tot+=outcome(R,h,st,eSt,aim.x+ux*lo+rx*la,aim.y+uy*lo+ry*la)}
   return eSt-tot/n-1}
 function dtFit(){
   const sh=DT.sessions.filter(s=>plOf(s)===plOf(null)).flatMap(s=>s.shots),ap=sh.filter(s=>s.type==='app'),out={};
-  if(ap.length>=8){const rL=ap.map(s=>s.right/s.target),rD=ap.map(s=>s.long/s.target);out.app={lat:sdv(rL),lon:sdv(rD),bl:avg(rL),bd:avg(rD),n:ap.length}}
+  if(ap.length>=8){const rL=ap.map(s=>s.right/s.target),rD=ap.map(s=>s.long/s.target);const r0=corr(rL,rD);out.app={lat:sdv(rL),lon:sdv(rD),bl:avg(rL),bd:avg(rD),n:ap.length,r:r0,rho:shrinkRho(r0,ap.length)}}
   out.tee={};TEEBAG.forEach(c=>{const a=sh.filter(s=>s.type==='tee'&&s.club===c);if(a.length>=5){const d=avg(a.map(s=>s.dist));out.tee[c]={d,lat:sdv(a.map(s=>s.right))/d,lon:sdv(a.map(s=>s.dist))/d,bl:avg(a.map(s=>s.right))/d,n:a.length}}});
   out.wedge=wedgeFit(sh.filter(s=>s.type==='wedge'));
   return out}
 function bag(){
-  const b=DEMO_BAG.map(([c,d,lat,lon])=>({c,d,lat,lon,bl:0,bd:0}));
+  const b=DEMO_BAG.map(([c,d,lat,lon])=>({c,d,lat,lon,bl:0,bd:0,rho:['D','3','H','5W'].includes(c)?0:DEMO_RHO}));
   if(PL.src!=='mine')return b;const f=dtFit();
-  const o=b.map(x=>{const t=f.tee[x.c];if(t)return{c:x.c,d:Math.round(t.d),lat:t.lat,lon:t.lon,bl:t.bl,bd:0,mine:true};if(f.app&&!['D','3','H','5W'].includes(x.c))return{...x,lat:f.app.lat,lon:f.app.lon,bl:f.app.bl,bd:f.app.bd,mine:true};return x});
+  const o=b.map(x=>{const t=f.tee[x.c];if(t)return{c:x.c,d:Math.round(t.d),lat:t.lat,lon:t.lon,bl:t.bl,bd:0,mine:true};if(f.app&&!['D','3','H','5W'].includes(x.c))return{...x,lat:f.app.lat,lon:f.app.lon,bl:f.app.bl,bd:f.app.bd,rho:f.app.rho,mine:true};return x});
   if(f.wedge)o.wedge=f.wedge;return o;
 }
 const hasMine=()=>{const f=dtFit();return!!(f.app||f.wedge||Object.keys(f.tee).length)};
@@ -1831,8 +1837,8 @@ function plDraw(){
     const b=r.tee?r.clubs[PL.club]:r.best;if(b)o+=`<path d="M${b.x} ${-b.y-9*k}l${2.6*k} ${5.6*k}l${6*k} ${.6*k}l${-4.5*k} ${4*k}l${1.4*k} ${6*k}l${-5.5*k} ${-3.2*k}l${-5.5*k} ${3.2*k}l${1.4*k} ${-6*k}l${-4.5*k} ${-4*k}l${6*k} ${-.6*k}z" fill="#ffd60a" stroke="#1d1d1f" stroke-width="${1*k}"/>`}
   // dispersion ellipses around aim
   const a=plAimSG();
-  if(PL.aim&&a){const D=dist(PL.aim,PL.ball),ang=Math.atan2(PL.aim.x-PL.ball.x,PL.aim.y-PL.ball.y)*180/Math.PI,sl=a.c.lat*D,sd=a.c.lon*D;
-    o+=`<g transform="translate(${PL.aim.x} ${-PL.aim.y}) rotate(${ang.toFixed(1)})"><ellipse rx="${sl}" ry="${sd}" fill="none" stroke="#fff" stroke-width="${1.6*k}"/><ellipse rx="${2*sl}" ry="${2*sd}" fill="none" stroke="#fff" stroke-width="${1.2*k}" stroke-dasharray="${4*k} ${3*k}"/></g>`
+  if(PL.aim&&a){const D=dist(PL.aim,PL.ball),ang=Math.atan2(PL.aim.x-PL.ball.x,PL.aim.y-PL.ball.y)*180/Math.PI,sl=a.c.lat*D,sd=a.c.lon*D,E2=ellT(sl,sd,a.c.rho);
+    o+=`<g transform="translate(${PL.aim.x} ${-PL.aim.y}) rotate(${ang.toFixed(1)})"><g transform="rotate(${E2.deg.toFixed(1)})"><ellipse rx="${E2.rx}" ry="${E2.ry}" fill="none" stroke="#fff" stroke-width="${1.6*k}"/><ellipse rx="${2*E2.rx}" ry="${2*E2.ry}" fill="none" stroke="#fff" stroke-width="${1.2*k}" stroke-dasharray="${4*k} ${3*k}"/></g></g>`
      +`<line x1="${PL.ball.x}" y1="${-PL.ball.y}" x2="${PL.aim.x}" y2="${-PL.aim.y}" stroke="#ff4fd8" stroke-width="${1.5*k}" stroke-dasharray="${4*k} ${4*k}"/>`
      +`<g><circle cx="${PL.aim.x}" cy="${-PL.aim.y}" r="${9*k}" fill="none" stroke="#ff4fd8" stroke-width="${3*k}"/><path d="M${PL.aim.x-15*k} ${-PL.aim.y}h${10*k}M${PL.aim.x+5*k} ${-PL.aim.y}h${10*k}M${PL.aim.x} ${-PL.aim.y-15*k}v${10*k}M${PL.aim.x} ${-PL.aim.y+5*k}v${10*k}" stroke="#ff4fd8" stroke-width="${2.5*k}"/></g>`}
   const px=h.pin.x,py=-h.pin.y;
@@ -1901,7 +1907,7 @@ function spreadAt(B,D){
   if(D<=lo.d){a=b=lo;t=0}else if(D>=hi.d){a=b=hi;t=0}else{for(let i=1;i<s.length;i++)if(s[i].d>=D){a=s[i-1];b=s[i];t=(D-a.d)/(b.d-a.d);break}}
   const L=(k)=>(a[k]||0)+((b[k]||0)-(a[k]||0))*t,dd=Math.max(D,1);
   // below the shortest full swing, spread stays the same size in yards
-  let o={c:'',d:D,lat:L('lat'),lon:L('lon'),bl:L('bl'),bd:L('bd')};if(D<lo.d)o={...o,lat:lo.lat*lo.d/dd,lon:lo.lon*lo.d/dd};
+  let o={c:'',d:D,lat:L('lat'),lon:L('lon'),bl:L('bl'),bd:L('bd'),rho:L('rho')};if(D<lo.d)o.rho=lo.rho||0;if(D<lo.d)o={...o,lat:lo.lat*lo.d/dd,lon:lo.lon*lo.d/dd};
   if(B.wedge&&D<=105){const w=B.wedge;o={...o,lat:w.lat(D)/dd,lon:w.lon(D)/dd,bl:w.bl/dd,bd:w.bd/dd}}
   return o}
 const maxReach=B=>Math.max(...B.map(c=>c.d));
@@ -1983,8 +1989,8 @@ function hpLayer(h,k){
   const b=r.tee?(r.clubs[HP.club]||r.best):r.best;
   o+=`<circle cx="${b.x}" cy="${-b.y}" r="${7*k}" fill="#fff" stroke="#1d1d1f" stroke-opacity=".45" stroke-width="${1.5*k}"/>`;
   const a=hpAim(h);
-  if(a){const D=dist(a.t,a.st),ang=Math.atan2(a.t.x-a.st.x,a.t.y-a.st.y)*180/Math.PI,sl=a.c.lat*D,sd=a.c.lon*D;
-    o+=`<g transform="translate(${a.t.x} ${-a.t.y}) rotate(${ang.toFixed(1)})"><ellipse rx="${sl}" ry="${sd}" fill="none" stroke="#fff" stroke-width="${1.6*k}"/><ellipse rx="${2*sl}" ry="${2*sd}" fill="none" stroke="#fff" stroke-width="${1.2*k}" stroke-dasharray="${4*k} ${3*k}"/></g>`}
+  if(a){const D=dist(a.t,a.st),ang=Math.atan2(a.t.x-a.st.x,a.t.y-a.st.y)*180/Math.PI,sl=a.c.lat*D,sd=a.c.lon*D,E2=ellT(sl,sd,a.c.rho);
+    o+=`<g transform="translate(${a.t.x} ${-a.t.y}) rotate(${ang.toFixed(1)})"><g transform="rotate(${E2.deg.toFixed(1)})"><ellipse rx="${E2.rx}" ry="${E2.ry}" fill="none" stroke="#fff" stroke-width="${1.6*k}"/><ellipse rx="${2*E2.rx}" ry="${2*E2.ry}" fill="none" stroke="#fff" stroke-width="${1.2*k}" stroke-dasharray="${4*k} ${3*k}"/></g></g>`}
   return o}
 // frame the ball, the pin, the best aim, your target and the useful part of the heat map
 function planFit(h){const r=HP.res;if(!r||!r.best)return;const st=h.shots[r.ti],a=hpAim(h),P=[st,h.pin,r.tee?(r.clubs[HP.club]||r.best):r.best];if(a)P.push(a.t);
