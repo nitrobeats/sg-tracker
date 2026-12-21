@@ -1994,13 +1994,19 @@ function fwAng(R,h,st,d){const a0=Math.atan2(h.pin.x-st.x,h.pin.y-st.y),dth=1/d;
     let lo=0,hi=1;for(let k=0;k<30;k++){const m=(lo+hi)/2,x=q.x+(p.x-q.x)*m,y=q.y+(p.y-q.y)*m;if(Math.hypot(x-st.x,y-st.y)<d)lo=m;else hi=m}
     return Math.atan2(q.x+(p.x-q.x)*lo-st.x,q.y+(p.y-q.y)*lo-st.y)}}}
   return a0}
+// directions worth trying off the tee for a club of distance d: the middle of the fairway, the hole line at that
+// distance and the line to its first bend (cutting a dogleg), each with ±0.35 rad around it
+function teeFan(R,h,st,d){const cs=[fwAng(R,h,st,d)];
+  if(h.cid){const l=geo(h).line;if(l.length>2)cs.push(Math.atan2(l[1][0]-st.x,l[1][1]-st.y));
+    let acc=0;for(let i=0;i<l.length-1;i++){const a=l[i],b=l[i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(acc+L>=d){const f=(d-acc)/L;cs.push(Math.atan2(a[0]+(b[0]-a[0])*f-st.x,a[1]+(b[1]-a[1])*f-st.y));break}acc+=L}}
+  let lo=Math.min(...cs)-0.35,hi=Math.max(...cs)+0.35;if(hi-lo>1.5){const m=cs[0];lo=Math.max(lo,m-.75);hi=Math.min(hi,m+.75)}return[lo,hi]}
 function plCompute(){
   const job=++PL.job,h=PL.h,st=PL.ball,B=bag(),R=raster(h),eSt=plStartE(),dPin=dist(st,h.pin),maxD=Math.max(...B.map(c=>c.d))+5;
   const res={tee:plTee(),cells:[],clubs:{},best:null,eSt,step:3};PL.res=res;PL.res.busy=true;
   const pts=[];
   if(res.tee){
     // each club's fan of targets is centred on the middle of the fairway at that club's distance
-    B.filter(c=>c.d>=180).forEach(c=>{const ang0=fwAng(R,h,st,c.d),dth=2.5/c.d;for(let a=-0.35;a<=0.35;a+=dth){const an=ang0+a;pts.push({x:st.x+Math.sin(an)*c.d,y:st.y+Math.cos(an)*c.d,cl:c})}})}
+    B.filter(c=>c.d>=180).forEach(c=>{const[lo,hi]=teeFan(R,h,st,c.d),dth=2.5/c.d;for(let an=lo;an<=hi;an+=dth){pts.push({x:st.x+Math.sin(an)*c.d,y:st.y+Math.cos(an)*c.d,cl:c})}})}
   else{const s=Math.max(2,Math.min(5,dPin/70));res.step=s;const ux=(h.pin.x-st.x)/(dPin||1),uy=(h.pin.y-st.y)/(dPin||1),rx=uy,ry=-ux;
     for(let a=30;a<=Math.min(maxD,dPin+35);a+=s)for(let l=-Math.min(70,a*.45);l<=Math.min(70,a*.45);l+=s){const x=st.x+ux*a+rx*l,y=st.y+uy*a+ry*l,D=Math.hypot(x-st.x,y-st.y);if(D>maxD)continue;const c=clubFor(B,D);if(c)pts.push({x,y,cl:c})}}
   let i=0;$('#plst')&&($('#plst').textContent='Calculating…');
@@ -2112,8 +2118,9 @@ function hpCompute(h,ti,fast){
   const res={tee,cells:[],best:null,clubs:{},eSt,step:3,busy:true,ti,adj:dO+wT,adjW:wT,adjO:dO};HP.res=res;const pts=[];
   if(tee){
     // tee shots on par 4s and 5s: each club keeps its own distance, scaled by the conditions slider
-    const f=1+res.adj/100,base=defT(h,ti),ang0=Math.atan2(base.x-st.x,base.y-st.y);
-    teeClubs(B).forEach(c0=>{const c={...c0,d:c0.d*f};if(c.d>dPin+30)return;const dth=(fast?5:2.5)/c.d;for(let a=-0.35;a<=0.35;a+=dth){const an=ang0+a;pts.push({x:st.x+Math.sin(an)*c.d,y:st.y+Math.cos(an)*c.d,D:c.d,cl:c})}})}
+    // each club's fan of targets is centred on the middle of the fairway at that club's distance
+    const f=1+res.adj/100;
+    teeClubs(B).forEach(c0=>{const c={...c0,d:c0.d*f};if(c.d>dPin+30)return;const[lo,hi]=teeFan(R,h,st,c.d),dth=(fast?5:2.5)/c.d;for(let an=lo;an<=hi;an+=dth){pts.push({x:st.x+Math.sin(an)*c.d,y:st.y+Math.cos(an)*c.d,D:c.d,cl:c})}})}
   res.rec=!tee&&isRec(st);
   if(res.rec){res.tee=false;res.step=3;const ux=(h.pin.x-st.x)/(dPin||1),uy=(h.pin.y-st.y)/(dPin||1),a0=Math.atan2(ux,uy);
     for(let r=12;r<=Math.min(130,dPin+10);r+=3)for(let a=-95;a<=95;a+=Math.max(2,Math.round(300/r))){const an=a0+a*Math.PI/180,p={x:st.x+Math.sin(an)*r,y:st.y+Math.cos(an)*r};
