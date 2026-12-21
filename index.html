@@ -1879,10 +1879,12 @@ function treeLine(R,x,y,ux,uy,D){let n=0;for(let t=4;t<=D-2;t+=1)if((t<TR_UP*D||
 function treeBlocked(R,x,y,pin,d){const ux=(pin.x-x)/(d||1),uy=(pin.y-y)/(d||1),D=Math.min(d,260);if(D<8||treeLine(R,x,y,ux,uy,D))return false;
   for(let o=2;o<=8;o+=2)for(const sg of[-1,1]){const k=sg*o/40,vx=ux+uy*k,vy=uy-ux*k,L=Math.hypot(vx,vy);if(treeLine(R,x,y,vx/L,vy/L,D))return false}
   return true}
+// how much of a chip-out a ball blocked by trees costs (1 = full recovery shot)
+let TREE_BLK=1;
 function eAt(R,h,x,y){const c=rAt(R,x,y),d=Math.hypot(x-h.pin.x,y-h.pin.y);if(c===2)return E('green',d);
   let e=E(c<2?'rough':LIEC[c],d);
   // a gap in the trees is still the trees if you can't get around them
-  if(c>=3&&c<=5&&d>30&&treeBlocked(R,x,y,h.pin,d))return E('recovery',d);
+  if(c>=3&&c<=5&&d>30&&treeBlocked(R,x,y,h.pin,d))return e+TREE_BLK*(E('recovery',d)-e);
   if(d<=50&&c!==6){const ux=(h.pin.x-x)/(d||1),uy=(h.pin.y-y)/(d||1);let v=.5;for(let t=0;t<=d;t+=1)if(rAt(R,x+ux*t,y+uy*t)===2){v=Math.min(1,t/(d||1));break}e+=ssiAdj(v)}
   return e}
 function outcome(R,h,st,eSt,x,y){const c=rAt(R,x,y);
