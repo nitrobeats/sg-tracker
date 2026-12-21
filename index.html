@@ -1818,8 +1818,8 @@ function rollOut(R,x,y,ux,uy,d,keep,c0){const sg=d<0?-1:1;let rem=Math.abs(d),cu
     if(c===0||c===1||c===3)break;if((c===5||c===6)&&!cut){cut=true;rem*=keep}}
   return[x,y]}
 // ---- wind ----
-// carry: −0.9% per mph into, +0.5% per mph helping
-const wPct=t=>t>=0?.5*t:.9*t;
+// carry: −0.75% per mph into, +0.5% per mph helping
+const wPct=t=>t>=0?.5*t:.75*t;
 // the wind this shot is played in: speed, and its direction relative to the hole (0 = straight down the hole)
 function windCtx(h,st){if(HP.windOv)return HP.windOv;const r=R();if(!r)return null;const hi=r.holes.indexOf(h),si=h.shots.indexOf(st);if(hi<0||si<0)return null;
   const w=windAt(r,hi,si);return w&&w.mph?{mph:w.mph,rel:windRel(h,w)}:null}
@@ -2152,7 +2152,7 @@ function hpSliders(h,r){
   const wv=()=>{const ww=windAt(rd,hi,si);return ww?wPct(ww.mph*Math.cos((windRel(h,ww)-sa)*Math.PI/180)):0};
   const wl=v=>{const y=Math.round(v/100*Dref);return(y>0?'+':y<0?'−':'')+Math.abs(y)+'y'};
   const wi=ew.querySelector('input');ew.querySelector('.plblk').className='plblk '+blk;wi.disabled=cross;
-  const wset=v=>{if(blk==='pos')v=Math.min(0,v);if(blk==='neg')v=Math.max(0,v);const t=v>=0?v/.5:v/.9;
+  const wset=v=>{if(blk==='pos')v=Math.min(0,v);if(blk==='neg')v=Math.max(0,v);const t=v>=0?v/.5:v/.75;
     if(has)setWindAt(rd,hi,si,w.brg,Math.abs(t/cosr));else setWindAt(rd,hi,si,holeBrg(h)+sa+(v<0?180:0),Math.abs(t));persist(rd);return v};
   let raf=0;wi.oninput=()=>{const v=wset(+wi.value);wi.value=v;ew.querySelector('b').textContent=wl(v);if(!tee||raf)return;raf=requestAnimationFrame(()=>{raf=0;redo(true)})};
   wi.onchange=()=>{if(Date.now()-(HP.dblT||0)<300)return;wset(+wi.value);renderRail(true);redo(false)};
