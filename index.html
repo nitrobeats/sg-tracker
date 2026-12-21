@@ -137,6 +137,8 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .plmore{flex:none;width:44px;height:44px;border-radius:14px;padding:0;font-size:20px;font-weight:700;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 6px #0002}
 .pladj{position:absolute;left:10px;top:64px;z-index:6;width:52px;display:grid;justify-items:center;gap:6px;padding:8px 0;border-radius:16px;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 8px #0002}
 .pladj b{font-size:14px;cursor:pointer}.pladj small{font-size:10px;color:var(--mute)}
+#plroll.sh{left:68px}
+.plrg{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.plrg small{margin-right:4px}.plrg button{min-height:30px;padding:2px 10px;font-size:12px;border-radius:15px}.plrg button.on{background:var(--deep);color:#fff}
 .plrw{width:44px;height:200px;position:relative}
 .plrw input{position:absolute;left:50%;top:50%;width:200px;height:44px;margin:0;transform:translate(-50%,-50%) rotate(-90deg);accent-color:var(--deep);touch-action:none}
 .plbest i{font-style:normal;color:var(--deep);font-weight:600;margin-left:6px}
@@ -637,13 +639,15 @@ function vNew(){
   <label id="ncl">Course name<input type="text" id="nc" placeholder="Course name" autocomplete="off"></label>
   <label>Date<input type="date" id="nd" value="${today()}"></label>
   <div><div style="font-weight:600;margin-bottom:4px">Holes</div><div class="seg" id="nh"><button type="button" data-v="18" class="on">18</button><button type="button" data-v="9">Front 9</button><button type="button" data-v="b9">Back 9</button></div></div>
+  <div><div style="font-weight:600;margin-bottom:4px">Rough</div><div class="seg" id="nrg"><button type="button" data-v="sparse">Sparse</button><button type="button" data-v="normal" class="on">Normal</button><button type="button" data-v="thick">Thick</button></div></div>
   <button class="pri" type="submit">Tee off</button></form></div>`;
-  let nh='18';
+  let nh='18',rg='normal';
+  app.querySelectorAll('#nrg button').forEach(b=>b.onclick=()=>{rg=b.dataset.v;app.querySelectorAll('#nrg button').forEach(x=>x.classList.toggle('on',x===b))});
   $('#ncs').onchange=e=>{$('#ncl').hidden=!!e.target.value};
   app.querySelectorAll('#nh button').forEach(b=>b.onclick=()=>{nh=b.dataset.v;app.querySelectorAll('#nh button').forEach(x=>x.classList.toggle('on',x===b))});
   $('#nf').onsubmit=e=>{e.preventDefault();
     const cid=$('#ncs').value,C=COURSES[cid],idx=nh==='18'?[...Array(18).keys()]:nh==='9'?[...Array(9).keys()]:[...Array(9).keys()].map(i=>i+9);
-    const r={id:uid(),cid:cid||undefined,course:C?C.name:($('#nc').value.trim()||'Untitled course'),date:$('#nd').value||today(),holes:C?idx.filter(i=>C.holes[i]).map(i=>courseHole(cid,i)):idx.map(()=>newHole()),cur:0};
+    const r={id:uid(),cid:cid||undefined,course:C?C.name:($('#nc').value.trim()||'Untitled course'),date:$('#nd').value||today(),holes:C?idx.filter(i=>C.holes[i]).map(i=>courseHole(cid,i)):idx.map(()=>newHole()),cur:0,rough:rg};
     rounds.unshift(r);persist(r);S.rid=r.id;S.mode='hole';go('hole')};
 }
 function sample(){
@@ -1779,9 +1783,40 @@ function outcome(R,h,st,eSt,x,y){const c=rAt(R,x,y);
   if(c===0)return eSt+1;
   if(c===1){const L=Math.hypot(st.x-x,st.y-y)||1,ux=(st.x-x)/L,uy=(st.y-y)/L;let t=0;while(t<L&&rAt(R,x+ux*t,y+uy*t)===1)t+=1;t=Math.min(L,t+2);return eAt(R,h,x+ux*t,y+uy*t)+1}
   return eAt(R,h,x,y)}
-function evalAim(R,h,st,eSt,aim,cl,n){
+// ---- roll-out ----
+// rough setting for the round: share of roll a ball keeps in rough or trees, and how much more a shot hit from rough releases
+const ROUGH={sparse:{keep:.75,mul:1,n:'Sparse'},normal:{keep:.5,mul:1.5,n:'Normal'},thick:{keep:.25,mul:2,n:'Thick'}};
+const roughKey=()=>HP.roughOv||(R()&&R().rough)||'normal',rgh=()=>ROUGH[roughKey()]||ROUGH.normal;
+// approach roll in feet by shot length: with normal spin, and with no spin (landing in rough, or hit from rough)
+const baseFt=D=>D<=80?-3:D<=150?-3+(D-80)*8/70:D<=200?5+(D-150)*10/50:15+(D-200)*.2;
+const noSpinFt=D=>D<=80?Math.max(1,6*D/80):D<=150?6+(D-80)*6/70:D<=200?12+(D-150)*8/50:20+(D-200)*.16;
+const fromRough=s=>s&&s.lie==='rough';
+const appRange=s=>fromRough(s)?[0,60]:[-30,30];
+const appRollDef=(s,D)=>fromRough(s)?noSpinFt(D)*rgh().mul:baseFt(D);
+const appRollFt=(s,D)=>{const[a,b]=appRange(s);return Math.max(a,Math.min(b,appRollDef(s,D)+(HP.rollOff||0)))};
+// tee roll (driver, yards): set on a hole, carries on to later holes, 10 by default; other tee clubs land steeper
+const TEE_RS={D:1,'3':.8,'5W':.75,H:.6};
+function teeRoll(){if(HP.rollTOv!=null)return HP.rollTOv;const r=R();if(!r)return 10;for(let j=r.cur||0;j>=0;j--){const v=r.holes[j]&&r.holes[j].rollT;if(v!=null)return v}return 10}
+// roll for one planned shot: fw = on green, fringe or fairway (yards, minus = spins back); rf = landing in rough or trees (forward)
+function rollCtx(h,st,tee,D,cl){const rg=rgh();
+  if(tee){const v=teeRoll()*(TEE_RS[cl&&cl.c]??.5);return{fw:v,rf:v*rg.keep,keep:rg.keep}}
+  if(isRec(st))return null;return{fw:appRollFt(st,D)/3,rf:noSpinFt(D)*rg.keep/3,keep:rg.keep}}
+// move a landed ball along its line: stops in sand, water or out of bounds; rough or trees cut what is left of the roll
+function rollOut(R,x,y,ux,uy,d,keep,c0){const sg=d<0?-1:1;let rem=Math.abs(d),cut=c0===5||c0===6;const step=Math.min(1,Math.max(.34,rem/8));
+  while(rem>1e-6){const t=Math.min(step,rem);x+=ux*sg*t;y+=uy*sg*t;rem-=t;const c=rAt(R,x,y);
+    if(c===0||c===1||c===3)break;if((c===5||c===6)&&!cut){cut=true;rem*=keep}}
+  return[x,y]}
+function evalAim(R,h,st,eSt,aim,cl,n,ro,fo){
   const dx=aim.x-st.x,dy=aim.y-st.y,D=Math.hypot(dx,dy)||1,ux=dx/D,uy=dy/D,rx=uy,ry=-ux,sl=cl.lat*D,sd=cl.lon*D,bl=(cl.bl||0)*D,bd=(cl.bd||0)*D,rho=cl.rho||0,rc=Math.sqrt(1-rho*rho);let tot=0;n=Math.min(n||NS,NS);
-  for(let i=0;i<n;i++){const[z1,z2,m]=ZS[i],la=bl+sl*z1*m,lo=bd+sd*(rho*z1+rc*z2)*m;tot+=outcome(R,h,st,eSt,aim.x+ux*lo+rx*la,aim.y+uy*lo+ry*la)}
+  // shot shape: along the tilt (long-left for a right-hander = low hook) the ball runs out more, the other way (high slice) less
+  const sgn=rho<0?-1:1,den=Math.sqrt(2+2*sgn*rho);
+  for(let i=0;i<n;i++){const[z1,z2,m]=ZS[i],w=rho*z1+rc*z2,la=bl+sl*z1*m,lo=bd+sd*w*m;let x=aim.x+ux*lo+rx*la,y=aim.y+uy*lo+ry*la;
+    if(ro){const c=rAt(R,x,y);let d=c===2||c===4?ro.fw:c===5||c===6?ro.rf:0;
+      if(d>0&&rho)d*=Math.max(.3,Math.min(1.8,1+.25*(w+sgn*z1)*m/den));
+      if(d){const L=Math.hypot(x-st.x,y-st.y)||1;[x,y]=rollOut(R,x,y,(x-st.x)/L,(y-st.y)/L,d,ro.keep,c)}}
+    if(fo){fo.x+=x;fo.y+=y}
+    tot+=outcome(R,h,st,eSt,x,y)}
+  if(fo){fo.x/=n;fo.y/=n}
   return eSt-tot/n-1}
 function dtFit(){
   const sh=DT.sessions.filter(s=>plOf(s)===plOf(null)).flatMap(s=>s.shots),ap=sh.filter(s=>s.type==='app'),out={};
@@ -1938,7 +1973,7 @@ function hpCompute(h,ti,fast){
   for(let a=a0;a<=a1;a+=s)for(let l=-Math.min(70,a*.45);l<=Math.min(70,a*.45);l+=s){const x=st.x+ux*a+rx*l,y=st.y+uy*a+ry*l,D=Math.hypot(x-st.x,y-st.y);if(D>maxD)continue;pts.push({x,y,D})}}
   let i=0;
   const tick=()=>{if(job!==HP.job)return;const end=fast&&res.tee?pts.length:Math.min(pts.length,i+120);
-    for(;i<end;i++){const p=pts[i],sg=evalAim(R,h,st,eSt,p,p.cl||lieClub(spreadAt(B,p.D),st,false),fast?150:NS),cell={x:p.x,y:p.y,sg,c:p.cl&&p.cl.c};res.cells.push(cell);if(!res.best||sg>res.best.sg)res.best=cell;
+    for(;i<end;i++){const p=pts[i],sg=evalAim(R,h,st,eSt,p,p.cl||lieClub(spreadAt(B,p.D),st,false),fast?150:NS,res.rec?null:rollCtx(h,st,res.tee,p.D,p.cl)),cell={x:p.x,y:p.y,sg,c:p.cl&&p.cl.c};res.cells.push(cell);if(!res.best||sg>res.best.sg)res.best=cell;
       if(cell.c){const cb=res.clubs[cell.c];if(!cb||sg>cb.sg)res.clubs[cell.c]=cell}}
     if(i<pts.length){HP.info=`Calculating… ${Math.round(i/pts.length*100)}%`;hpInfo(h);setTimeout(tick,0);return}
     res.busy=false;hpSmooth(res,st);
@@ -1951,7 +1986,7 @@ function hpCompute(h,ti,fast){
       if(!HP.picked||!HP.club||!res.clubs[HP.club])HP.club=res.best.c;if(!fast)drawMap();return}
     // the best region is flat and the simulation is noisy: aim at the centre of the near-best cells
     const top=res.cells.filter(c=>c.sg>=res.best.sg-0.015);let W=0,cx=0,cy=0;top.forEach(c=>{const w=c.sg-res.best.sg+0.02;W+=w;cx+=c.x*w;cy+=c.y*w});
-    if(W>0&&!res.rec){const p={x:cx/W,y:cy/W},sg2=evalAim(R,h,st,eSt,p,lieClub(spreadAt(B,dist(p,st)),st,false));if(sg2>=res.best.sg-0.01)res.best={x:p.x,y:p.y,sg:Math.max(sg2,res.best.sg)}}
+    if(W>0&&!res.rec){const p={x:cx/W,y:cy/W},sg2=evalAim(R,h,st,eSt,p,lieClub(spreadAt(B,dist(p,st)),st,false),NS,rollCtx(h,st,false,dist(p,st)));if(sg2>=res.best.sg-0.01)res.best={x:p.x,y:p.y,sg:Math.max(sg2,res.best.sg)}}
     drawMap()};
   if(fast&&res.tee){tick();return}
   HP.info='Calculating…';setTimeout(tick,20);
@@ -1979,10 +2014,15 @@ function chipRel(h,st,p){const d=dist(st,h.pin)||1,ux=(h.pin.x-st.x)/d,uy=(h.pin
 const aimTxt=(h,r,p)=>r.tee?teeRel(h,h.shots[r.ti],p):r.rec?chipRel(h,h.shots[r.ti],p):pinRel(h,h.shots[r.ti],p);
 function hpAim(h){const r=HP.res;if(!r||r.busy||!r.best||!h.shots[r.ti]||r.ti!==activeT(h))return null;const st=h.shots[r.ti],t=tgt(h,r.ti),B=bag(),Dt=dist(st,t)||1,mx=maxReach(B);
   if(r.tee){const c0=teeClubs(B).find(c=>c.c===HP.club);if(!c0)return null;const c={...c0,d:c0.d*(1+r.adj/100)},p={x:st.x+(t.x-st.x)/Dt*c.d,y:st.y+(t.y-st.y)/Dt*c.d};
-    return{sg:evalAim(raster(h),h,st,r.eSt,p,c),c,t:p,st}}
+    return{sg:evalAim(raster(h),h,st,r.eSt,p,c,NS,rollCtx(h,st,true,c.d,c)),c,t:p,st}}
   if(r.rec){const cl=chipSpread(Dt);return{sg:evalAim(raster(h),h,st,r.eSt,t,cl),c:cl,t,st,bad:!chipOK(st,h.pin,t)?'not a chip-out (it heads at the pin and goes too far)':!chipClear(raster(h),st,t)?'blocked by trees':''}}
   const p=Dt>mx?{x:st.x+(t.x-st.x)/Dt*mx,y:st.y+(t.y-st.y)/Dt*mx}:t,cl=lieClub(spreadAt(B,dist(st,p)),st,r.tee);
-  return{sg:evalAim(raster(h),h,st,r.eSt,p,cl),c:cl,t:p,st,capped:Dt>mx}}
+  return{sg:evalAim(raster(h),h,st,r.eSt,p,cl,NS,rollCtx(h,st,false,dist(st,p))),c:cl,t:p,st,capped:Dt>mx}}
+// where the best aim finishes on average once it has rolled
+function hpFin(h){const r=HP.res;if(!r||r.busy||!r.best||r.rec)return null;const b=r.tee?(r.clubs[HP.club]||r.best):r.best,k=b.x.toFixed(2)+','+b.y.toFixed(2)+','+HP.club;
+  if(r.finK===k)return r.fin;const st=h.shots[r.ti],B=bag(),D=dist(st,b);let cl;
+  if(r.tee){const c0=teeClubs(B).find(c=>c.c===(b.c||HP.club));if(!c0)return null;cl={...c0,d:c0.d*(1+r.adj/100)}}else cl=lieClub(spreadAt(B,D),st,false);
+  const fo={x:0,y:0};evalAim(raster(h),h,st,r.eSt,b,cl,NS,rollCtx(h,st,r.tee,D,cl),fo);r.finK=k;r.fin=dist(fo,b)>0.6?fo:null;return r.fin}
 function hpLayer(h,k){
   const r=HP.res;if(!S.plan||!r||r.busy||!r.best||(drag&&drag.k!=='t')||!h.shots[r.ti]||r.ti!==activeT(h))return'';let o='';const best=r.best.sg,s=r.step;
   if(r.tee){
@@ -1992,6 +2032,7 @@ function hpLayer(h,k){
     for(let i=1;i<cs.length;i++){const p=cs[i-1],q=cs[i];o+=`<line x1="${p.x}" y1="${-p.y}" x2="${q.x}" y2="${-q.y}" stroke="${heatCol((p.sg+q.sg)/2-best)}" stroke-width="${4.5*k}" stroke-linecap="round"/>`}}
   else r.cells.forEach(c=>{const d=c.sg-best;if(d<-0.45)return;o+=`<rect x="${c.x-s/2}" y="${-c.y-s/2}" width="${s+.05}" height="${s+.05}" fill="${heatCol(d)}" opacity="${(0.65*(1+d/0.45)).toFixed(2)}"/>`});
   const b=r.tee?(r.clubs[HP.club]||r.best):r.best;
+  const fin=hpFin(h);if(fin)o+=`<line x1="${b.x}" y1="${-b.y}" x2="${fin.x}" y2="${-fin.y}" stroke="#fff" stroke-opacity=".8" stroke-width="${1.5*k}" stroke-dasharray="${2*k} ${2.5*k}"/><circle cx="${fin.x}" cy="${-fin.y}" r="${4.5*k}" fill="#fff" fill-opacity=".55" stroke="#1d1d1f" stroke-opacity=".3" stroke-width="${k}"/>`;
   o+=`<circle cx="${b.x}" cy="${-b.y}" r="${7*k}" fill="#fff" stroke="#1d1d1f" stroke-opacity=".45" stroke-width="${1.5*k}"/>`;
   const a=hpAim(h);
   if(a){const D=dist(a.t,a.st),ang=Math.atan2(a.t.x-a.st.x,a.t.y-a.st.y)*180/Math.PI,sl=a.c.lat*D,sd=a.c.lon*D,E2=ellT(sl,sd,a.c.rho);
@@ -2027,15 +2068,33 @@ function hpInfo(h){
     if(a&&!a.bad){const bs=(r.tee?(r.clubs[HP.club]||r.best):r.best).sg;if(a.sg>bs&&a.sg-bs<0.03)a.sg=bs}
     const srcB=hasMine()?`<button class="plbest" id="plsrc"><small>Pattern: <b>${PL.src==='mine'?'My testing':'Demo player'}</b> · switch</small></button>`:'<small>Pattern: Demo player (play Dispersion testing to use yours)</small>';
     if(HP.open)html+=`<div class="pli">${srcB}${r.rec?`<small>Recovery: only chip-outs that leave the line to the pin by more than 15° or go less than 40% of the way, with a clear path out. Scored against the best chip-out from this spot.</small><small>This spot is <b class="${cls(r.spot)}">${f2(r.spot)}</b> vs an average recovery position. That counts against the shot that put you here.</small>`:''}${lm&&(lm[0]!==1||lm[1]!==1)?`<small>${esc(LIEMN[lieKey(h.shots[r.ti])]||LN[h.shots[r.ti].lie])}${lieKey(h.shots[r.ti])==='obstructed'?'':' lie'}: spread ×${lm[0]} left/right, ×${lm[1]} long/short</small>`:''}
-      <button class="plbest" id="plgo"><span class="plaim">${r.tee?esc(teeName(HP.club))+': aim ':r.rec?'Chip out ':'Aim '}${aimTxt(h,r,best)}</span> · xSG <b class="${cls(best.sg)}">${f2(best.sg)}</b><i>Aim here ›</i></button>
+      <span class="plrg"><small>Rough</small>${Object.entries(ROUGH).map(([k,v])=>`<button data-rg="${k}" class="${roughKey()===k?'on':''}">${v.n}</button>`).join('')}</span>
+      <button class="plbest" id="plgo"><span class="plaim">${r.tee?esc(teeName(HP.club))+': land ':r.rec?'Chip out ':'Land '}${aimTxt(h,r,best)}${hpFin(h)?` <small>· finishes ${aimTxt(h,r,hpFin(h)).replace(/ of the pin$/,'')}</small>`:''}</span> · xSG <b class="${cls(best.sg)}">${f2(best.sg)}</b><i>Aim here ›</i></button>
       ${a&&a.bad?`<span>Your target: <small>${a.bad}. Tap Aim here or drag it to a chip-out.</small></span>`:a?`<span>Your target: <b class="${cls(a.sg)}">${f2(a.sg)}</b>${Math.abs(a.sg-best.sg)>0.005?` <small>(${f2(a.sg-best.sg)} vs best${r.tee?' with this club':''})</small>`:' <small>(best)</small>'}<br><small>${aimTxt(h,r,a.t)}${a.capped?' (beyond your longest shot)':''}</small></span>`:''}</div>`}
   el.innerHTML=html;
   const po=$('#plopen');if(po)po.onclick=()=>{HP.open=!HP.open;hpInfo(h)};
   const pk=$('#pllock');if(pk)pk.onclick=()=>{HP.lock=!HP.lock;hpInfo(h)};
+  el.querySelectorAll('[data-rg]').forEach(b=>b.onclick=()=>{const rd=R();rd.rough=b.dataset.rg;persist(rd);HP.key=null;drawMap()});
   const ps=$('#plsrc');if(ps)ps.onclick=()=>{PL.src=PL.src==='mine'?'demo':'mine';HP.key=null;drawMap()};
   el.querySelectorAll('[data-pc]').forEach(b=>b.onclick=()=>{HP.club=b.dataset.pc;HP.picked=true;drawMap()});
   const g=$('#plgo');if(g)g.onclick=()=>{const c=r.tee?(r.clubs[HP.club]||r.best):r.best,s=h.shots[r.ti];s.tgt={x:c.x,y:c.y};persist(R());drawMap()};
   hpSlider(h,r&&r.tee&&ti!=null);
+  hpRoll(h,r&&!r.busy&&r.ti===ti&&ti!=null&&!r.rec?r:null);
+}
+// roll-out slider: tee shots on par 4s and 5s in yards (carries on to later holes), approaches in feet (this shot only)
+function hpRoll(h,r){
+  let el=$('#plroll');const mw=$('#mw');if(!mw)return;
+  if(!r||!S.plan){if(el)el.remove();return}
+  const st=h.shots[r.ti],tee=r.tee,[a,b]=tee?[0,40]:appRange(st),dPin=dist(st,h.pin);
+  const val=()=>tee?teeRoll():Math.round(appRollFt(st,dPin)),lab=v=>tee?v+'y':(v>0?'+':v<0?'−':'')+Math.abs(v)+'ft';
+  const mode=tee?'t':'a'+a;
+  if(!el||el.dataset.m!==mode){if(el)el.remove();el=document.createElement('div');el.id='plroll';el.className='pladj';el.dataset.m=mode;
+    el.innerHTML=`<b id="plrollv"></b><div class="plrw"><input type="range" min="${a}" max="${b}" step="1" aria-label="${tee?'Roll-out in yards':'Roll-out in feet, minus spins back'}"></div><small>Roll</small>`;mw.appendChild(el);
+    const inp=el.querySelector('input'),set=v=>{if(tee){const hh=H();hh.rollT=v;persist(R())}else HP.rollOff=v-Math.round(appRollDef(st,dPin))};
+    let raf=0;inp.oninput=()=>{el.querySelector('b').textContent=lab(+inp.value);if(!tee)return;set(+inp.value);if(raf)return;raf=requestAnimationFrame(()=>{raf=0;HP.fast=true;HP.key=null;drawMap()})};
+    inp.onchange=()=>{set(+inp.value);HP.fast=false;HP.key=null;drawMap()};
+    el.querySelector('b').onclick=()=>{if(tee){delete H().rollT;persist(R())}else HP.rollOff=0;HP.key=null;drawMap()}}
+  el.classList.toggle('sh',tee);const inp=el.querySelector('input'),v=val();if(document.activeElement!==inp&&+inp.value!==v)inp.value=v;el.querySelector('b').textContent=lab(v);
 }
 function hpSlider(h,show){
   let el=$('#pladj');const mw=$('#mw');if(!mw)return;
@@ -2050,10 +2109,11 @@ function hpSlider(h,show){
 }
 function planSync(h){
   const hk=R().id+':'+(R().cur||0);if(HP.hole!==hk){HP.hole=hk;HP.adj=0;HP.picked=false}
+  const rk=hk+':'+activeT(h);if(HP.rollFor!==rk){HP.rollFor=rk;HP.rollOff=0}
   if(!S.plan){HP.key=null;HP.job++;hpInfo(h);hpG(h);return}
   const ti=activeT(h);
   if(ti==null){HP.res=null;HP.key=null;HP.job++}
-  else if(!drag||drag.k==='t'){const s=h.shots[ti],key=[h.cid,h.ci,ti,s.x.toFixed(1),s.y.toFixed(1),s.lie,s.lieD,s.circ,h.pin.x.toFixed(1),h.pin.y.toFixed(1),HP.adj||0,PL.src].join('|');
+  else if(!drag||drag.k==='t'){const s=h.shots[ti],key=[h.cid,h.ci,ti,s.x.toFixed(1),s.y.toFixed(1),s.lie,s.lieD,s.circ,h.pin.x.toFixed(1),h.pin.y.toFixed(1),HP.adj||0,PL.src,HP.rollOff||0,teeRoll(),roughKey()].join('|');
     if(key!==HP.key){HP.key=key;const f=HP.fast;HP.fast=false;hpCompute(h,ti,f);if(f&&HP.res&&!HP.res.busy){drawMap();return}}}
   hpInfo(h);hpG(h);
 }
