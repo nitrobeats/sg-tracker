@@ -1610,7 +1610,7 @@ function dtResults(){
 // Spread is set by the swing (plays-like) distance; the wind's effects come on top.
 // The field's perfect-conditions spread was calibrated so it reproduces the field's real ball striking that day (−2.5).
 // Each part of your bag is a ratio to the field's spread; the curves below are fitted to 32 simulated rounds.
-const TSG={field:{appL:.0436,appD:.0381,wL:3.5,wD:4.4,dL:.049,dD:.024,dCarry:290,w3L:.049},
+const TSG={field:{appL:.0445,appD:.0389,wL:3.57,wD:4.49,dL:.050,dD:.0245,dCarry:290,w3L:.050},
   n0:10,course:1.15,teeShots:14,appShots:18,
   ott:{TL:[-3.543,2.262],TD:[-0.137,-0.026],dd:0.045,W3:[-0.391,0.314]},
   app:{L:[-5.472,0.919],D:[-2.713,0.138],W:[-0.842,0.398]}};
@@ -1894,12 +1894,12 @@ function evalAim(R,h,st,eSt,aim,cl,n,ro,fo){
   const dx=aim.x-st.x,dy=aim.y-st.y,D=Math.hypot(dx,dy)||1,ux=dx/D,uy=dy/D,rx=uy,ry=-ux,Ds=swingD(h,st,aim,D),sl=cl.lat*Ds,sd=cl.lon*Ds,bl=(cl.bl||0)*Ds,bd=(cl.bd||0)*Ds,rho=cl.rho||0,rc=Math.sqrt(1-rho*rho);let tot=0;n=Math.min(n||NS,NS);
   // shot shape: along the tilt (long-left for a right-hander = low hook) the ball runs out more, the other way (high slice) less
   const sgn=rho<0?-1:1,den=Math.sqrt(2+2*sgn*rho);
-  // wind: each simulated shot meets its own wind (speed varies 1% per mph, direction ±10°); you allow for the expected wind, not the surprise
+  // wind: each simulated shot meets its own wind (speed varies 0.5% per mph, direction ±10°); you allow for the expected wind, not the surprise
   const wo=windCtx(h,st),sa=Math.atan2(ux,uy)*180/Math.PI,t0=windAlong(wo,sa),c0w=wo?wo.mph*Math.sin((wo.rel-sa)*Math.PI/180):0;
   for(let i=0;i<n;i++){const[z1,z2,m,z3,z4]=ZS[i],w=rho*z1+rc*z2;let la=bl+sl*z1*m,lo=bd+sd*w*m,t=0,cw=0;
-    if(wo){const spd=Math.max(0,wo.mph*(1+.01*wo.mph*z3)),an=(wo.rel-sa+10*z4)*Math.PI/180,cr=spd*Math.sin(an);t=spd*Math.cos(an);cw=cr;
-      // into the wind long/short spread grows 2% per mph; the curve part of the miss grows (1+mph/25)², helping wind straightens it a little
-      if(t<0)lo=bd+sd*w*m*(1-.02*t);const f=Math.min(.75,.25+2.5*Math.abs(la/Ds)),ch=t<0?(1-t/25)**2:Math.max(.85,1-.01*t);
+    if(wo){const spd=Math.max(0,wo.mph*(1+.005*wo.mph*z3)),an=(wo.rel-sa+10*z4)*Math.PI/180,cr=spd*Math.sin(an);t=spd*Math.cos(an);cw=cr;
+      // the curve part of the miss grows (1+mph/25)² into the wind, helping wind straightens it a little (the longer swing already widens long/short)
+      const f=Math.min(.75,.25+2.5*Math.abs(la/Ds)),ch=t<0?(1-t/25)**2:Math.max(.85,1-.01*t);
       // a crosswind feeds a curve going its way and holds up one fighting it
       const cc=Math.sign(la)===Math.sign(cr)?1+.02*Math.abs(cr):Math.max(.7,1-.015*Math.abs(cr));la=la*(1-f)+la*f*ch*cc;
       la+=.0035*Ds*(cr-c0w);lo+=Ds*(wPct(t)-wPct(t0))/100}
