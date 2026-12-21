@@ -137,7 +137,10 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .plmore{flex:none;width:44px;height:44px;border-radius:14px;padding:0;font-size:20px;font-weight:700;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 6px #0002}
 .pladj{position:absolute;left:10px;top:64px;z-index:6;width:52px;display:grid;justify-items:center;gap:6px;padding:8px 0;border-radius:16px;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 8px #0002}
 .pladj b{font-size:14px;cursor:pointer}.pladj small{font-size:10px;color:var(--mute)}
-#plroll.sh{left:68px}
+.plblk{position:absolute;left:4px;right:4px;border-radius:10px;background:var(--mute);opacity:.28;pointer-events:none;display:none;z-index:1}
+.plblk.pos{display:block;top:0;bottom:50%}.plblk.neg{display:block;top:50%;bottom:0}.plblk.all{display:block;top:0;bottom:0}
+.pladj input:disabled{opacity:.4}
+.wmph{display:flex;align-items:center;gap:12px;margin-top:6px}.wmph input{flex:1;accent-color:var(--deep)}.wmph b{min-width:64px;text-align:right}
 .plrg{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.plrg small{margin-right:4px}.plrg button{min-height:30px;padding:2px 10px;font-size:12px;border-radius:15px}.plrg button.on{background:var(--deep);color:#fff}
 .plrw{width:44px;height:200px;position:relative}
 .plrw input{position:absolute;left:50%;top:50%;width:200px;height:44px;margin:0;transform:translate(-50%,-50%) rotate(-90deg);accent-color:var(--deep);touch-action:none}
@@ -1305,8 +1308,15 @@ const CIRC=[['clear','Clear'],['obstructed','Obstructed'],['recovery','Recovery'
 function detIdx(h){const n=h.shots.length;if(S.sel!=null&&S.sel<n)return S.sel;return h.holed?null:n-1}
 function holeBrg(h){if(h.cid){const G=geo(h);if(G)return Math.atan2(G.sn,G.cs)*180/Math.PI}return 0}
 function screenUp(h){return useG(h)?(gRot()?holeBrg(h):0):holeBrg(h)}
-function windFor(r,i){const w=(r.winds||[]).filter(x=>x.from<=i).sort((a,b)=>b.from-a.from)[0];return w||null}
-function setWind(r,i,brg,spd){r.winds=(r.winds||[]).filter(x=>x.from!==i);r.winds.push({from:i,brg:((brg%360)+360)%360,spd})}
+// wind and the other-distance adjustment are set on a shot and carry on to later shots and holes, never earlier ones
+const SPDMPH={L:5,M:12,H:20},atK=(hi,si)=>hi*100+(si||0),wAtK=x=>x.at??x.from*100;
+function windAt(r,hi,si){const k=atK(hi,si),w=(r.winds||[]).filter(x=>wAtK(x)<=k).sort((a,b)=>wAtK(b)-wAtK(a))[0];return w?{brg:w.brg,mph:w.mph??SPDMPH[w.spd]??0,at:wAtK(w)}:null}
+function setWindAt(r,hi,si,brg,mph){const k=atK(hi,si);r.winds=(r.winds||[]).filter(x=>wAtK(x)!==k);r.winds.push({at:k,from:hi,brg:((brg%360)+360)%360,mph:Math.max(0,Math.min(40,Math.round(mph)))})}
+function dadjAt(r,hi,si){const k=atK(hi,si),d=(r.dadj||[]).filter(x=>x.at<=k).sort((a,b)=>b.at-a.at)[0];return d?d.v:0}
+function setDadj(r,hi,si,v){const k=atK(hi,si);r.dadj=(r.dadj||[]).filter(x=>x.at!==k);r.dadj.push({at:k,v})}
+const curShot=h=>{const a=activeT(h);return a!=null?a:(detIdx(h)??0)};
+function windFor(r,hi){const h=r.holes[hi];return windAt(r,hi,h?curShot(h):0)}
+function setWind(r,hi,brg,mph){const h=r.holes[hi];setWindAt(r,hi,h?curShot(h):0,brg,mph)}
 function windRel(h,w){return((w.brg-holeBrg(h))%360+360)%360}
 function windWords(rel){const a=rel;if(a<22.5||a>=337.5)return'Helping';if(a<67.5)return'Helping, left to right';if(a<112.5)return'Left to right';if(a<157.5)return'Into, left to right';if(a<202.5)return'Into';if(a<247.5)return'Into, right to left';if(a<292.5)return'Right to left';return'Helping, right to left'}
 const SPD={L:'Low',M:'Medium',H:'High'};
@@ -1315,7 +1325,7 @@ function renderRail(noPane){
   const isPutt=s&&s.lie==='green',isTee=i===0,w=windFor(r,r.cur||0);
   const tabs=[];
   if(s&&!isPutt)tabs.push(['club','Club',effClub(h,i)||'–']);
-  tabs.push(['wind','Wind',w?`<span class="wi"><svg width="16" height="16" viewBox="-8 -8 16 16" style="transform:rotate(${(w.brg-screenUp(h)).toFixed(0)}deg)"><path d="M0 7V-3" stroke="currentColor" stroke-width="2.2"/><path d="M0 -8l5 6h-10z" fill="currentColor"/></svg>${w.spd}</span>`:'–']);
+  tabs.push(['wind','Wind',w&&w.mph?`<span class="wi"><svg width="16" height="16" viewBox="-8 -8 16 16" style="transform:rotate(${(w.brg-screenUp(h)).toFixed(0)}deg)"><path d="M0 7V-3" stroke="currentColor" stroke-width="2.2"/><path d="M0 -8l5 6h-10z" fill="currentColor"/></svg>${w.mph}</span>`:'–']);
   if(s&&!isPutt&&!isTee){tabs.push(['lie','Lie',({thick:'Thick'})[s.lieD]||({fairway:'Fwy',rough:'Rgh',sand:'Sand',recovery:'Rec',tee:'Tee',green:'Grn'})[s.lie]]);tabs.push(['circ','Shot',s.circ?({clear:'Clear',obstructed:'Obst',chipout:'Rec',recovery:'Rec',penalty:'Pen'})[s.circ]:'–'])}
   if(S.pane&&!tabs.some(t=>t[0]===S.pane))S.pane=null;
   el.innerHTML=tabs.map(([k,l,v])=>`<button data-p="${k}" class="${S.pane===k?'on':''}"><small>${l}</small><b>${v}</b></button>`).join('');
@@ -1330,11 +1340,11 @@ function renderPane(){
   if(S.pane==='club'){const limit=(i===0||s.lie==='tee')&&h.par>=4&&!S.allClubs&&!(s.club&&!['4','H','3','D'].includes(s.club));
     const list=limit?['4','H','3','D']:CLUBS;
     const ec=effClub(h,i);b=`<div class="clubs">${list.map(c=>`<button data-c="${c}" class="${ec===c?'on':''}" aria-label="${clubName(c)}">${c}</button>`).join('')}${limit?'<button id="cAll" class="wide">Other</button>':''}</div><p class="pn">${ec?clubName(ec):'Pick the club for this shot'}</p>`}
-  else if(S.pane==='wind'){const w=windFor(r,r.cur||0)||{brg:holeBrg(h),spd:'M'},ang=w.brg-screenUp(h),has=!!windFor(r,r.cur||0);
+  else if(S.pane==='wind'){const w=windFor(r,r.cur||0)||{brg:holeBrg(h),mph:0},ang=w.brg-screenUp(h),has=!!windFor(r,r.cur||0);
     b=`<svg id="wc" viewBox="-60 -60 120 120" class="wc" role="slider" aria-label="Wind direction, drag to set"><circle r="56" class="wr"/>${['N','E','S','W'].map((t,j)=>'').join('')}<g transform="rotate(${ang.toFixed(1)})"><line y1="40" y2="-34" class="wa"/><path d="M0 -50l11 18h-22z" class="wh"/></g><circle r="5" class="wd"/></svg>
       <p class="pn">${has?windWords(windRel(h,w))+' · arrow shows where it blows':'Drag the arrow to set the wind'}</p>
-      <div class="seg spd">${['L','M','H'].map(k=>`<button data-w="${k}" class="${has&&w.spd===k?'on':''}">${SPD[k]}</button>`).join('')}</div>
-      <p class="pn sm">Carries to the following holes and turns with each one. Changing it here affects this hole and later holes only.</p>`}
+      <div class="wmph"><input type="range" id="wmph" min="0" max="40" step="1" value="${w.mph||0}" aria-label="Wind speed in mph"><b id="wmphv">${w.mph||0} mph</b></div>
+      <p class="pn sm">Set for this shot and carries on to later shots and holes, turning with each one. Earlier shots keep their wind.</p>`}
   else if(S.pane==='lie'){b=`<div class="g2">${LIED.map(([k,l])=>`<button data-l2="${k}" class="${(s.lieD==='thick'&&s.lie==='rough'?'thick':s.lie)===k?'on':''}">${l}</button>`).join('')}</div>
       <p class="pn sm">${s.lieD==='thick'&&s.lie==='rough'?'Thick rough counts as rough plus '+THICK.toFixed(2)+' strokes.':''}</p>
       ${isSG(s,dist(s,h.pin))?(()=>{const auto=ssiCalc(h,s),cur=s.ssiR||ssiRate(auto),v=ssiOf(h,s),a=ssiAdj(v);return`<div class="pl">Green to work with</div><div class="spd seg">${['easy','med','hard'].map(k=>`<button data-sr="${k}" class="${cur===k?'on':''}">${RATEN[k]}</button>`).join('')}</div><p class="pn sm">Short-sided index ${auto.toFixed(2)} from the map${s.ssiR?', overridden':''}. ${a>=0?'+':'−'}${Math.abs(a).toFixed(2)} strokes vs an average leave.</p>`})():''}`}
@@ -1352,11 +1362,11 @@ function renderPane(){
     s.circ=s.circ===k&&k!=='penalty'?null:k;if(k==='penalty'&&p)p.pen=Math.max(1,p.pen||0);else S.pane=null;persist(r);suggestFix(h,i);drawMap();hinfo()});
   el.querySelectorAll('[data-pn]').forEach(x=>x.onclick=()=>{const m=x.dataset.pn,p=h.shots[i-1];if(!s.hz)s.hz={x:s.x,y:s.y};s.pmode=m;
     if(m==='tee'){s.x=p.x;s.y=p.y;s.lie=p.lie;s.lieD=null;s.tgt=null}else{s.x=s.hz.x;s.y=s.hz.y;s.lie=guess(s,h)}S.pane=null;persist(r);drawMap();hinfo()});
-  el.querySelectorAll('[data-w]').forEach(x=>x.onclick=()=>{const w=windFor(r,r.cur||0)||{brg:holeBrg(h)};setWind(r,r.cur||0,w.brg,x.dataset.w);S.pane=null;persist(r);renderRail()});
+  const wm=q('#wmph');if(wm){wm.oninput=()=>{q('#wmphv').textContent=wm.value+' mph'};wm.onchange=()=>{const w=windFor(r,r.cur||0)||{brg:holeBrg(h)};setWind(r,r.cur||0,w.brg,+wm.value);persist(r);renderRail(true);if(S.plan){HP.key=null;drawMap()}}}
   const wc=q('#wc');if(wc){const set=e=>{const b=wc.getBoundingClientRect(),dx=e.clientX-(b.left+b.width/2),dy=e.clientY-(b.top+b.height/2);
-      const ang=Math.round(Math.atan2(dx,-dy)*180/Math.PI/5)*5,w=windFor(r,r.cur||0);setWind(r,r.cur||0,ang+screenUp(h),w?w.spd:'M');wc.querySelector('g').setAttribute('transform',`rotate(${ang})`);
+      const ang=Math.round(Math.atan2(dx,-dy)*180/Math.PI/5)*5,w=windFor(r,r.cur||0);setWind(r,r.cur||0,ang+screenUp(h),w?w.mph:10);wc.querySelector('g').setAttribute('transform',`rotate(${ang})`);
       const pn=el.querySelector('.pn');if(pn)pn.textContent=windWords(windRel(h,windFor(r,r.cur||0)))+' · arrow shows where it blows'};
-    wc.onpointerdown=e=>{e.preventDefault();wc.setPointerCapture(e.pointerId);set(e);wc.onpointermove=set;wc.onpointerup=wc.onpointercancel=()=>{wc.onpointermove=null;persist(r);renderRail(true)}}}
+    wc.onpointerdown=e=>{e.preventDefault();wc.setPointerCapture(e.pointerId);set(e);wc.onpointermove=set;wc.onpointerup=wc.onpointercancel=()=>{wc.onpointermove=null;persist(r);renderRail(true);if(S.plan){HP.key=null;drawMap()}}}}
 }
 
 /* ---------- dispersion testing ---------- */
@@ -1759,7 +1769,8 @@ const TAIL_P=.04,TAIL_M=2.5,NS=300;
 const PL={cid:'dunes',ci:0,h:null,ball:null,lie:'auto',aim:null,club:null,res:null,src:null,sheet:false,job:0};
 // evenly spread (low-discrepancy) samples instead of random ones: same average, far less noise between nearby aims
 const ZS=(()=>{const hal=(i,b)=>{let f=1,r=0;while(i>0){f/=b;r+=f*(i%b);i=Math.floor(i/b)}return r};const a=[],every=Math.round(1/TAIL_P);
-  for(let i=0;i<NS;i++){const u1=Math.max(hal(i+21,2),1e-9),u2=hal(i+21,3),m=Math.sqrt(-2*Math.log(u1));a.push([m*Math.cos(2*Math.PI*u2),m*Math.sin(2*Math.PI*u2),i%every===7?TAIL_M:1])}return a})();
+  for(let i=0;i<NS;i++){const u1=Math.max(hal(i+21,2),1e-9),u2=hal(i+21,3),m=Math.sqrt(-2*Math.log(u1));const v1=Math.max(hal(i+21,5),1e-9),v2=hal(i+21,7),q=Math.sqrt(-2*Math.log(v1));
+    a.push([m*Math.cos(2*Math.PI*u2),m*Math.sin(2*Math.PI*u2),i%every===7?TAIL_M:1,q*Math.cos(2*Math.PI*v2),q*Math.sin(2*Math.PI*v2)])}return a})();
 const LIEC=['ob','water','green','sand','fairway','rough','recovery'];
 const RAS={};
 function raster(h){
@@ -1806,13 +1817,34 @@ function rollOut(R,x,y,ux,uy,d,keep,c0){const sg=d<0?-1:1;let rem=Math.abs(d),cu
   while(rem>1e-6){const t=Math.min(step,rem);x+=ux*sg*t;y+=uy*sg*t;rem-=t;const c=rAt(R,x,y);
     if(c===0||c===1||c===3)break;if((c===5||c===6)&&!cut){cut=true;rem*=keep}}
   return[x,y]}
+// ---- wind ----
+// carry: −0.9% per mph into, +0.5% per mph helping
+const wPct=t=>t>=0?.5*t:.9*t;
+// the wind this shot is played in: speed, and its direction relative to the hole (0 = straight down the hole)
+function windCtx(h,st){if(HP.windOv)return HP.windOv;const r=R();if(!r)return null;const hi=r.holes.indexOf(h),si=h.shots.indexOf(st);if(hi<0||si<0)return null;
+  const w=windAt(r,hi,si);return w&&w.mph?{mph:w.mph,rel:windRel(h,w)}:null}
+// helping (+) / into (−) part of the wind for a shot heading at angle a (degrees in hole coordinates)
+const windAlong=(wo,a)=>wo?wo.mph*Math.cos((wo.rel-a)*Math.PI/180):0;
+const shotAng=(st,p)=>Math.atan2(p.x-st.x,p.y-st.y)*180/Math.PI;
+function dOther(h,st){const r=R();if(!r)return 0;const hi=r.holes.indexOf(h),si=h.shots.indexOf(st);return hi<0||si<0?0:dadjAt(r,hi,si)}
 function evalAim(R,h,st,eSt,aim,cl,n,ro,fo){
   const dx=aim.x-st.x,dy=aim.y-st.y,D=Math.hypot(dx,dy)||1,ux=dx/D,uy=dy/D,rx=uy,ry=-ux,sl=cl.lat*D,sd=cl.lon*D,bl=(cl.bl||0)*D,bd=(cl.bd||0)*D,rho=cl.rho||0,rc=Math.sqrt(1-rho*rho);let tot=0;n=Math.min(n||NS,NS);
   // shot shape: along the tilt (long-left for a right-hander = low hook) the ball runs out more, the other way (high slice) less
   const sgn=rho<0?-1:1,den=Math.sqrt(2+2*sgn*rho);
-  for(let i=0;i<n;i++){const[z1,z2,m]=ZS[i],w=rho*z1+rc*z2,la=bl+sl*z1*m,lo=bd+sd*w*m;let x=aim.x+ux*lo+rx*la,y=aim.y+uy*lo+ry*la;
+  // wind: each simulated shot meets its own wind (speed varies 1% per mph, direction ±10°); you allow for the expected wind, not the surprise
+  const wo=windCtx(h,st),sa=Math.atan2(ux,uy)*180/Math.PI,t0=windAlong(wo,sa),c0w=wo?wo.mph*Math.sin((wo.rel-sa)*Math.PI/180):0;
+  for(let i=0;i<n;i++){const[z1,z2,m,z3,z4]=ZS[i],w=rho*z1+rc*z2;let la=bl+sl*z1*m,lo=bd+sd*w*m,t=0;
+    if(wo){const spd=Math.max(0,wo.mph*(1+.01*wo.mph*z3)),an=(wo.rel-sa+10*z4)*Math.PI/180,cr=spd*Math.sin(an);t=spd*Math.cos(an);
+      // into the wind long/short spread grows 2% per mph; the curve part of the miss grows (1+mph/25)², helping wind straightens it a little
+      if(t<0)lo=bd+sd*w*m*(1-.02*t);const f=Math.min(.75,.25+2.5*Math.abs(la/D)),ch=t<0?(1-t/25)**2:Math.max(.85,1-.01*t);
+      // a crosswind feeds a curve going its way and holds up one fighting it
+      const cc=Math.sign(la)===Math.sign(cr)?1+.02*Math.abs(cr):Math.max(.7,1-.015*Math.abs(cr));la=la*(1-f)+la*f*ch*cc;
+      la+=.0035*D*(cr-c0w);lo+=D*(wPct(t)-wPct(t0))/100}
+    let x=aim.x+ux*lo+rx*la,y=aim.y+uy*lo+ry*la;
     if(ro){const c=rAt(R,x,y);let d=c===2||c===4?ro.fw:c===5||c===6?ro.rf:0;
       if(d>0&&rho)d*=Math.max(.3,Math.min(1.8,1+.25*(w+sgn*z1)*m/den));
+      // helping wind: more roll, less spin-back; into: less roll, more spin-back (3% per mph)
+      if(t)d*=d>0?Math.max(0,1+.03*t):Math.max(0,1-.03*t);
       // a curving ball lands heading further off line than its landing spot: part of every miss is curve (more for bigger misses),
       // so it keeps moving away from the line as it rolls or spins back; side spin grips more on approaches landing on the green
       if(d){const q=la/D,f=Math.min(.75,.25+2.5*Math.abs(q)),k=q*(1+(c===2&&!ro.tee?1.25:1)*f),sg=d<0?-1:1,hx=sg*ux+rx*k,hy=sg*uy+ry*k,L=Math.hypot(hx,hy);
@@ -1958,10 +1990,11 @@ const teeClubs=B=>{const tb=(DT.set&&DT.set.bag&&DT.set.bag.length?DT.set.bag:['
 function hpCompute(h,ti,fast){
   if(PL.src==null||(PL.src==='mine'&&!hasMine()))PL.src=hasMine()?'mine':'demo';
   const job=++HP.job,st=h.shots[ti],B=bag(),R=raster(h),dPin=dist(st,h.pin),eSt=Es(st,dPin,h),tee=isLineT(h,ti),maxD=maxReach(B);
-  const res={tee,cells:[],best:null,clubs:{},eSt,step:3,busy:true,ti,adj:HP.adj||0};HP.res=res;const pts=[];
+  const wo=windCtx(h,st),dO=dOther(h,st),wT=tee?wPct(windAlong(wo,shotAng(st,defT(h,ti)))):0;
+  const res={tee,cells:[],best:null,clubs:{},eSt,step:3,busy:true,ti,adj:dO+wT,adjW:wT,adjO:dO};HP.res=res;const pts=[];
   if(tee){
     // tee shots on par 4s and 5s: each club keeps its own distance, scaled by the conditions slider
-    const f=1+(HP.adj||0)/100,base=defT(h,ti),ang0=Math.atan2(base.x-st.x,base.y-st.y);
+    const f=1+res.adj/100,base=defT(h,ti),ang0=Math.atan2(base.x-st.x,base.y-st.y);
     teeClubs(B).forEach(c0=>{const c={...c0,d:c0.d*f};if(c.d>dPin+30)return;const dth=(fast?5:2.5)/c.d;for(let a=-0.35;a<=0.35;a+=dth){const an=ang0+a;pts.push({x:st.x+Math.sin(an)*c.d,y:st.y+Math.cos(an)*c.d,D:c.d,cl:c})}})}
   res.rec=!tee&&isRec(st);
   if(res.rec){res.tee=false;res.step=3;const ux=(h.pin.x-st.x)/(dPin||1),uy=(h.pin.y-st.y)/(dPin||1),a0=Math.atan2(ux,uy);
@@ -2055,7 +2088,7 @@ function planFit(h){const r=HP.res;if(!r||!r.best)return;const st=h.shots[r.ti],
   VB={x:(x0+x1)/2-w/2,y:-(cy+hh/2),w,h:hh,k:w/cw};S.zoomV=VB;S.zoomOn=null;drawMap()}
 function hpInfo(h){
   let el=$('#plinfo');const mw=$('#mw');if(!mw)return;
-  if(!S.plan){if(el)el.remove();hpSlider(h,false);return}
+  if(!S.plan){if(el)el.remove();hpSliders(h,null);return}
   if(!el){el=document.createElement('div');el.id='plinfo';el.className='plinfo';mw.appendChild(el)}
   const r=HP.res,ti=activeT(h);let html='';
   if(ti==null)html=`<div class="pli"><span>Plan works from a ball off the green.</span></div>`;
@@ -2072,7 +2105,8 @@ function hpInfo(h){
     const srcB=hasMine()?`<button class="plbest" id="plsrc"><small>Pattern: <b>${PL.src==='mine'?'My testing':'Demo player'}</b> · switch</small></button>`:'<small>Pattern: Demo player (play Dispersion testing to use yours)</small>';
     if(HP.open)html+=`<div class="pli">${srcB}${r.rec?`<small>Recovery: only chip-outs that leave the line to the pin by more than 15° or go less than 40% of the way, with a clear path out. Scored against the best chip-out from this spot.</small><small>This spot is <b class="${cls(r.spot)}">${f2(r.spot)}</b> vs an average recovery position. That counts against the shot that put you here.</small>`:''}${lm&&(lm[0]!==1||lm[1]!==1)?`<small>${esc(LIEMN[lieKey(h.shots[r.ti])]||LN[h.shots[r.ti].lie])}${lieKey(h.shots[r.ti])==='obstructed'?'':' lie'}: spread ×${lm[0]} left/right, ×${lm[1]} long/short</small>`:''}
       <span class="plrg"><small>Rough</small>${Object.entries(ROUGH).map(([k,v])=>`<button data-rg="${k}" class="${roughKey()===k?'on':''}">${v.n}</button>`).join('')}</span>
-      <button class="plbest" id="plgo"><span class="plaim">${r.tee?esc(teeName(HP.club))+': land ':r.rec?'Chip out ':'Land '}${aimTxt(h,r,best)}${hpFin(h)?` <small>· finishes ${aimTxt(h,r,hpFin(h)).replace(/ of the pin$/,'')}</small>`:''}</span> · xSG <b class="${cls(best.sg)}">${f2(best.sg)}</b><i>Aim here ›</i></button>
+      <button class="plbest" id="plgo"><span class="plaim">${r.tee?esc(teeName(HP.club))+': land ':r.rec?'Chip out ':'Land '}${aimTxt(h,r,best)}${hpFin(h)?` <small>· finishes ${aimTxt(h,r,hpFin(h)).replace(/ of the pin$/,'')}</small>`:''}${!r.tee&&!r.rec?(()=>{const st=h.shots[r.ti],Dl=dist(st,best),pc=wPct(windAlong(windCtx(h,st),shotAng(st,best)))+dOther(h,st);return Math.abs(pc)>=.5?` <small>· plays ${Math.round(Dl/(1+pc/100))} yds</small>`:''})():''}</span> · xSG <b class="${cls(best.sg)}">${f2(best.sg)}</b><i>Aim here ›</i></button>
+      ${r.tee&&Math.abs(r.adj)>=.5?(()=>{const c=teeClubs(B).find(x=>x.c===HP.club);return c?`<small>${esc(teeName(HP.club))} ${c.d} → ${Math.round(c.d*(1+r.adj/100))} yds (wind ${r.adjW>=0?'+':'−'}${Math.abs(r.adjW).toFixed(1)}%, other ${r.adjO>=0?'+':'−'}${Math.abs(r.adjO)}%)</small>`:''})():''}
       ${a&&a.bad?`<span>Your target: <small>${a.bad}. Tap Aim here or drag it to a chip-out.</small></span>`:a?`<span>Your target: <b class="${cls(a.sg)}">${f2(a.sg)}</b>${Math.abs(a.sg-best.sg)>0.005?` <small>(${f2(a.sg-best.sg)} vs best${r.tee?' with this club':''})</small>`:' <small>(best)</small>'}<br><small>${aimTxt(h,r,a.t)}${a.capped?' (beyond your longest shot)':''}</small></span>`:''}</div>`}
   el.innerHTML=html;
   const po=$('#plopen');if(po)po.onclick=()=>{HP.open=!HP.open;hpInfo(h)};
@@ -2081,11 +2115,10 @@ function hpInfo(h){
   const ps=$('#plsrc');if(ps)ps.onclick=()=>{PL.src=PL.src==='mine'?'demo':'mine';HP.key=null;drawMap()};
   el.querySelectorAll('[data-pc]').forEach(b=>b.onclick=()=>{HP.club=b.dataset.pc;HP.picked=true;drawMap()});
   const g=$('#plgo');if(g)g.onclick=()=>{const c=r.tee?(r.clubs[HP.club]||r.best):r.best,s=h.shots[r.ti];s.tgt={x:c.x,y:c.y};persist(R());drawMap()};
-  hpSlider(h,r&&r.tee&&ti!=null);
-  hpRoll(h,r&&!r.busy&&r.ti===ti&&ti!=null&&!r.rec?r:null);
+  hpSliders(h,r&&r.ti===ti&&ti!=null&&!r.rec?r:null);
 }
 // roll-out slider: tee shots on par 4s and 5s in yards (carries on to later holes), approaches in feet (this shot only)
-function hpRoll(h,r){
+function hpRollOld(h,r){
   let el=$('#plroll');const mw=$('#mw');if(!mw)return;
   if(!r||!S.plan){if(el)el.remove();return}
   const st=h.shots[r.ti],tee=r.tee,[a,b]=tee?[0,40]:appRange(st),dPin=dist(st,h.pin);
@@ -2099,24 +2132,56 @@ function hpRoll(h,r){
     el.querySelector('b').onclick=()=>{if(tee){delete H().rollT;persist(R())}else HP.rollOff=0;HP.key=null;drawMap()}}
   el.classList.toggle('sh',tee);const inp=el.querySelector('input'),v=val();if(document.activeElement!==inp&&+inp.value!==v)inp.value=v;el.querySelector('b').textContent=lab(v);
 }
-function hpSlider(h,show){
-  let el=$('#pladj');const mw=$('#mw');if(!mw)return;
-  if(!show){if(el)el.remove();return}
-  if(!el){el=document.createElement('div');el.id='pladj';el.className='pladj';
-    el.innerHTML=`<b id="pladjv"></b><div class="plrw"><input type="range" id="pladjr" min="-20" max="20" step="1" aria-label="Distance adjustment for wind, slope and firmness"></div><small>Distance</small>`;mw.appendChild(el);
-    const inp=el.querySelector('input'),lab=()=>{const v=HP.adj||0;$('#pladjv').textContent=(v>0?'+':v<0?'−':'')+Math.abs(v)+'%'};
-    let raf=0;inp.oninput=()=>{HP.adj=+inp.value;lab();if(raf)return;raf=requestAnimationFrame(()=>{raf=0;HP.fast=true;HP.key=null;drawMap()})};
-    inp.onchange=()=>{HP.adj=+inp.value;lab();HP.fast=false;HP.key=null;drawMap()};
-    el.querySelector('#pladjv').onclick=()=>{HP.adj=0;inp.value=0;lab();HP.key=null;drawMap()}}
-  const inp=el.querySelector('input');if(+inp.value!==(HP.adj||0))inp.value=HP.adj||0;const v=HP.adj||0;$('#pladjv').textContent=(v>0?'+':v<0?'−':'')+Math.abs(v)+'%';
+function hpSlider(h,show){hpSliders(h,show?HP.res:null)}
+// three vertical sliders, left to right: wind, distance (other), roll-out. Double-tap one to set it to neutral.
+function vSlider(id,mw,mode,a,b,step,aria,name){let el=$('#'+id);if(el&&el.dataset.m!==mode){el.remove();el=null}
+  if(!el){el=document.createElement('div');el.id=id;el.className='pladj';el.dataset.m=mode;
+    el.innerHTML=`<b></b><div class="plrw"><i class="plblk"></i><input type="range" min="${a}" max="${b}" step="${step}" aria-label="${aria}"></div><small>${name}</small>`;mw.appendChild(el)}
+  return el}
+function dbl(el,fn){const w=el.querySelector('.plrw');w.onpointerdown=()=>{const t=Date.now();if(t-(w._last||0)<350){w._last=0;HP.dblT=t;setTimeout(fn,260)}else w._last=t}}
+function hpSliders(h,r){
+  const mw=$('#mw');if(!mw)return;const ids=['plwind','pladj','plroll'];
+  if(!r||!S.plan||r.ti==null||!h.shots[r.ti]||r.rec){ids.forEach(i=>{const e=$('#'+i);if(e)e.remove()});return}
+  const rd=R(),hi=rd.cur||0,si=r.ti,st=h.shots[si],tee=r.tee,tgtP=tee?defT(h,si):h.pin,sa=shotAng(st,tgtP),dPin=dist(st,h.pin);
+  const B=bag(),tc=tee?(teeClubs(B).find(c=>c.c===HP.club)||teeClubs(B)[0]):null,Dref=tee&&tc?tc.d*(1+(r.adjO||0)/100):dist(st,tgtP);
+  const redo=fast=>{HP.fast=fast;HP.key=null;drawMap()};
+  // wind: position comes from the wind's speed and direction; moving it changes the speed only
+  const w=windAt(rd,hi,si),cosr=w?Math.cos((windRel(h,w)-sa)*Math.PI/180):null,has=!!w,cross=has&&Math.abs(cosr)<.1;
+  const blk=has&&!cross?(cosr<0?'pos':'neg'):cross?'all':'';
+  const ew=vSlider('plwind',mw,'w',-20,20,.1,'Wind effect on carry, set from wind speed and direction','Wind');
+  const wv=()=>{const ww=windAt(rd,hi,si);return ww?wPct(ww.mph*Math.cos((windRel(h,ww)-sa)*Math.PI/180)):0};
+  const wl=v=>{const y=Math.round(v/100*Dref);return(y>0?'+':y<0?'−':'')+Math.abs(y)+'y'};
+  const wi=ew.querySelector('input');ew.querySelector('.plblk').className='plblk '+blk;wi.disabled=cross;
+  const wset=v=>{if(blk==='pos')v=Math.min(0,v);if(blk==='neg')v=Math.max(0,v);const t=v>=0?v/.5:v/.9;
+    if(has)setWindAt(rd,hi,si,w.brg,Math.abs(t/cosr));else setWindAt(rd,hi,si,holeBrg(h)+sa+(v<0?180:0),Math.abs(t));persist(rd);return v};
+  let raf=0;wi.oninput=()=>{const v=wset(+wi.value);wi.value=v;ew.querySelector('b').textContent=wl(v);if(!tee||raf)return;raf=requestAnimationFrame(()=>{raf=0;redo(true)})};
+  wi.onchange=()=>{if(Date.now()-(HP.dblT||0)<300)return;wset(+wi.value);renderRail(true);redo(false)};
+  dbl(ew,()=>{const ww=windAt(rd,hi,si);if(ww)setWindAt(rd,hi,si,ww.brg,0);persist(rd);renderRail(true);redo(false)});
+  // distance (other): temperature, elevation, altitude, how you feel; carries on to later shots
+  const ed=vSlider('pladj',mw,'d',-20,20,1,'Distance adjustment for temperature, elevation and how you feel','Distance');
+  const di=ed.querySelector('input'),dl=v=>(v>0?'+':v<0?'−':'')+Math.abs(v)+'%';
+  di.oninput=()=>{setDadj(rd,hi,si,+di.value);persist(rd);ed.querySelector('b').textContent=dl(+di.value);if(!tee||raf)return;raf=requestAnimationFrame(()=>{raf=0;redo(true)})};
+  di.onchange=()=>{if(Date.now()-(HP.dblT||0)<300)return;setDadj(rd,hi,si,+di.value);persist(rd);redo(false)};
+  dbl(ed,()=>{setDadj(rd,hi,si,0);persist(rd);redo(false)});
+  // roll-out
+  const[a,b]=tee?[0,40]:appRange(st),er=vSlider('plroll',mw,tee?'t':'a'+a,a,b,1,tee?'Roll-out in yards':'Roll-out in feet, minus spins back','Roll');
+  const ri=er.querySelector('input'),rv=()=>tee?teeRoll():Math.round(appRollFt(st,dPin)),rl=v=>tee?v+'y':(v>0?'+':v<0?'−':'')+Math.abs(v)+'ft';
+  const rset=v=>{if(tee){h.rollT=v;persist(rd)}else HP.rollOff=v-Math.round(appRollDef(st,dPin))};
+  ri.oninput=()=>{er.querySelector('b').textContent=rl(+ri.value);if(!tee)return;rset(+ri.value);if(raf)return;raf=requestAnimationFrame(()=>{raf=0;redo(true)})};
+  ri.onchange=()=>{if(Date.now()-(HP.dblT||0)<300)return;rset(+ri.value);redo(false)};
+  dbl(er,()=>{if(tee){h.rollT=10;persist(rd)}else HP.rollOff=0;redo(false)});
+  // show current values (leave a slider alone while it is being dragged)
+  const sync=(el,inp,v,txt)=>{if(document.activeElement!==inp&&+inp.value!==v)inp.value=v;el.querySelector('b').textContent=txt};
+  const v1=wv();sync(ew,wi,v1,wl(v1));const v2=dadjAt(rd,hi,si);sync(ed,di,v2,dl(v2));const v3=rv();sync(er,ri,v3,rl(v3));
+  [ew,ed,er].forEach((e,k)=>{e.style.left=(10+58*k)+'px'});
 }
 function planSync(h){
-  const hk=R().id+':'+(R().cur||0);if(HP.hole!==hk){HP.hole=hk;HP.adj=0;HP.picked=false}
+  const hk=R().id+':'+(R().cur||0);if(HP.hole!==hk){HP.hole=hk;HP.picked=false}
   const rk=hk+':'+activeT(h);if(HP.rollFor!==rk){HP.rollFor=rk;HP.rollOff=0}
   if(!S.plan){HP.key=null;HP.job++;hpInfo(h);hpG(h);return}
   const ti=activeT(h);
   if(ti==null){HP.res=null;HP.key=null;HP.job++}
-  else if(!drag||drag.k==='t'){const s=h.shots[ti],key=[h.cid,h.ci,ti,s.x.toFixed(1),s.y.toFixed(1),s.lie,s.lieD,s.circ,h.pin.x.toFixed(1),h.pin.y.toFixed(1),HP.adj||0,PL.src,HP.rollOff||0,teeRoll(),roughKey()].join('|');
+  else if(!drag||drag.k==='t'){const s=h.shots[ti],key=[h.cid,h.ci,ti,s.x.toFixed(1),s.y.toFixed(1),s.lie,s.lieD,s.circ,h.pin.x.toFixed(1),h.pin.y.toFixed(1),PL.src,HP.rollOff||0,teeRoll(),roughKey(),JSON.stringify(windAt(R(),R().cur||0,ti)),dadjAt(R(),R().cur||0,ti)].join('|');
     if(key!==HP.key){HP.key=key;const f=HP.fast;HP.fast=false;hpCompute(h,ti,f);if(f&&HP.res&&!HP.res.busy){drawMap();return}}}
   hpInfo(h);hpG(h);
 }
