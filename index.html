@@ -1811,7 +1811,9 @@ function vWT(){
 }
 
 /* ---------- plan round: strokes gained optimizer ---------- */
-const DEMO_BAG=[['D',290,.065,.035],['3',262,.065,.038],['H',238,.065,.04],['4',222,.062,.042],['5',208,.061,.041],['6',195,.06,.04],['7',182,.058,.039],['8',169,.057,.039],['9',156,.056,.039],['P',143,.055,.039],['G',128,.055,.04],['S',110,.058,.044],['L',90,.065,.05]];
+// demo player = calibrated average PGA Tour carry spread in perfect conditions (1 SD, fraction of distance):
+// irons 4.2% left/right, 3.7% long/short; driver 4.8% / 2.4%; wedges flatten to about 3.4 / 4.2 yds
+const DEMO_BAG=[['D',290,.048,.024],['3',262,.048,.024],['H',238,.044,.026],['4',222,.040,.028],['5',208,.042,.037],['6',195,.042,.037],['7',182,.042,.037],['8',169,.042,.037],['9',156,.042,.037],['P',143,.042,.037],['G',128,.042,.037],['S',110,.040,.039],['L',90,.038,.047]];
 const TAIL_P=.04,TAIL_M=2.5,NS=300;
 const PL={cid:'dunes',ci:0,h:null,ball:null,lie:'auto',aim:null,club:null,res:null,src:null,sheet:false,job:0};
 // evenly spread (low-discrepancy) samples instead of random ones: same average, far less noise between nearby aims
