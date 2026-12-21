@@ -1331,7 +1331,7 @@ function renderRail(noPane){
   if(s&&!isPutt&&!isTee){tabs.push(['lie','Lie',({thick:'Thick'})[s.lieD]||({fairway:'Fwy',rough:'Rgh',sand:'Sand',recovery:'Rec',tee:'Tee',green:'Grn'})[s.lie]]);tabs.push(['circ','Shot',s.circ?({clear:'Clear',obstructed:'Obst',chipout:'Rec',recovery:'Rec',penalty:'Pen'})[s.circ]:'–'])}
   if(S.pane&&!tabs.some(t=>t[0]===S.pane))S.pane=null;
   el.innerHTML=tabs.map(([k,l,v])=>`<button data-p="${k}" class="${S.pane===k?'on':''}"><small>${l}</small><b>${v}</b></button>`).join('');
-  el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{S.pane=S.pane===b.dataset.p?null:b.dataset.p;renderRail()});
+  el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{S.pane=S.pane===b.dataset.p?null:b.dataset.p;if(S.pane&&HP.open){HP.open=false}renderRail();if(S.plan&&S.view==='hole')hpInfo(H())});
   if(!noPane)renderPane();
 }
 function renderPane(){
@@ -1354,7 +1354,7 @@ function renderPane(){
       ${s.circ==='obstructed'?'<p class="pn sm">Scored halfway between this lie and a recovery shot.</p>':(s.circ==='recovery'||s.lie==='recovery')?`<p class="pn sm">Scored against the recovery baseline: no normal shot at the green. This spot rates ${f2(recAdj(h,s))} vs an average recovery position, and that counts against the shot that put you here.</p>`:''}${s.circ==='penalty'?`<div class="g2"><button data-pn="drop" class="${s.pmode==='drop'?'on':''}">Take drop</button><button data-pn="tee" class="${s.pmode==='tee'?'on':''}">${i===1?'Back to tee':'Replay shot'}</button></div><p class="pn sm">${s.pmode==='drop'?`Drag ball ${i+1} to where you dropped. The × marks where it went in.`:s.pmode==='tee'?`Ball ${i+1} is back where shot ${i} was played, with 1 penalty stroke.`:'1 penalty stroke is added to shot '+i+'.'}</p>`:''}`}
   el.innerHTML=head+b;
   const q=x=>el.querySelector(x);
-  if(q('#pcx'))q('#pcx').onclick=()=>{S.pane=null;renderRail()};
+  if(q('#pcx'))q('#pcx').onclick=()=>{S.pane=null;renderRail();if(S.plan&&S.view==='hole')hpInfo(H())};
   el.querySelectorAll('[data-c]').forEach(x=>x.onclick=()=>{const c=x.dataset.c;s.club=(s.club===c&&!teeD(h,i))?null:c;S.pane=null;S.allClubs=false;persist(r);hinfo()});
   if(q('#cAll'))q('#cAll').onclick=()=>{S.allClubs=true;renderPane()};
   el.querySelectorAll('[data-sr]').forEach(x=>x.onclick=()=>{const k=x.dataset.sr;s.ssiR=(s.ssiR===k||(!s.ssiR&&ssiRate(ssiCalc(h,s))===k))?null:k;S.pane=null;persist(r);hinfo()});
@@ -2160,7 +2160,7 @@ function hpInfo(h){
       ${r.tee&&Math.abs(r.adj)>=.5?(()=>{const c=teeClubs(B).find(x=>x.c===HP.club);return c?`<small>${esc(teeName(HP.club))} ${c.d} → ${Math.round(c.d*(1+r.adj/100))} yds (wind ${r.adjW>=0?'+':'−'}${Math.abs(r.adjW).toFixed(1)}%, other ${r.adjO>=0?'+':'−'}${Math.abs(r.adjO)}%)</small>`:''})():''}
       ${a&&a.bad?`<span>Your target: <small>${a.bad}. Tap Aim here or drag it to a chip-out.</small></span>`:a?`<span>Your target: <b class="${cls(a.sg)}">${f2(a.sg)}</b>${Math.abs(a.sg-best.sg)>0.005?` <small>(${f2(a.sg-best.sg)} vs best${r.tee?' with this club':''})</small>`:' <small>(best)</small>'}<br><small>${aimTxt(h,r,a.t)}${a.capped?' (beyond your longest shot)':''}</small></span>`:''}</div>`}
   el.innerHTML=html;
-  const po=$('#plopen');if(po)po.onclick=()=>{HP.open=!HP.open;hpInfo(h)};
+  const po=$('#plopen');if(po)po.onclick=()=>{HP.open=!HP.open;if(HP.open&&S.pane){S.pane=null;renderRail()}hpInfo(h)};
   const pk=$('#pllock');if(pk)pk.onclick=()=>{HP.lock=!HP.lock;hpInfo(h)};
   const psl=$('#plsl');if(psl)psl.onclick=()=>{HP.sl=!HP.sl;hpInfo(h)};
   const pbi=$('#plbias');if(pbi)pbi.onclick=()=>{HP.bias=!HP.bias;HP.key=null;drawMap()};
@@ -2226,8 +2226,9 @@ function hpSliders(h,r){
   // show current values (leave a slider alone while it is being dragged)
   const sync=(el,inp,v,txt)=>{if(document.activeElement!==inp&&+inp.value!==v)inp.value=v;el.querySelector('b').textContent=txt};
   const v1=wv();sync(ew,wi,v1,wl(v1));const v2=dadjAt(rd,hi,si);sync(ed,di,v2,dl(v2));const v3=rv();sync(er,ri,v3,rl(v3));
-  const pi=$('#plinfo'),bt=pi?Math.max(60,mw.getBoundingClientRect().bottom-pi.getBoundingClientRect().top+8):60;
-  [ew,ed,er].forEach((e,k)=>{e.style.left=(10+58*k)+'px';e.style.top='auto';e.style.bottom=bt+'px'});
+  const mr=mw.getBoundingClientRect(),pi=$('#plinfo'),bt=pi?Math.max(60,mr.bottom-pi.getBoundingClientRect().top+8):60,pa=$('#pane');
+  const topLim=(pa&&!pa.hidden&&pa.offsetHeight?pa.getBoundingClientRect().bottom-mr.top:64)+8,room=mr.height-bt-topLim,trk=Math.max(56,Math.min(150,room-86));
+  const tight=room-86<56;[ew,ed,er].forEach((e,k)=>{e.style.display=tight?'none':'';e.style.left=(10+58*k)+'px';e.style.top='auto';e.style.bottom=bt+'px';const w=e.querySelector('.plrw'),i=e.querySelector('input');w.style.height=trk+'px';i.style.width=trk+'px'});
 }
 function planSync(h){
   const hk=R().id+':'+(R().cur||0);if(HP.hole!==hk){HP.hole=hk;HP.picked=false}
