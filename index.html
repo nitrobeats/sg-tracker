@@ -1609,9 +1609,10 @@ function dtResults(){
 // Your testing spread (range = perfect conditions) played through the simulator against THE PLAYERS final-round field,
 // 2017, TPC Sawgrass: Sunday pins, 22 km/h (13.7 mph) wind averaged over four directions, firm, thick rough.
 // Spread is set by the swing (plays-like) distance; the wind's effects come on top.
-// The field's perfect-conditions spread was calibrated so it reproduces the field's real ball striking that day (−2.5).
+// The field's perfect-conditions spread was calibrated so it reproduces the field's real ball striking that day:
+// −2.5 overall, less about 0.46 lost to Sawgrass's harder short game and putting (Data Golf course difficulty), so −2.04.
 // Each part of your bag is a ratio to the field's spread; the curves below are fitted to 32 simulated rounds.
-const TSG={field:{appL:.0445,appD:.0389,wL:3.57,wD:4.49,dL:.050,dD:.0245,dCarry:290,w3L:.050},
+const TSG={field:{appL:.0429,appD:.0375,wL:3.44,wD:4.33,dL:.0482,dD:.0236,dCarry:290,w3L:.0482},
   n0:10,course:1.15,teeShots:14,appShots:18,
   ott:{TL:[-3.543,2.262],TD:[-0.137,-0.026],dd:0.045,W3:[-0.391,0.314]},
   app:{L:[-5.472,0.919],D:[-2.713,0.138],W:[-0.842,0.398]}};
