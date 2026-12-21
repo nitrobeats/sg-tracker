@@ -809,7 +809,6 @@ function drawMap(){
   const pts=h.shots.map(s=>`${s.x},${-s.y}`);if(h.holed)pts.push(`${h.pin.x},${-h.pin.y}`);
   o+=`<polyline points="${pts.join(' ')}" fill="none" stroke="#fff" stroke-width="${2*k}" stroke-dasharray="${5*k} ${4*k}" opacity=".9"/>`;
   const last=h.shots.at(-1);
-  if(!h.holed)o+=`<line x1="${last.x}" y1="${-last.y}" x2="${h.pin.x}" y2="${-h.pin.y}" stroke="#ffe066" stroke-width="${1.5*k}" stroke-dasharray="${2*k} ${3*k}"/>`;
   o+=hpLayer(h,k);
   // pin
   const px=h.pin.x,py=-h.pin.y;
@@ -1207,7 +1206,7 @@ function updLinesG(){const h=H(),pts=h.shots.map(s=>toLL(h,s));
   else{const s=h.shots[ti],t=tgt(h,ti),ln=isLineT(h,ti);let e=t;if(ln){const d=dist(s,t)||1,D=Math.max(d+60,330);e={x:s.x+(t.x-s.x)/d*D,y:s.y+(t.y-s.y)/d*D}}
     GM.tl.setOptions({strokeWeight:ln?3:1.5});GM.tl.setPath([toLL(h,s),toLL(h,e)])}
   if(h.holed)pts.push(toLL(h,h.pin));GM.path.setPath(pts);
-  GM.aim.setPath(h.holed?[]:[toLL(h,h.shots.at(-1)),toLL(h,h.pin)]);
+  GM.aim.setPath([]);
 }
 function bindMapG(){
   if($('#dock'))$('#dock').onpointerdown=e=>{const h=H();if(!GM||!GM.ov.getProjection())return;if(h.holed)h.holed=false;
@@ -2100,7 +2099,10 @@ function hpAim(h){const r=HP.res;if(!r||r.busy||!r.best||!h.shots[r.ti]||r.ti!==
 function hpFin(h){const r=HP.res;if(!r||r.busy||!r.best||r.rec)return null;const b=r.tee?(r.clubs[HP.club]||r.best):r.best,k=b.x.toFixed(2)+','+b.y.toFixed(2)+','+HP.club;
   if(r.finK===k)return r.fin;const st=h.shots[r.ti],B=bag(),D=dist(st,b);let cl;
   if(r.tee){const c0=teeClubs(B).find(c=>c.c===(b.c||HP.club));if(!c0)return null;cl={...c0,d:c0.d*(1+r.adj/100)}}else cl=lieClub(spreadAt(B,D),st,false);
-  const fo={x:0,y:0};evalAim(raster(h),h,st,r.eSt,b,cl,NS,rollCtx(h,st,r.tee,D,cl),fo);r.finK=k;r.fin=dist(fo,b)>0.6?fo:null;return r.fin}
+  const fo={x:0,y:0};evalAim(raster(h),h,st,r.eSt,b,cl,NS,rollCtx(h,st,r.tee,D,cl),fo);r.finK=k;
+  // where it lands on average: the aim plus your usual miss (the plan already aims to allow for it)
+  const ux=(b.x-st.x)/(D||1),uy=(b.y-st.y)/(D||1),bl=(cl.bl||0)*D,bd=(cl.bd||0)*D;r.land={x:b.x+ux*bd+uy*bl,y:b.y+uy*bd-ux*bl};
+  r.fin=dist(fo,b)>0.6?fo:null;return r.fin}
 function hpLayer(h,k){
   const r=HP.res;if(!S.plan||!r||r.busy||!r.best||(drag&&drag.k!=='t')||!h.shots[r.ti]||r.ti!==activeT(h))return'';let o='';const best=r.best.sg,s=r.step;
   if(r.tee){
@@ -2110,7 +2112,9 @@ function hpLayer(h,k){
     for(let i=1;i<cs.length;i++){const p=cs[i-1],q=cs[i];o+=`<line x1="${p.x}" y1="${-p.y}" x2="${q.x}" y2="${-q.y}" stroke="${heatCol((p.sg+q.sg)/2-best)}" stroke-width="${4.5*k}" stroke-linecap="round"/>`}}
   else r.cells.forEach(c=>{const d=c.sg-best;if(d<-0.45)return;o+=`<rect x="${c.x-s/2}" y="${-c.y-s/2}" width="${s+.05}" height="${s+.05}" fill="${heatCol(d)}" opacity="${(0.65*(1+d/0.45)).toFixed(2)}"/>`});
   const b=r.tee?(r.clubs[HP.club]||r.best):r.best;
-  const fin=hpFin(h);if(fin)o+=`<line x1="${b.x}" y1="${-b.y}" x2="${fin.x}" y2="${-fin.y}" stroke="#fff" stroke-opacity=".8" stroke-width="${1.5*k}" stroke-dasharray="${2*k} ${2.5*k}"/><circle cx="${fin.x}" cy="${-fin.y}" r="${4.5*k}" fill="#fff" fill-opacity=".55" stroke="#1d1d1f" stroke-opacity=".3" stroke-width="${k}"/>`;
+  const fin=hpFin(h),L0=r.land&&fin&&dist(r.land,b)>1?r.land:b;
+  if(L0!==b)o+=`<line x1="${b.x}" y1="${-b.y}" x2="${L0.x}" y2="${-L0.y}" stroke="#fff" stroke-opacity=".45" stroke-width="${1.2*k}" stroke-dasharray="${5*k} ${4*k}"/><circle cx="${L0.x}" cy="${-L0.y}" r="${3.5*k}" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="${1.3*k}"/>`;
+  if(fin)o+=`<line x1="${L0.x}" y1="${-L0.y}" x2="${fin.x}" y2="${-fin.y}" stroke="#fff" stroke-opacity=".8" stroke-width="${1.5*k}" stroke-dasharray="${2*k} ${2.5*k}"/><circle cx="${fin.x}" cy="${-fin.y}" r="${4.5*k}" fill="#fff" fill-opacity=".55" stroke="#1d1d1f" stroke-opacity=".3" stroke-width="${k}"/>`;
   o+=`<circle cx="${b.x}" cy="${-b.y}" r="${7*k}" fill="#fff" stroke="#1d1d1f" stroke-opacity=".45" stroke-width="${1.5*k}"/>`;
   const a=hpAim(h);
   if(a){const D=dist(a.t,a.st),ang=Math.atan2(a.t.x-a.st.x,a.t.y-a.st.y)*180/Math.PI,sl=a.c.lat*D,sd=a.c.lon*D,E2=ellT(sl,sd,a.c.rho);
@@ -2150,7 +2154,7 @@ function hpInfo(h){
     const srcB=hasMine()?`<button class="plbest" id="plsrc"><small>Pattern: <b>${PL.src==='mine'?'My testing':'Demo player'}</b> · switch</small></button>`:'<small>Pattern: Demo player (play Dispersion testing to use yours)</small>';
     if(HP.open)html+=`<div class="pli">${srcB}${r.rec?`<small>Recovery: only chip-outs that leave the line to the pin by more than 15° or go less than 40% of the way, with a clear path out. Scored against the best chip-out from this spot.</small><small>This spot is <b class="${cls(r.spot)}">${f2(r.spot)}</b> vs an average recovery position. That counts against the shot that put you here.</small>`:''}${lm&&(lm[0]!==1||lm[1]!==1)?`<small>${esc(LIEMN[lieKey(h.shots[r.ti])]||LN[h.shots[r.ti].lie])}${lieKey(h.shots[r.ti])==='obstructed'?'':' lie'}: spread ×${lm[0]} left/right, ×${lm[1]} long/short</small>`:''}
       <span class="plrg"><small>Rough</small>${Object.entries(ROUGH).map(([k,v])=>`<button data-rg="${k}" class="${roughKey()===k?'on':''}">${v.n}</button>`).join('')}</span>
-      <button class="plbest" id="plgo"><span class="plaim">${r.tee?esc(teeName(HP.club))+': land ':r.rec?'Chip out ':'Land '}${aimTxt(h,r,best)}${hpFin(h)?` <small>· finishes ${aimTxt(h,r,hpFin(h)).replace(/ of the pin$/,'')}</small>`:''}${!r.tee&&!r.rec?(()=>{const st=h.shots[r.ti],Dl=dist(st,best),pc=wPct(windAlong(windCtx(h,st),shotAng(st,best)))+dOther(h,st);return Math.abs(pc)>=.5?` <small>· plays ${Math.round(Dl/(1+pc/100))} yds</small>`:''})():''}</span> · xSG <b class="${cls(best.sg)}">${f2(best.sg)}</b><i>Aim here ›</i></button>
+      <button class="plbest" id="plgo"><span class="plaim">${r.tee?esc(teeName(HP.club))+': land ':r.rec?'Chip out ':'Land '}${aimTxt(h,r,best)}${hpFin(h)&&r.land&&dist(r.land,best)>1?` <small>· your usual miss lands it ${aimTxt(h,r,r.land).replace(/ of the pin$/,'')}</small>`:''}${hpFin(h)?` <small>· finishes ${aimTxt(h,r,hpFin(h)).replace(/ of the pin$/,'')}</small>`:''}${!r.tee&&!r.rec?(()=>{const st=h.shots[r.ti],Dl=dist(st,best),pc=wPct(windAlong(windCtx(h,st),shotAng(st,best)))+dOther(h,st);return Math.abs(pc)>=.5?` <small>· plays ${Math.round(Dl/(1+pc/100))} yds</small>`:''})():''}</span> · xSG <b class="${cls(best.sg)}">${f2(best.sg)}</b><i>Aim here ›</i></button>
       ${r.tee&&Math.abs(r.adj)>=.5?(()=>{const c=teeClubs(B).find(x=>x.c===HP.club);return c?`<small>${esc(teeName(HP.club))} ${c.d} → ${Math.round(c.d*(1+r.adj/100))} yds (wind ${r.adjW>=0?'+':'−'}${Math.abs(r.adjW).toFixed(1)}%, other ${r.adjO>=0?'+':'−'}${Math.abs(r.adjO)}%)</small>`:''})():''}
       ${a&&a.bad?`<span>Your target: <small>${a.bad}. Tap Aim here or drag it to a chip-out.</small></span>`:a?`<span>Your target: <b class="${cls(a.sg)}">${f2(a.sg)}</b>${Math.abs(a.sg-best.sg)>0.005?` <small>(${f2(a.sg-best.sg)} vs best${r.tee?' with this club':''})</small>`:' <small>(best)</small>'}<br><small>${aimTxt(h,r,a.t)}${a.capped?' (beyond your longest shot)':''}</small></span>`:''}</div>`}
   el.innerHTML=html;
