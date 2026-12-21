@@ -35,6 +35,8 @@ h1,h2,h3{letter-spacing:-.025em;font-weight:700}
 .top button{background:transparent;color:var(--deep);min-height:36px;padding:0 12px;font-weight:600}
 .top button.on{background:var(--card);color:var(--ink)}
 .top .thm{width:40px;padding:0;display:grid;place-items:center;color:var(--ink)}
+.trpin{position:absolute;left:0;top:0;display:grid;place-items:center;border-radius:50%;background:#fff;color:#1d1d1f;border:2px solid #1d1d1f;font:800 13px/1 system-ui,sans-serif;touch-action:none;cursor:grab;box-shadow:0 1px 4px rgba(0,0,0,.5)}.trpin.tee{width:28px;height:28px}.trpin.green{width:26px;height:26px;background:#8cff66}.trpin.bend{width:16px;height:16px}.trpin.cur.tee{background:#ffe066}
+#savewarn{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);z-index:999;background:#c62828;color:#fff;padding:10px 12px;border-radius:12px;display:flex;gap:10px;align-items:center;font-size:14px;box-shadow:0 4px 16px rgba(0,0,0,.3)}#savewarn[hidden]{display:none}#savewarn button{background:none;color:#fff;border:0;padding:4px 6px;height:auto}
 #sync{display:block;font-size:13px;color:var(--mute);padding:6px 16px 0;max-width:820px;margin:0 auto}
 </style>
 <header class="top"><div class="wrap">
@@ -429,31 +431,32 @@ function geo(h){
   const bnd=c.boundary.map(L);
   return GEO[key]={ox,oy,cs,sn,f,fm,bnd,bpath:path(bnd)+'Z',paths,line:hh.line.map(L),pin:L(hh.pin),par:hh.par,yds:hh.yds};
 }
-function courseHole(cid,i){const g=geo({cid,ci:i}),c=COURSES[cid];const pin={x:g.pin[0],y:g.pin[1]};
-  return{cid,ci:i,num:c.holes[i].n,par:g.par,yds:g.yds,len:Math.round(Math.hypot(pin.x,pin.y)),pin,shots:[{x:0,y:0,lie:'tee',pen:0}],holed:false}}
+function courseHole(cid,i,tk){const g=geo({cid,ci:i}),c=COURSES[cid];const pin={x:g.pin[0],y:g.pin[1]};
+  const h={cid,ci:i,num:c.holes[i].n,par:g.par,yds:g.yds,len:Math.round(Math.hypot(pin.x,pin.y)),pin,shots:[{x:0,y:0,lie:'tee',pen:0}],holed:false};
+  return teeShift(h,g,cid,tk===undefined?TEE[cid]:tk)}
 
 /* ---------- course edits: the player's own hazard areas ---------- */
 const CEK='sgtracker.ce.v1';let CE={};try{CE=JSON.parse(localStorage.getItem(CEK)||'{}')||{}}catch(e){CE={}}
 const BASE={};for(const k in COURSES)BASE[k]=COURSES[k];
 // courses the user built from OpenStreetMap
-const UCK='sgtracker.uc';let UC={};try{UC=JSON.parse(localStorage.getItem(UCK)||'{}')||{}}catch(e){UC={}}
-for(const id in UC){const c=UC[id];if(c&&c.holes&&!COURSES[id])COURSES[id]=BASE[id]=c}
-const ET={red:['Red penalty','#ff3b30'],yellow:['Yellow penalty','#ffcc00'],ob:['Out of bounds','#ffffff'],trees:['Trees','#34c759'],waste:['Waste area','#d9b26f'],safe:['Safe (no hazard)','#5ac8fa']};
-const ETCAT={red:'uwater',yellow:'uwater',ob:'ob',trees:'uwood',waste:'waste',safe:'safe'};
-const BASEN={water:'Water (map)',wood:'Trees (map)',bunker:'Bunker (map)'};
+const UCK='sgtracker.uc';let UC={};
+const ET={red:['Red penalty','#ff3b30'],yellow:['Yellow penalty','#ffcc00'],ob:['Out of bounds','#ffffff'],trees:['Trees','#34c759'],waste:['Waste area','#d9b26f'],safe:['Safe (no hazard)','#5ac8fa'],fairway:['Fairway','#8fc46f'],green:['Green','#b5e08f'],sand:['Bunker','#e9d8a6']};
+const ETCAT={red:'uwater',yellow:'uwater',ob:'ob',trees:'uwood',waste:'waste',safe:'safe',fairway:'fairway',green:'green',sand:'bunker'};
+const BASEN={water:'Water (map)',wood:'Trees (map)',bunker:'Bunker (map)',fairway:'Fairway (map)',green:'Green (map)'};
 let CEV=0;
 function ceOf(cid){return CE[cid]||(CE[cid]={areas:[],hide:{},retype:{}})}
-function ceSave(){try{localStorage.setItem(CEK,JSON.stringify(CE))}catch(e){}schedSync()}
+function ceSave(){try{localStorage.setItem(CEK,JSON.stringify(CE))}catch(e){saveFail()}schedSync()}
 function mergeCourse(cid){
   const b=BASE[cid];if(!b)return;const e=CE[cid];if(!e){COURSES[cid]=b;return}
   const f={},fm={};for(const k in b.f){f[k]=b.f[k];}
-  for(const k of ['water','wood','bunker','uwater','ob','uwood','waste','safe']){if(!f[k])f[k]=[];fm[k]=[]}
-  for(const k of ['water','wood','bunker']){const keep=[],km=[];
-    b.f[k].forEach((pl,i)=>{const key=k+':'+i;if(e.hide[key])return;const t=e.retype[key];
-      if(t){f[ETCAT[t]]=f[ETCAT[t]]===b.f[ETCAT[t]]?[...f[ETCAT[t]]]:f[ETCAT[t]];f[ETCAT[t]].push(pl);fm[ETCAT[t]].push({src:'base',key,t,cat:k})}
-      else{keep.push(pl);km.push({src:'base',key,cat:k})}});
+  for(const k of ['water','wood','bunker','uwater','ob','uwood','waste','safe','fairway','green']){if(!f[k])f[k]=[];fm[k]=[]}
+  const BK0=['water','wood','bunker','fairway','green'],moved=[];
+  for(const k of BK0){const keep=[],km=[];
+    (b.f[k]||[]).forEach((pl,i)=>{const key=k+':'+i;if(e.hide[key])return;const t=e.retype[key];
+      if(t&&ETCAT[t]&&ETCAT[t]!==k)moved.push({c:ETCAT[t],pl,m:{src:'base',key,t,cat:k}});else{keep.push(pl);km.push({src:'base',key,cat:k})}});
     f[k]=keep;fm[k]=km}
-  for(const a of e.areas){if(a.pts.length<3)continue;const c=ETCAT[a.t];f[c]=[...f[c],a.pts];fm[c].push({src:'user',id:a.id,t:a.t,holes:a.holes||null})}
+  for(const x of moved){f[x.c]=[...f[x.c],x.pl];fm[x.c].push(x.m)}
+  for(const a of e.areas){if(a.pts.length<3)continue;const c=ETCAT[a.t];if(!c)continue;f[c]=[...f[c],a.pts];fm[c].push({src:'user',id:a.id,t:a.t,holes:a.holes||null})}
   COURSES[cid]={...b,f,fm};
 }
 function ceApply(cid){mergeCourse(cid);CEV++;for(const k in GEO)if(k.startsWith(cid+':'))delete GEO[k];for(const k in RAS)if(k.startsWith(cid+':'))delete RAS[k];HP.key=null}
@@ -486,7 +489,7 @@ function h2c(p){const h=H();
   const svg=$('#map');if(!svg)return null;const q=new DOMPoint(p.x,-p.y).matrixTransform(svg.getScreenCTM());return{x:q.x,y:q.y}}
 function edHit(h,p){const G=geo(h),hits=[];
   const area=pl=>{let a=0;for(let i=0,j=pl.length-1;i<pl.length;j=i++)a+=(pl[j][0]+pl[i][0])*(pl[j][1]-pl[i][1]);return Math.abs(a/2)};
-  for(const k of ['safe','ob','uwater','uwood','waste','water','wood','bunker'])(G.f[k]||[]).forEach((pl,i)=>{if(inPoly(p,pl))hits.push({k,i,m:(G.fm&&G.fm[k]&&G.fm[k][i])||{src:'base',key:k+':'+i,cat:k},a:area(pl)})});
+  for(const k of ['safe','ob','uwater','uwood','waste','water','wood','bunker','green','fairway'])(G.f[k]||[]).forEach((pl,i)=>{if(inPoly(p,pl))hits.push({k,i,m:(G.fm&&G.fm[k]&&G.fm[k][i])||{src:'base',key:k+':'+i,cat:k},a:area(pl)})});
   hits.sort((a,b)=>a.a-b.a);return hits[0]||null}
 function edTap(p){const h=H(),E=S.edit;if(!E)return;
   if(E.draft){E.draft.pts.push(toCourse(h,p));edDraw();edUI();return}
@@ -498,9 +501,9 @@ function edDraw(){
   const R0=mw.getBoundingClientRect(),P=p=>{const c=h2c({x:p[0],y:p[1]});return c?[c.x-R0.left,c.y-R0.top]:null};
   const poly=(pl,st)=>{const q=pl.map(P);if(q.some(x=>!x))return'';return`<path d="M${q.map(x=>x[0].toFixed(1)+','+x[1].toFixed(1)).join('L')}Z" ${st}/>`};
   let o='';const sel=S.edit.sel;
-  const col=(k,m)=>m&&m.t?ET[m.t][1]:k==='water'?'#0a84ff':k==='wood'?'#34c759':k==='bunker'?'#e9d8a6':'#fff';
-  for(const k of ['bunker','wood','water','waste','uwood','uwater','ob','safe'])(G.f[k]||[]).forEach((pl,i)=>{const m=G.fm&&G.fm[k]&&G.fm[k][i],c=col(k,m),isSel=sel&&sel.k===k&&sel.i===i;
-    o+=poly(pl,`fill="${c}" fill-opacity="${isSel?.35:k==='bunker'?.0:.18}" stroke="${c}" stroke-width="${isSel?3:1.6}" ${m&&m.src==='user'?'':'stroke-dasharray="5 4"'}`)});
+  const col=(k,m)=>m&&m.t?ET[m.t][1]:k==='water'?'#0a84ff':k==='wood'?'#34c759':k==='bunker'?'#e9d8a6':k==='green'?'#b5e08f':k==='fairway'?'#8fc46f':'#fff';
+  for(const k of ['fairway','green','bunker','wood','water','waste','uwood','uwater','ob','safe'])(G.f[k]||[]).forEach((pl,i)=>{const m=G.fm&&G.fm[k]&&G.fm[k][i],c=col(k,m),isSel=sel&&sel.k===k&&sel.i===i;
+    o+=poly(pl,`fill="${c}" fill-opacity="${isSel?.35:['bunker','fairway','green'].includes(k)?.0:.18}" stroke="${c}" stroke-width="${isSel?3:1.6}" ${m&&m.src==='user'?'':'stroke-dasharray="5 4"'}`)});
   const d=S.edit.draft;
   if(d&&d.pts.length){const G2=geo(h),toH=([x,y])=>{const dx=x-G2.ox,dy=y-G2.oy;return[dx*G2.cs-dy*G2.sn,dx*G2.sn+dy*G2.cs]};const q=d.pts.map(toH).map(P);
     if(!q.some(x=>!x))o+=`<path d="M${q.map(x=>x.join(',')).join('L')}${q.length>2?'Z':''}" fill="${ET[d.t][1]}" fill-opacity=".25" stroke="${ET[d.t][1]}" stroke-width="2.5"/>`+q.map(x=>`<circle cx="${x[0]}" cy="${x[1]}" r="5" fill="#fff" stroke="${ET[d.t][1]}" stroke-width="2"/>`).join('')}
@@ -582,7 +585,7 @@ const LS='sgtracker.rounds.v1';
 let rounds=[];
 try{rounds=JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){rounds=[]}
 let db=null,col=null;const writing={},dirty={};
-function lsSave0(){try{localStorage.setItem(LS,JSON.stringify(rounds))}catch(e){}}
+function lsSave0(){try{localStorage.setItem(LS,JSON.stringify(rounds))}catch(e){saveFail()}}
 function lsSave(){lsSave0();schedSync()}
 function setSync(t){$('#sync').textContent=t}
 function push(id){
@@ -623,8 +626,8 @@ $('#home').addEventListener('click',e=>{e.preventDefault();go('rounds')});
 
 function render(){
   document.querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===S.view));
-  document.body.classList.toggle('playing',S.view==='hole'||S.view==='dtplay'||S.view==='plan'||S.view==='ptplay');if(S.view!=='hole')document.body.classList.remove('putting');
-  ({rounds:vRounds,new:vNew,hole:vHole,summary:vSummary,stats:vStats,dt:vDT,dtplay:vDTPlay,plan:vPlan,backup:vBackup,find:vFind,wt:vWT,ptplay:vPTPlay}[S.view]||vRounds)();
+  document.body.classList.toggle('playing',S.view==='hole'||S.view==='dtplay'||S.view==='plan'||S.view==='ptplay'||S.view==='trace');if(S.view!=='hole')document.body.classList.remove('putting');
+  ({rounds:vRounds,new:vNew,hole:vHole,summary:vSummary,stats:vStats,dt:vDT,dtplay:vDTPlay,plan:vPlan,backup:vBackup,find:vFind,trace:vTrace,wt:vWT,ptplay:vPTPlay}[S.view]||vRounds)();
 }
 
 /* ---------- rounds list ---------- */
@@ -647,6 +650,7 @@ function vRounds(){
 function vNew(){
   app.innerHTML=`<div class="wrap"><h2>New round</h2><form class="form" id="nf">
   <label>Course map<select id="ncs"><option value="">Generic holes (set par and length yourself)</option>${Object.values(COURSES).map(c=>`<option value="${esc(c.id)}" ${S.newCid===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
+  <div id="ntee"></div>
   <button type="button" id="nfind" style="justify-self:start">Find another course…</button>
   <label id="ncl" ${S.newCid&&COURSES[S.newCid]?'hidden':''}>Course name<input type="text" id="nc" placeholder="Course name" autocomplete="off"></label>
   <label>Date<input type="date" id="nd" value="${today()}"></label>
@@ -657,12 +661,22 @@ function vNew(){
   let nh='18',rg='normal',fmv='normal';
   app.querySelectorAll('#nfm button').forEach(b=>b.onclick=()=>{fmv=b.dataset.v;app.querySelectorAll('#nfm button').forEach(x=>x.classList.toggle('on',x===b))});
   app.querySelectorAll('#nrg button').forEach(b=>b.onclick=()=>{rg=b.dataset.v;app.querySelectorAll('#nrg button').forEach(x=>x.classList.toggle('on',x===b))});
-  $('#ncs').onchange=e=>{$('#ncl').hidden=!!e.target.value;S.newCid=e.target.value||null};
+  const NT={k:null};
+  const drawTees=async cid=>{const box=$('#ntee');if(!box)return;NT.k=null;box.innerHTML='';if(!cid||!COURSES[cid])return;
+    let cd=getCard(cid);if(cd===undefined){box.innerHTML='<p class="note">Looking up the scorecard…</p>';cd=await cardFor(cid);if(!$('#ncs')||$('#ncs').value!==cid)return}
+    if(!cd||!cd.tees.length){box.innerHTML='';return}
+    NT.k=cd.tees.some(t=>t.k===TEE[cid])?TEE[cid]:cd.tees[0].k;
+    const paint=()=>{const t=cd.tees.find(x=>x.k===NT.k);box.innerHTML=`<div style="font-weight:600;margin-bottom:6px">Tees</div><div class="chips">${cd.tees.map(x=>`<button type="button" data-tk="${esc(x.k)}" class="${x.k===NT.k?'on':''}">${esc(x.name)} · ${x.yds.toLocaleString()}</button>`).join('')}</div>
+      <p class="note" style="margin-top:6px">${t&&t.rating?`Rating ${t.rating} · slope ${t.slope}. `:''}Each tee is placed along the hole to match the card's yardage. Scorecard via <a href="https://opengolfapi.org/attribution" target="_blank" rel="noopener">OpenGolfAPI</a> (ODbL).</p>`;
+      box.querySelectorAll('[data-tk]').forEach(b=>b.onclick=()=>{NT.k=b.dataset.tk;paint()})};paint()};
+  drawTees($('#ncs').value);
+  $('#ncs').onchange=e=>{$('#ncl').hidden=!!e.target.value;S.newCid=e.target.value||null;drawTees(e.target.value)};
   $('#nfind').onclick=()=>go('find');
   app.querySelectorAll('#nh button').forEach(b=>b.onclick=()=>{nh=b.dataset.v;app.querySelectorAll('#nh button').forEach(x=>x.classList.toggle('on',x===b))});
   $('#nf').onsubmit=e=>{e.preventDefault();
     const cid=$('#ncs').value,C=COURSES[cid],idx=nh==='18'?[...Array(18).keys()]:nh==='9'?[...Array(9).keys()]:[...Array(9).keys()].map(i=>i+9);
-    const r={id:uid(),cid:cid||undefined,course:C?C.name:($('#nc').value.trim()||'Untitled course'),date:$('#nd').value||today(),holes:C?idx.filter(i=>C.holes[i]).map(i=>courseHole(cid,i)):idx.map(()=>newHole()),cur:0,rough:rg,firm:fmv};
+    const cd=C&&NT.k?getCard(cid):null,tee=cd&&cd.tees.find(t=>t.k===NT.k);if(tee)teeSet(cid,tee.k);
+    const r={id:uid(),cid:cid||undefined,course:C?C.name:($('#nc').value.trim()||'Untitled course'),date:$('#nd').value||today(),holes:C?idx.filter(i=>C.holes[i]).map(i=>courseHole(cid,i,tee?tee.k:null)):idx.map(()=>newHole()),cur:0,rough:rg,firm:fmv,...(tee?{tee:{k:tee.k,name:tee.name,rating:tee.rating,slope:tee.slope}}:{})};
     rounds.unshift(r);persist(r);S.rid=r.id;S.mode='hole';go('hole')};
 }
 function sample(){
@@ -1129,7 +1143,7 @@ let gReady=false,GM=null;
 function useG(h){return gReady&&!!h&&!!h.cid&&!!COURSES[h.cid]&&COURSES[h.cid].lat0!=null}
 window.gm_authFailure=()=>{gReady=false;setSync('Google Maps rejected the API key. Check the key and its website restriction.');if(S.view==='hole')vHole()};
 if(GMAPS_KEY&&!GMAPS_KEY.startsWith('PASTE')){
-  window.__gInit=()=>{gReady=true;if(S.view==='hole'&&!drag)vHole()};
+  window.__gInit=()=>{gReady=true;if(S.view==='hole'&&!drag)vHole();if(S.view==='trace')vTrace()};
   const sc=document.createElement('script');sc.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(GMAPS_KEY)+'&callback=__gInit&v=weekly';sc.async=true;
   sc.onerror=()=>setSync('Google Maps could not load. Using the drawn map.');document.head.appendChild(sc);
 }
@@ -1386,7 +1400,7 @@ const TEEBAG=['L','S','G','P','9','8','7','6','5','4','H','5W','3','D'];
 const teeName=c=>({'5W':'5 wood','3':'3 wood','D':'Driver','H':'Hybrid'})[c]||clubName(c);
 let DT={set:{min:100,max:250,bag:['4','H','3','D']},sessions:[]};
 try{const x=JSON.parse(localStorage.getItem(DTK)||'null');if(x&&x.set&&Array.isArray(x.sessions))DT=x}catch(e){}
-function dtSave0(){try{localStorage.setItem(DTK,JSON.stringify(DT))}catch(e){}}
+function dtSave0(){try{localStorage.setItem(DTK,JSON.stringify(DT))}catch(e){saveFail()}}
 function dtSave(){dtSave0();schedSync()}
 let DS=null,dtTimer=null;
 const dtTab={t:'play',edit:null,sess:'all',del:null,r:'true'};
@@ -1405,7 +1419,7 @@ async function shareMine(){
   try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:`${me}'s testing`});return}}catch(e){if(e&&e.name==='AbortError')return}
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 const WTK='sgtracker.wt.v1';let WT={sessions:[]};try{const x=JSON.parse(localStorage.getItem(WTK)||'null');if(x&&Array.isArray(x.sessions))WT=x}catch(e){}
-function wtSave0(){try{localStorage.setItem(WTK,JSON.stringify(WT))}catch(e){}}
+function wtSave0(){try{localStorage.setItem(WTK,JSON.stringify(WT))}catch(e){saveFail()}}
 function wtSave(){wtSave0();schedSync()}
 const wtTab={t:'play',n:20,del:null,mode:'combine'};
 const COMBINE=[50,60,70,80,90,100,110,120];
@@ -1659,7 +1673,7 @@ function dtBindResults(){
 
 /* ---------- putting test ---------- */
 const PTK='sgtracker.pt.v1';let PTD={sessions:[]};try{const x=JSON.parse(localStorage.getItem(PTK)||'null');if(x&&Array.isArray(x.sessions))PTD=x}catch(e){}
-function ptSave0(){try{localStorage.setItem(PTK,JSON.stringify(PTD))}catch(e){}}
+function ptSave0(){try{localStorage.setItem(PTK,JSON.stringify(PTD))}catch(e){saveFail()}}
 function ptSave(){ptSave0();schedSync()}
 // share of first putts by length (approximate tour mix across all holes, greens hit and chips)
 const PT_BINS=[[2,3,10],[3,5,8],[5,10,17],[10,15,13],[15,20,11],[20,25,9],[25,30,8],[30,40,11],[40,50,7],[50,60,4],[60,80,2]];
@@ -1950,10 +1964,10 @@ function bag(){
 const hasMine=()=>{const f=dtFit();return!!(f.app||f.wedge||Object.keys(f.tee).length)};
 function clubFor(B,D){const s=B.slice().sort((a,b)=>a.d-b.d);let c=null;for(const x of s)if(x.d>=D-4){c=x;break}
   if(c&&B.wedge&&D<=105){const w=B.wedge,d=Math.max(D,20);return{...c,lat:w.lat(D)/d,lon:w.lon(D)/d,bl:w.bl/d,bd:w.bd/d,mine:true}}return c}
-const plTee=()=>PL.ball.x*PL.ball.x+PL.ball.y*PL.ball.y<1&&PL.h.par>=4;
-function plLie(){if(PL.lie!=='auto')return PL.lie;if(PL.ball.x*PL.ball.x+PL.ball.y*PL.ball.y<1)return'tee';const c=rAt(raster(PL.h),PL.ball.x,PL.ball.y);return c<2?'rough':LIEC[c]}
+const plTee=()=>dist(PL.ball,PL.h.shots[0])<1&&PL.h.par>=4;
+function plLie(){if(PL.lie!=='auto')return PL.lie;if(dist(PL.ball,PL.h.shots[0])<1)return'tee';const c=rAt(raster(PL.h),PL.ball.x,PL.ball.y);return c<2?'rough':LIEC[c]}
 function plStartE(){const d=dist(PL.ball,PL.h.pin),l=plLie();return E(l,d)}
-function planHole(ci){PL.ci=ci;PL.h=courseHole(PL.cid,ci);PL.ball={x:0,y:0};PL.lie='auto';PL.aim=null;PL.club=null;PL.res=null;PL.view=null}
+function planHole(ci){PL.ci=ci;PL.h=courseHole(PL.cid,ci);PL.ball={x:PL.h.shots[0].x,y:PL.h.shots[0].y};PL.lie='auto';PL.aim=null;PL.club=null;PL.res=null;PL.view=null}
 function plCompute(){
   const job=++PL.job,h=PL.h,st=PL.ball,B=bag(),R=raster(h),eSt=plStartE(),dPin=dist(st,h.pin),maxD=Math.max(...B.map(c=>c.d))+5;
   const res={tee:plTee(),cells:[],clubs:{},best:null,eSt,step:3};PL.res=res;PL.res.busy=true;
@@ -2321,11 +2335,11 @@ function mergeIn(sn){
   if(sn.pt&&Array.isArray(sn.pt.sessions)){const have=new Map(PTD.sessions.map(s=>[s.id,s]));for(const s of sn.pt.sessions){if(!s||!s.id)continue;const l=have.get(s.id);if(!l){PTD.sessions.push(s);nD++}else if((s.holes||[]).length>l.holes.length)Object.assign(l,s)}}
   PTD.sessions=PTD.sessions.filter(s=>!GONE.p[s.id]).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   try{localStorage.setItem(GONEK,JSON.stringify(GONE))}catch(e){}
-  if(sn.uc&&typeof sn.uc==='object'){for(const id in sn.uc){const c=sn.uc[id];if(c&&c.holes&&(!UC[id]||(c.ts||0)>(UC[id].ts||0))&&!(GONE.u[id]>=(c.ts||0))&&!(BASE[id]&&!UC[id])){UC[id]=c;COURSES[id]=BASE[id]=c;ceApply(id)}}
-    for(const id in UC)if(GONE.u[id]>=(UC[id].ts||0)){delete UC[id];delete COURSES[id];delete BASE[id]}ucSave()}
+  if(sn.uc&&typeof sn.uc==='object'){for(const id in sn.uc){const c=sn.uc[id];if(c&&c.holes&&(!UC[id]||(c.ts||0)>(UC[id].ts||0))&&!(GONE.u[id]>=(c.ts||0))&&!(BASE[id]&&!UC[id])){UC[id]=c;COURSES[id]=BASE[id]=c;ceApply(id);ucPersist(id)}}
+    for(const id in UC)if(GONE.u[id]>=(UC[id].ts||0)){delete UC[id];delete COURSES[id];delete BASE[id];ucPersist(id)}}
   if(sn.ce&&typeof sn.ce==='object')for(const cid in sn.ce){const a=sn.ce[cid],b=ceOf(cid),have=new Set(b.areas.map(x=>x.id));
     (a.areas||[]).forEach(x=>{if(x&&x.id&&!have.has(x.id)&&!(GONE.c||{})[x.id])b.areas.push(x)});Object.assign(b.hide,a.hide||{});for(const k in (a.retype||{}))if(!b.retype[k])b.retype[k]=a.retype[k];ceApply(cid)}
-  try{localStorage.setItem(CEK,JSON.stringify(CE))}catch(e){}
+  try{localStorage.setItem(CEK,JSON.stringify(CE))}catch(e){saveFail()}
   lsSave0();dtSave0();wtSave0();ptSave0();return{nR,nD}}
 function bkExport(){
   const blob=new Blob([JSON.stringify(snapshot())],{type:'application/json'}),a=document.createElement('a');
@@ -2390,6 +2404,158 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
   b.onclick=()=>{const t=cur()==='dark'?'light':'dark';document.documentElement.dataset.theme=t;try{localStorage.setItem('sgtracker.theme',t)}catch(e){}paint();if(S.view==='hole')drawMap()};
   paint();}
 
+/* ---------- saved courses live in IndexedDB (far more room than localStorage) ---------- */
+const IDB={db:null};const CARD={};
+function idbOpen(){return new Promise((res,rej)=>{if(!window.indexedDB)return rej(new Error('no indexedDB'));const q=indexedDB.open('sgtracker',1);
+  q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains('courses'))d.createObjectStore('courses',{keyPath:'id'});if(!d.objectStoreNames.contains('cards'))d.createObjectStore('cards',{keyPath:'id'})};
+  q.onsuccess=()=>res(IDB.db=q.result);q.onerror=()=>rej(q.error)})}
+function idbTx(store,mode,fn){return new Promise((res,rej)=>{let r;try{const t=IDB.db.transaction(store,mode);r=fn(t.objectStore(store));t.oncomplete=()=>res(r&&r.result);t.onerror=t.onabort=()=>rej(t.error||new Error('save failed'))}catch(e){rej(e)}})}
+let UCREADY=false;
+async function ucLoad(){
+  let ls=null;try{ls=JSON.parse(localStorage.getItem(UCK)||'null')}catch(e){}
+  try{await idbOpen();
+    if(ls){for(const c of Object.values(ls))if(c&&c.id)await idbTx('courses','readwrite',s=>s.put(c));try{localStorage.removeItem(UCK)}catch(e){}}
+    for(const c of (await idbTx('courses','readonly',s=>s.getAll()))||[])UC[c.id]=c;
+    const old=Date.now()-14*864e5;for(const k of (await idbTx('cards','readonly',s=>s.getAll()))||[])if(k.card||k.at>old)CARD[k.id]=k.card;
+  }catch(e){IDB.db=null;if(ls)UC=ls}
+  for(const id in UC){const c=UC[id];if(c&&c.holes&&(!BASE[id]||BASE[id]===c)){COURSES[id]=BASE[id]=c;mergeCourse(id)}}
+  UCREADY=true}
+async function ucPersist(id){const c=UC[id];
+  if(IDB.db){try{await idbTx('courses','readwrite',s=>c?s.put(c):s.delete(id));return true}catch(e){return false}}
+  try{localStorage.setItem(UCK,JSON.stringify(UC));return true}catch(e){return false}}
+async function ucPut(c){const prev=UC[c.id];UC[c.id]=c;
+  if(!(await ucPersist(c.id))){if(prev)UC[c.id]=prev;else delete UC[c.id];return false}
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+  if(GONE.u)delete GONE.u[c.id];COURSES[c.id]=BASE[c.id]=c;delete CARD[c.id];ceApply(c.id);schedSync();return true}
+function ucDel(id){delete UC[id];ucPersist(id);delete COURSES[id];delete BASE[id];for(const k in GEO)if(k.startsWith(id+':'))delete GEO[k];gone('u',id)}
+function cardPut(id,card){CARD[id]=card;if(IDB.db)idbTx('cards','readwrite',s=>s.put({id,card,at:Date.now()})).catch(()=>{})}
+// a failed save on this phone must never pass silently
+let SAVEWARN=0;
+function saveFail(){if(Date.now()-SAVEWARN<60000)return;SAVEWARN=Date.now();let cloud=false;try{cloud=!!BK.tok}catch(e){}
+  let el=$('#savewarn');if(!el){el=document.createElement('div');el.id='savewarn';el.setAttribute('role','alert');document.body.appendChild(el)}
+  el.innerHTML=`<span>Couldn't save to this phone: the app's storage is full. ${cloud?'Your cloud backup still has everything.':'Export a backup (Rounds → Backup) so nothing is lost, then delete a saved course.'}</span><button aria-label="Dismiss">✕</button>`;
+  el.hidden=false;el.querySelector('button').onclick=()=>{el.hidden=true}}
+function lsBytes(){let n=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);n+=(k.length+(localStorage.getItem(k)||'').length)*2}}catch(e){}return n}
+const fmtMB=b=>b<1e6?Math.max(1,Math.round(b/1e3))+' KB':(b/1e6).toFixed(1)+' MB';
+
+/* ---------- scorecards and tees from OpenGolfAPI (reads need no key) ---------- */
+const OGA='https://api.opengolfapi.org';
+const nrm=s=>String(s||'').toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9 ]/g,' ').replace(/\b(the|golf|club|course|country|cc|gc|at|and|links|of)\b/g,' ').replace(/\s+/g,' ').trim();
+const kmBetween=(a,b,c,d)=>6371*2*Math.asin(Math.sqrt(Math.sin((c-a)*Math.PI/360)**2+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin((d-b)*Math.PI/360)**2));
+async function ogaSearch(q){const r=await fetch(OGA+'/v1/courses/search?q='+encodeURIComponent(q));if(!r.ok)throw new Error('Scorecard search failed');return(await r.json()).courses||[]}
+async function ogaCard(id){const r=await fetch(OGA+'/api/v1/courses/'+encodeURIComponent(id));if(!r.ok)throw new Error('Scorecard failed');const d=await r.json();
+  const H=(d.holes_data||[]).slice().sort((a,b)=>a.number-b.number);if(!H.length)return null;
+  const keys=Object.keys(H[0].yardages||{}),sum=k=>H.reduce((a,h)=>a+((h.yardages||{})[k]||0),0);
+  const tees=[],seen=new Set();
+  for(const t of d.tees||[]){const nm=String(t.tee_name||'').trim(),lk=nm.toLowerCase();if(!nm||seen.has(lk))continue;
+    const k=keys.find(x=>x===lk)||keys.find(x=>t.yardage&&Math.abs(sum(x)-t.yardage)<=Math.max(10,t.yardage*.01));if(!k||tees.some(x=>x.k===k))continue;
+    seen.add(lk);tees.push({k,name:nm,yds:sum(k),rating:t.course_rating||null,slope:t.slope||null})}
+  for(const k of keys)if(!tees.some(t=>t.k===k)&&H.every(h=>(h.yardages||{})[k]))tees.push({k,name:k[0].toUpperCase()+k.slice(1),yds:sum(k),rating:null,slope:null});
+  tees.sort((a,b)=>b.yds-a.yds);const base=t=>t.name.toLowerCase().replace(/\s*\((w|l|women|ladies)\)\s*$/,'');for(let i=tees.length-1;i>0;i--)if(tees.slice(0,i).some(t=>Math.abs(t.yds-tees[i].yds)<=5||base(t)===base(tees[i])))tees.splice(i,1);
+  return{src:'oga',id:d.id,name:d.course_name,tees,holes:H.map(h=>({n:h.number,par:h.par,hcp:h.handicap_index||null,yds:h.yardages||{}}))}}
+// the search matches whole phrases only, so fall back to shorter pieces of the name
+async function ogaLoose(q){let a=await ogaSearch(q);if(a.length)return a;
+  const w=String(q).replace(/[^A-Za-z0-9' ]/g,' ').split(/\s+/).filter(x=>x&&!/^(the|at|of|and|golf|club|course|country|cc|gc)$/i.test(x));
+  const tries=[];for(let i=0;i<w.length-1;i++)tries.push(w[i]+' '+w[i+1]);tries.push(...[...w].sort((x,y)=>y.length-x.length).filter(x=>x.length>=4).slice(0,2));
+  const seen=new Set(),out=[];for(const t of tries){let r=[];try{r=await ogaSearch(t)}catch(e){}for(const c of r)if(!seen.has(c.id)){seen.add(c.id);out.push(c)}if(out.length>=3)break}
+  return out}
+async function ogaMatch(name,lat,lon){
+  const a=nrm(name),qs=[name,a].filter((v,i,arr)=>v&&arr.indexOf(v)===i);let best=null;
+  for(const q of qs){let list;try{list=await ogaLoose(q)}catch(e){return null}
+    for(const c of list){if(c.latitude==null)continue;const d=kmBetween(lat,lon,c.latitude,c.longitude);if(d>8)continue;
+      const b=nrm(c.course_name||c.name),aw=a.split(' ').filter(Boolean),bw=b.split(' ');
+      const sim=a&&b&&(a===b||a.includes(b)||b.includes(a))?1.5:aw.filter(w=>bw.includes(w)).length/Math.max(1,aw.length);
+      const sc=sim-d/16;if(sim>0&&(!best||sc>best.sc))best={sc,c}}
+    if(best)break}
+  if(!best||best.sc<.3)return null;
+  try{return await ogaCard(best.c.id)}catch(e){return null}}
+// a scorecard is only used when its holes line up with the map's
+function cardFits(cd,holes){if(!cd||cd.holes.length!==holes.length)return false;return holes.filter((h,i)=>h.par!==cd.holes[i].par).length<=2}
+function getCard(cid){const c=COURSES[cid];if(c&&c.card!==undefined)return c.card;return CARD[cid]}
+async function cardFor(cid){const c=COURSES[cid];if(!c)return null;const have=getCard(cid);if(have!==undefined)return have;
+  if(cid==='detroit'){cardPut(cid,null);return null}  // laid out in tournament order, not the club's
+  let cd=null;try{cd=await ogaMatch(c.name.replace(/\(.*?\)/g,''),c.lat0,c.lon0)}catch(e){}
+  if(cd&&!cardFits(cd,c.holes))cd=null;cardPut(cid,cd);return cd}
+const TEEK='sgtracker.tee';let TEE={};try{TEE=JSON.parse(localStorage.getItem(TEEK)||'{}')||{}}catch(e){TEE={}}
+function teeSet(cid,k){TEE[cid]=k;try{localStorage.setItem(TEEK,JSON.stringify(TEE))}catch(e){}}
+// a point a set distance along the hole line from the back tee (negative = behind it)
+function alongHole(line,d){if(d<=0){const[a,b]=line,L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return{x:a[0]+(a[0]-b[0])/L*-d,y:a[1]+(a[1]-b[1])/L*-d}}
+  for(let i=0;i<line.length-1;i++){const a=line[i],b=line[i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(d<=L||i===line.length-2){const f=L?Math.min(1,d/L):0;return{x:a[0]+(b[0]-a[0])*f,y:a[1]+(b[1]-a[1])*f}}d-=L}}
+function teeShift(h,g,cid,tk){const cd=getCard(cid);if(!cd||!tk)return h;const ch=cd.holes[h.ci],y=ch&&ch.yds[tk];if(!y)return h;
+  const d=Math.max(-80,Math.min(g.yds-60,g.yds-y)),p=alongHole(g.line,d);
+  h.shots[0]={...h.shots[0],x:+p.x.toFixed(1),y:+p.y.toFixed(1)};h.yds=y;h.len=Math.round(Math.hypot(h.pin.x-p.x,h.pin.y-p.y));h.tee=tk;return h}
+
+/* ---------- trace a course on the satellite map ---------- */
+const TRK='sgtracker.trace';let TR=null;try{TR=JSON.parse(localStorage.getItem(TRK)||'null')}catch(e){TR=null}
+let TM=null;
+function trSave(){try{if(TR)localStorage.setItem(TRK,JSON.stringify(TR));else localStorage.removeItem(TRK)}catch(e){saveFail()}}
+const trN=()=>TR.card?TR.card.holes.length:(TR.n||18);
+const trDone=()=>TR.holes.filter(h=>h&&h.done).length;
+function trStart(o){TR={id:uid(),name:o.name||'Course',lat:o.lat,lon:o.lon,osm:o.osm||null,oga:o.oga||null,card:null,cardSt:'looking',holes:[],cur:0,n:18};trSave();FD.draft=null;go('trace');trCard()}
+async function trCard(){const t=TR;if(!t||t.card)return;t.cardSt='looking';let cd=null;try{cd=t.oga?await ogaCard(t.oga):await ogaMatch(t.name,t.lat,t.lon)}catch(e){}
+  if(TR!==t)return;t.card=cd;t.cardSt=cd?'ok':'none';trSave();if(S.view==='trace')trUI()}
+const ydsLL=(p,q)=>kmBetween(p[0],p[1],q[0],q[1])*1000/.9144;
+function trYds(h){let s=0;for(let i=0;i<h.pts.length-1;i++)s+=ydsLL(h.pts[i],h.pts[i+1]);return Math.round(s)}
+function trCardHole(i){const cd=TR.card;if(!cd||!cd.holes[i])return null;const t=cd.tees[0];return{par:cd.holes[i].par,yds:t?cd.holes[i].yds[t.k]:null,tee:t?t.name:''}}
+function trNext(){const n=trN();for(let k=1;k<=n;k++){const i=(TR.cur+k)%n;if(!(TR.holes[i]&&TR.holes[i].done))return i}return null}
+function trTap(lat,lng){const i=TR.cur,h=TR.holes[i]||(TR.holes[i]={pts:[],done:false});
+  if(h.done){TR.msg='This hole is traced. Drag its points to adjust, or tap Undo.';trUI();return}
+  h.pts.push([+lat.toFixed(7),+lng.toFixed(7)]);TR.msg=null;
+  if(h.pts.length>1&&!TR.bend){h.done=true;const ch=trCardHole(i);TR.last={n:i+1,y:trYds(h),cy:ch&&ch.yds};const nx=trNext();if(nx!=null)TR.cur=nx}
+  TR.bend=false;trSave();trDraw();trUI();if(h.done)trFocus()}
+function trFocus(){if(!TM)return;const h=TR.holes[TR.cur],prev=TR.holes[(TR.cur+trN()-1)%trN()];const p=h&&h.pts.length?h.pts[0]:prev&&prev.done?prev.pts.at(-1):null;if(p)TM.map.panTo({lat:p[0],lng:p[1]})}
+// pins are plain elements on a map overlay (the same approach as the round map), draggable with a finger
+function trDraw(){if(!TM)return;const G=google.maps;TM.ov.forEach(o=>o.setMap(null));TM.ov=[];
+  if(!TM.pins){const ov=new G.OverlayView();ov.el=document.createElement('div');ov.el.style.cssText='position:absolute;left:0;top:0';
+    ov.onAdd=function(){this.getPanes().overlayMouseTarget.appendChild(this.el);G.OverlayView.preventMapHitsAndGesturesFrom&&G.OverlayView.preventMapHitsAndGesturesFrom(this.el)};
+    ov.draw=function(){trPos()};ov.onRemove=function(){this.el.remove()};ov.setMap(TM.map);TM.pins=ov}
+  const el=TM.pins.el;el.innerHTML='';
+  TR.holes.forEach((h,i)=>{if(!h||!h.pts.length)return;const cur=i===TR.cur;
+    TM.ov.push(new G.Polyline({map:TM.map,path:h.pts.map(([a,b])=>({lat:a,lng:b})),strokeColor:cur?'#ffe066':'#fff',strokeOpacity:.95,strokeWeight:cur?3:2,clickable:false}));
+    if(h.done){const g=h.pts.at(-1);TM.ov.push(new G.Circle({map:TM.map,center:{lat:g[0],lng:g[1]},radius:12.8,fillColor:'#8cff66',fillOpacity:.3,strokeColor:'#fff',strokeWeight:1.5,clickable:false}))}
+    h.pts.forEach((p,j)=>{const kind=j===0?'tee':h.done&&j===h.pts.length-1?'green':'bend',d=document.createElement('div');
+      d.className='trpin '+kind+(cur?' cur':'');d.textContent=kind==='tee'?String(i+1):kind==='green'?'⚑':'';d._ll=p;d.setAttribute('aria-label',`Hole ${i+1} ${kind}`);
+      d.onpointerdown=e=>{e.preventDefault();e.stopPropagation();d.setPointerCapture(e.pointerId);let moved=false;const x0=e.clientX,y0=e.clientY;
+        d.onpointermove=ev=>{if(!moved&&Math.hypot(ev.clientX-x0,ev.clientY-y0)<6)return;moved=true;const pr=TM.pins.getProjection();if(!pr)return;const R=el.getBoundingClientRect(),ll=pr.fromDivPixelToLatLng(new G.Point(ev.clientX-R.left,ev.clientY-R.top));
+          h.pts[j]=[+ll.lat().toFixed(7),+ll.lng().toFixed(7)];d._ll=h.pts[j];trPos();TM.ov.forEach(o=>o.setMap(null));TM.ov=[]};
+        d.onpointerup=d.onpointercancel=()=>{d.onpointermove=d.onpointerup=d.onpointercancel=null;if(moved){if(h.done&&TR.last&&TR.last.n===i+1){const ch=trCardHole(i);TR.last={n:i+1,y:trYds(h),cy:ch&&ch.yds}}trSave()}else if(TR.cur!==i){TR.cur=i;TR.bend=false;TR.msg=null}trDraw();trUI()}};
+      el.appendChild(d)})});
+  trPos()}
+function trPos(){if(!TM||!TM.pins)return;const pr=TM.pins.getProjection();if(!pr)return;
+  TM.pins.el.querySelectorAll('.trpin').forEach(d=>{const q=pr.fromLatLngToDivPixel(new google.maps.LatLng(d._ll[0],d._ll[1]));d.style.transform=`translate(${q.x}px,${q.y}px) translate(-50%,-50%)`})}
+function trUI(){const bar=$('#trbar');if(!bar||!TR)return;const i=TR.cur,n=trN(),h=TR.holes[i]||{pts:[],done:false},ch=trCardHole(i),dn=trDone();
+  const step=h.done?`Traced: ${trYds(h)} yds. Drag the points to adjust.`:!h.pts.length?'Tap the back tee box.':TR.bend?'Tap the corner of the dogleg.':'Tap the middle of the green. For a dogleg, tap Bend first.';
+  const L=TR.last,chk=L?`Hole ${L.n}: ${L.y} yds traced${L.cy?` · card ${L.cy}`:''}${L.cy&&Math.abs(L.y-L.cy)>25?' · check the tee and green':L.cy?' ✓':''}`:'';
+  bar.innerHTML=`<div class="bh"><b>Hole ${i+1} of ${n}</b><small>${ch?`Par ${ch.par}${ch.yds?` · ${ch.yds} yds (${esc(ch.tee)})`:''}`:TR.cardSt==='looking'?'Looking up the scorecard…':'No scorecard found: set pars on the next screen'}</small></div>
+    <div style="font-size:15px;font-weight:600">${esc(TR.msg||step)}</div>${chk?`<div class="note">${esc(chk)}</div>`:''}
+    <div class="row" style="gap:6px;flex-wrap:nowrap"><button id="trp" aria-label="Previous hole">‹</button><button id="tru" ${h.pts.length||i>0?'':'disabled'}>Undo</button><button id="trb" class="${TR.bend?'on':''}" ${h.pts.length&&!h.done?'':'disabled'}>Bend</button><button id="trn" aria-label="Next hole">›</button><button class="pri" id="trf" ${dn?'':'disabled'}>Build (${dn}/${n})</button></div>`;
+  $('#trp').onclick=()=>{TR.cur=(i+n-1)%n;TR.bend=false;TR.msg=null;trSave();trDraw();trUI();trFocus()};
+  $('#trn').onclick=()=>{TR.cur=(i+1)%n;TR.bend=false;TR.msg=null;trSave();trDraw();trUI();trFocus()};
+  $('#trb').onclick=()=>{TR.bend=!TR.bend;trUI()};
+  $('#tru').onclick=()=>{TR.msg=null;TR.bend=false;if(h.pts.length){if(h.done)h.done=false;h.pts.pop();TR.holes[i]=h}else if(i>0){TR.cur=i-1}trSave();trDraw();trUI()};
+  $('#trf').onclick=()=>{if(dn<n&&!confirm(`Only ${dn} of ${n} holes are traced. Build the course with just those?`))return;trBuild()}}
+function vTrace(){if(!TR){go('find');return}
+  app.innerHTML=`<div class="play"><div class="mw" id="trmw"><div id="trmap" style="position:absolute;inset:0"></div><div class="mtop"><button id="trx">Close</button><span class="note" style="align-self:center;color:#fff;text-shadow:0 1px 3px #000">${esc(TR.name)}</span></div></div><div class="bar" id="trbar"></div></div>`;
+  $('#trx').onclick=()=>{if(TM&&TM.pins)TM.pins.setMap(null);TM=null;go('find')};
+  if(!gReady){TM=null;$('#trmap').innerHTML='<p style="padding:80px 24px;color:#fff;font-size:15px">The satellite map isn\'t loading (it needs a connection). Your tracing is saved, so come back to it when you\'re online.</p>';trUI();return}
+  const v=TR.view||{lat:TR.lat,lng:TR.lon,z:16};
+  const map=new google.maps.Map($('#trmap'),{mapTypeId:'satellite',tilt:0,center:{lat:v.lat,lng:v.lng},zoom:v.z,disableDefaultUI:true,zoomControl:true,gestureHandling:'greedy',clickableIcons:false,keyboardShortcuts:false});
+  TM={map,ov:[]};map.addListener('click',e=>trTap(e.latLng.lat(),e.latLng.lng()));
+  map.addListener('idle',()=>{const c=map.getCenter();TR.view={lat:c.lat(),lng:c.lng(),z:map.getZoom()};trSave()});
+  trDraw();trUI()}
+async function trBuild(){const t=TR;FD.msg='';FD.draft=null;FD.busy='Building your course…';S.view='find';render();
+  try{const fake=[];t.holes.forEach((h,i)=>{if(!h||!h.done)return;const ch=trCardHole(i);
+      fake.push({type:'way',id:-(i+1),tags:{golf:'hole',ref:String(i+1),...(ch?{par:String(ch.par)}:{})},geometry:h.pts.map(([lat,lon])=>({lat,lon}))})});
+    let ce=null,outer=[];if(t.osm){try{({ce,outer}=await fdOutline({t:t.osm.t,id:t.osm.id}))}catch(e){}}
+    const pts=fake.flatMap(f=>f.geometry),B=outer.length?outer.flat():pts;
+    let s=Math.min(...B.map(g=>g.lat)),n=Math.max(...B.map(g=>g.lat)),w=Math.min(...B.map(g=>g.lon)),e=Math.max(...B.map(g=>g.lon));
+    let els=[];try{els=await fdFeatures(s,w,n,e)}catch(x){FD.msg='Couldn\'t download water and trees for this area, so the course only has your holes. Rebuild later from Your courses.'}
+    els=els.filter(x=>!(x.tags&&x.tags.golf==='hole'));
+    const it={t:t.osm?t.osm.t:'trace',id:t.osm?t.osm.id:t.id,name:t.name,traced:true};
+    const dr=fdBuild(it,ce||{type:it.t,id:it.id,tags:{name:t.name}},outer,els.concat(fake));
+    if(!dr.err){dr.name=t.name;dr.trace={...t,card:null,msg:null,last:null};if(t.card){dr.cardRaw=t.card;fdPick(dr);dr.cardSt=dr.card?'ok':'nofit'}else dr.cardSt='none'}
+    FD.draft=dr}catch(e){FD.msg=String(e.message||e)}
+  FD.busy='';if(S.view==='find')vFind()}
 /* ---------- course finder: builds any course mapped in OpenStreetMap ---------- */
 const OVP=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'];
 async function ovp(q){let err;
@@ -2403,11 +2569,16 @@ async function fdSearch(q){
   const pho=async v=>{try{const ll=FD.near?`&lat=${FD.near[0]}&lon=${FD.near[1]}`:'';const r=await fetch('https://photon.komoot.io/api/?limit=15&osm_tag=leisure:golf_course'+ll+'&q='+encodeURIComponent(v));if(!r.ok)return[];
       return(await r.json()).features.map(f=>{const p=f.properties;return{t:{N:'node',W:'way',R:'relation'}[p.osm_type],id:+p.osm_id,name:p.name||'Golf course',where:[p.city||p.county,p.state,p.country].filter(Boolean).join(', '),lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0]}})}catch(e){return[]}};
   const vars=[q];if(/\band\b/i.test(q))vars.push(q.replace(/\band\b/ig,'&'));if(/&/.test(q))vars.push(q.replace(/&/g,'and'));
-  const pp=pho(q);let a=[];for(const v of vars){a=a.concat(await nom(v));if(a.length)break}
+  const pp=pho(q),og=ogaLoose(q).catch(()=>[]);let a=[];for(const v of vars){a=a.concat(await nom(v));if(a.length)break}
   if(!a.length&&!/golf/i.test(q))a=await nom(q+' golf');
   a=a.concat(await pp);
   const words=q.toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>1&&!['golf','club','course','and','the','of','country'].includes(w));
   const seen=new Set(),out=[];for(const x of a){const k=x.t+x.id;if(seen.has(k)||!x.t)continue;seen.add(k);const txt=(x.name+' '+x.where).toLowerCase();x.sc=words.filter(w=>txt.includes(w)).length;out.push(x)}
+  // scorecard listings: link to the mapped course at the same spot, or list them on their own (they can be traced)
+  for(const c of await og){if(c.latitude==null)continue;const nm=c.course_name||c.name||'Golf course',n2=nrm(nm).split(' ');
+    const m=out.find(x=>x.t!=='oga'&&x.lat!=null&&kmBetween(x.lat,x.lon,c.latitude,c.longitude)<2&&nrm(x.name).split(' ').some(w=>w&&n2.includes(w)));
+    if(m){m.oga=m.oga||c.id;continue}
+    const txt=(nm+' '+(c.city||'')+' '+(c.state||'')).toLowerCase();const sc=words.filter(w=>txt.includes(w)).length;if(sc>=Math.max(1,Math.ceil(words.length*.6)))out.push({t:'oga',id:c.id,name:nm,where:[c.city,c.state].filter(Boolean).join(', '),lat:c.latitude,lon:c.longitude,sc})}
   return out.sort((x,y)=>y.sc-x.sc).filter((x,i,arr)=>x.sc>0||!words.length||arr[0].sc===0).slice(0,20)}
 async function fdNear(lat,lon){
   const d=await ovp(`[out:json][timeout:25];nwr[leisure=golf_course](around:40000,${lat},${lon});out tags center;`);
@@ -2438,29 +2609,43 @@ async function osmApi(path){const r=await fetch('https://api.openstreetmap.org/a
   const geo=w=>w&&w.nodes.every(n=>N[n])?w.nodes.map(n=>({lat:N[n].lat,lon:N[n].lon})):null;
   return els.map(e=>e.type==='way'?{...e,geometry:geo(e)}:e.type==='relation'?{...e,members:e.members.map(m=>m.type==='way'?{...m,geometry:geo(W[m.ref])}:m)}:e)}
 const FDKEEP=t=>!!t&&(t.golf||/^(wood|scrub|water|wetland|sand|beach|tree|tree_row)$/.test(t.natural||'')||t.landuse==='forest'||t.water||t.waterway==='riverbank');
-async function fdFetch(it){
-  FD.busy='Getting the course outline…';vFind();
-  let api=false,ce;
+async function fdOutline(it){let api=false,ce;
   try{ce=(await ovp(`[out:json][timeout:60];${it.t}(${it.id});out geom;`)).elements[0]}
   catch(e){api=true;ce=(await osmApi(`${it.t}/${it.id}${it.t==='node'?'':'/full'}.json`)).find(x=>x.type===it.t&&x.id===it.id)}
   if(!ce)throw new Error('That course is no longer in OpenStreetMap.');
   let outer=[];
   if(ce.type==='way'&&ce.geometry)outer=[ce.geometry];
   else if(ce.type==='relation')outer=rings((ce.members||[]).filter(m=>m.type==='way'&&m.role!=='inner'&&m.geometry).map(m=>m.geometry));
+  return{ce,outer,api}}
+async function fdFeatures(s,w,n,e,api){const pd=.0015;s-=pd;w-=pd;n+=pd;e+=pd;const bb=`${s.toFixed(6)},${w.toFixed(6)},${n.toFixed(6)},${e.toFixed(6)}`;
+  if(!api){try{return(await ovp(`[out:json][timeout:120];(nwr[golf](${bb});nwr[natural~"^(wood|scrub|water|wetland|sand|beach|tree|tree_row)$"](${bb});nwr[landuse=forest](${bb});nwr[water](${bb});way[waterway=riverbank](${bb}););out geom;`)).elements}catch(x){}}
+  return(await osmApi(`map.json?bbox=${w.toFixed(6)},${s.toFixed(6)},${e.toFixed(6)},${n.toFixed(6)}`)).filter(x=>FDKEEP(x.tags))}
+// a scorecard-only listing: find the OpenStreetMap course at that spot, if there is one
+async function fdOsmAt(it){try{const d=await ovp(`[out:json][timeout:25];nwr[leisure=golf_course](around:1200,${it.lat},${it.lon});out tags center;`);
+    const c=d.elements.map(e=>{const p=e.center||e;return{t:e.type,id:e.id,name:(e.tags&&e.tags.name)||it.name,lat:p.lat,lon:p.lon,km:kmBetween(it.lat,it.lon,p.lat,p.lon)}}).sort((a,b)=>a.km-b.km)[0];
+    return c?{...c,oga:it.id}:null}catch(e){return null}}
+async function fdFetch(it){
+  if(it.t==='oga'){FD.busy='Looking for this course on the map…';vFind();const o=await fdOsmAt(it);
+    if(!o)return{err:'This course isn\'t mapped in OpenStreetMap yet.',trace:{name:it.name,lat:it.lat,lon:it.lon,oga:it.id}};it=o}
+  FD.busy='Getting the course outline…';vFind();
+  const{ce,outer,api}=await fdOutline(it);
   let s,w,n,e;
   if(outer.length){const all=outer.flat();s=Math.min(...all.map(g=>g.lat));n=Math.max(...all.map(g=>g.lat));w=Math.min(...all.map(g=>g.lon));e=Math.max(...all.map(g=>g.lon))}
   else{const la=ce.lat??it.lat,lo=ce.lon??it.lon,d=.012;s=la-d;n=la+d;w=lo-d/Math.cos(la*Math.PI/180);e=lo+d/Math.cos(la*Math.PI/180)}
-  const pd=.0015;s-=pd;w-=pd;n+=pd;e+=pd;const bb=`${s.toFixed(6)},${w.toFixed(6)},${n.toFixed(6)},${e.toFixed(6)}`;
+  if(it.lat==null){it={...it,lat:(s+n)/2,lon:(w+e)/2}}
   FD.busy='Downloading holes, greens, hazards and trees…';vFind();
-  let els;
-  if(!api){try{els=(await ovp(`[out:json][timeout:120];(nwr[golf](${bb});nwr[natural~"^(wood|scrub|water|wetland|sand|beach|tree|tree_row)$"](${bb});nwr[landuse=forest](${bb});nwr[water](${bb});way[waterway=riverbank](${bb}););out geom;`)).elements}catch(x){api=true}}
-  if(api)els=(await osmApi(`map.json?bbox=${w.toFixed(6)},${s.toFixed(6)},${e.toFixed(6)},${n.toFixed(6)}`)).filter(x=>FDKEEP(x.tags));
-  return fdBuild(it,ce,outer,els)}
+  const els=await fdFeatures(s,w,n,e,api);
+  const dr=fdBuild(it,ce,outer,els);
+  if(dr.err){dr.trace={name:(ce.tags&&ce.tags.name)||it.name,lat:it.lat,lon:it.lon,osm:{t:ce.type,id:ce.id},oga:it.oga||null};return dr}
+  fdCardLookup(dr);return dr}
+function fdCardLookup(dr){const it=dr.it,g=dr.grp,tok=dr.cardTok={};dr.cardSt='looking';dr.cardRaw=null;dr.card=null;
+  (it.oga&&!g?ogaCard(it.oga).catch(()=>null):ogaMatch(g?`${dr.name.replace(/\b(golf|courses?|state park|club)\b/ig,' ')} ${g}`:dr.name,dr.lat0,dr.lon0))
+    .then(cd=>{if(dr.cardTok!==tok)return;dr.cardRaw=cd;if(!cd)dr.cardSt='none';fdPick(dr);if(FD.draft===dr&&S.view==='find')vFind()})}
 function fdBuild(it,ce,outer,els){
   const holesRaw=els.filter(x=>x.type==='way'&&x.tags&&x.tags.golf==='hole'&&x.geometry&&x.geometry.length>1);
   const inRing=(g,r)=>{let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if((a.lat>g.lat)!==(b.lat>g.lat)&&g.lon<(b.lon-a.lon)*(g.lat-a.lat)/(b.lat-a.lat)+a.lon)c=!c}return c};
   let holes=holesRaw;
-  if(outer.length)holes=holesRaw.filter(h=>{const k=h.geometry.filter(g=>outer.some(r=>inRing(g,r))).length;return k>=h.geometry.length/2});
+  if(outer.length&&!it.traced)holes=holesRaw.filter(h=>{const k=h.geometry.filter(g=>outer.some(r=>inRing(g,r))).length;return k>=h.geometry.length/2});
   if(!holes.length)return{err:holesRaw.length?'The holes near this course aren\'t inside its mapped outline.':'No holes are mapped for this course in OpenStreetMap yet, so it can\'t be built. Mapped courses show tee-to-green hole lines on openstreetmap.org.'};
   const hp=holes.flatMap(h=>h.geometry);const lat0=hp.reduce((a,g)=>a+g.lat,0)/hp.length,lon0=hp.reduce((a,g)=>a+g.lon,0)/hp.length,cz=Math.cos(lat0*Math.PI/180);
   const P=g=>[(g.lon-lon0)*111320*cz/.9144,(g.lat-lat0)*110574/.9144],Rn=pts=>pts.map(([x,y])=>[Math.round(x*10)/10,Math.round(y*10)/10]);
@@ -2479,13 +2664,14 @@ function fdBuild(it,ce,outer,els){
   const near=(p,arr)=>arr.reduce((m,q)=>Math.min(m,Math.hypot(q[0]-p[0],q[1]-p[1])),1e9);
   const pins=els.filter(x=>x.type==='node'&&x.tags&&x.tags.golf==='pin').map(P);
   const cand=holes.map(hw=>{const t=hw.tags;let line=hw.geometry.map(P);
-    if(gc.length&&near(line[0],gc)+5<near(line.at(-1),gc))line.reverse();
+    if(!it.traced&&gc.length&&near(line[0],gc)+5<near(line.at(-1),gc))line.reverse();
     const end=line.at(-1);let pin=end,src='end';
     if(pins.length){const q=pins.reduce((a,p)=>Math.hypot(p[0]-end[0],p[1]-end[1])<Math.hypot(a[0]-end[0],a[1]-end[1])?p:a);if(Math.hypot(q[0]-end[0],q[1]-end[1])<30){pin=q;src='pin'}}
     if(src==='end'&&gc.length){const q=gc.reduce((a,p)=>Math.hypot(p[0]-end[0],p[1]-end[1])<Math.hypot(a[0]-end[0],a[1]-end[1])?p:a);if(Math.hypot(q[0]-end[0],q[1]-end[1])<30){pin=q;src='green'}}
     line[line.length-1]=pin;let L=0;for(let i=0;i<line.length-1;i++)L+=Math.hypot(line[i+1][0]-line[i][0],line[i+1][1]-line[i][1]);
-    const par=parseInt(t.par),num=v=>{const m=String(v||'').match(/(\d+)\D*$/);return m?parseInt(m[1]):NaN},ref=Number.isNaN(num(t.ref))?num(t.name):num(t.ref);
-    const grp=t['golf:course:name']||t['golf:course']||(/[a-z]/i.test(t.ref||'')?String(t.ref).replace(/[\s\-#:.]*\d+\D*$/,'').trim():'')||(t.name?t.name.replace(/\b(hole|no\.?)\b/ig,'').replace(/[#\d]+/g,'').trim():'')||'';
+    const par=parseInt(t.par),num=v=>{const q=String(v||'').trim();const m=q.match(/^(\d+)/)||q.match(/(\d+)\D*$/);return m?parseInt(m[1]):NaN},ref=Number.isNaN(num(t.ref))?num(t.name):num(t.ref);
+    const grp=t['golf:course:name']||t['golf:course']||(/[a-z#]/i.test(t.ref||'')?(/^\d/.test(String(t.ref).trim())?String(t.ref).trim().replace(/^\d+[\s\-:.]*/,''):String(t.ref).replace(/[\s\-#:.]*\d+\D*$/,'')).trim():'')||(t.name?t.name.replace(/\b(hole|no\.?)\b/ig,'').replace(/[#\d]+/g,'').trim():'')||'';
+    if(src==='end'&&it.traced){F.green.push(Rn([...Array(17).keys()].map(k=>[pin[0]+14*Math.cos(k*Math.PI/8),pin[1]+14*Math.sin(k*Math.PI/8)])));src='circle'}
     return{osm:hw.id,ref:isNaN(ref)?null:ref,par:par>=3&&par<=6?par:null,parGuess:!(par>=3&&par<=6),line:Rn(line),pin:Rn([pin])[0],yds:Math.round(L),src,grp,on:true}});
   // groups: split 27/36-hole clubs into their courses
   const gnames=[...new Set(cand.map(c=>c.grp))];let groups=gnames.map(g=>({g,n:cand.filter(c=>c.grp===g).length}));
@@ -2498,8 +2684,13 @@ function fdBuild(it,ce,outer,els){
   const draft={it,name:(ce.tags&&ce.tags.name)||it.name||'Course',lat0,lon0,F,cand,groups,grp:groups.length>1?groups[0].g:null,dupRefs,boundary,osmType:ce.type,osmId:ce.id};
   fdPick(draft);return draft}
 // selected holes → order, boundary check, quality notes
+const it_traced=dr=>!!(dr.it&&dr.it.traced);
 function fdPick(dr){const sel=dr.cand.filter(c=>dr.grp==null||c.grp===dr.grp);
   sel.sort((a,b)=>(a.ref??999)-(b.ref??999));dr.sel=sel;
+  if(dr.cardRaw){const cd=dr.cardRaw,on=sel.filter(c=>c.on);dr.card=null;dr.cardMsg='';
+    if(cd.holes.length!==on.length){dr.cardSt='nofit';dr.cardMsg=`The scorecard has ${cd.holes.length} holes but ${on.length} are mapped, so it wasn't used.`}
+    else if(!it_traced(dr)&&on.filter((c,i)=>!c.parGuess&&c.par!==cd.holes[i].par).length>2){dr.cardSt='nofit';dr.cardMsg='A scorecard was found, but its pars don\'t line up with the mapped holes, so it wasn\'t used.'}
+    else{on.forEach((c,i)=>{if(!c.parUser){c.par=cd.holes[i].par;c.parGuess=false;c.parSet=true}});dr.card=cd;dr.cardSt='ok'}}
   for(const c of sel)if(c.parGuess&&!c.parSet)c.par=c.yds<=250?3:c.yds<=490?4:5;
   let bnd=dr.boundary;const pts=sel.flatMap(c=>c.line);
   const out=!bnd||pts.some(p=>!inPoly({x:p[0],y:p[1]},bnd));
@@ -2510,29 +2701,27 @@ function fdPick(dr){const sel=dr.cand.filter(c=>dr.grp==null||c.grp===dr.grp);
   const along=(ln,t)=>{let L=0;const sg=[];for(let i=0;i<ln.length-1;i++){const d=Math.hypot(ln[i+1][0]-ln[i][0],ln[i+1][1]-ln[i][1]);sg.push(d);L+=d}let r=t*L;for(let i=0;i<sg.length;i++){if(r<=sg[i]||i===sg.length-1){const f=sg[i]?Math.min(1,r/sg[i]):0,a=ln[i],b=ln[i+1];return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,b[0]-a[0],b[1]-a[1]]}r-=sg[i]}};
   const fwHit=c=>{for(let t=.3;t<=.8;t+=.05){const[x,y,dx,dy]=along(c.line,t),L=Math.hypot(dx,dy)||1;for(const o of[0,-12,12,-25,25]){const p={x:x-dy/L*o,y:y+dx/L*o};if(dr.F.fairway.some(pl=>inPoly(p,pl)))return true}}return false};
   const nm=a=>a.map(c=>sel.indexOf(c)+1).join(', ');
-  const noFw=sel.filter(c=>c.par>3&&!fwHit(c)),noGr=sel.filter(c=>c.src==='end'),pg=sel.filter(c=>c.parGuess&&!c.parSet);
+  const noFw=it_traced(dr)?[]:sel.filter(c=>c.par>3&&!fwHit(c)),noGr=sel.filter(c=>c.src==='end'),pg=sel.filter(c=>c.parGuess&&!c.parSet);
   dr.notes=[
     sel.length!==18&&sel.length!==9?`${sel.length} holes are mapped here, not 9 or 18. Untick any that aren't part of the course.`:null,
     dr.dupRefs&&dr.grp==null?'Some hole numbers repeat, so this may be more than one course. Untick the holes that belong to the other course.':null,
     noGr.length?`No green is mapped at hole ${nm(noGr)}; the flag sits at the end of the hole line.`:null,
+    sel.some(c=>c.src==='circle')?`Greens on hole ${nm(sel.filter(c=>c.src==='circle'))} aren't mapped, so they're drawn as circles about 28 yards across. Trace the real shapes later with Edit course if you like.`:null,
     noFw.length?`No fairway is mapped on hole ${nm(noFw)}, so it will play as rough. You can mark it in the course editor later.`:null,
+    it_traced(dr)&&!dr.F.fairway.length?'No fairways are mapped here, so the app treats every shot off the tee as rough until you trace fairways with Edit course.':null,
     !dr.F.wood.length?'No trees are mapped here. Mark tree lines with the course editor if they matter.':null,
     pg.length?`Par isn't mapped for hole ${nm(pg)}, so it was guessed from the length. Check it below.`:null,
     dr.loose?'The mapped course outline doesn\'t cover every hole, so out of bounds is drawn around the holes instead.':null].filter(Boolean)}
 function fdCourse(dr){const sel=dr.sel.filter(c=>c.on);
-  const id='osm-'+dr.osmType[0]+dr.osmId+(dr.grp?'-'+dr.grp.toLowerCase().replace(/[^a-z0-9]+/g,''):'');
+  const id=(dr.osmType==='trace'?'trace-':'osm-'+dr.osmType[0])+dr.osmId+(dr.grp?'-'+dr.grp.toLowerCase().replace(/[^a-z0-9]+/g,''):'');
   // keep only map features near the chosen holes (a 36-hole club otherwise carries every course)
   const xs=sel.flatMap(c=>c.line.map(p=>p[0])),ys=sel.flatMap(c=>c.line.map(p=>p[1])),m=150,B=[Math.min(...xs)-m,Math.min(...ys)-m,Math.max(...xs)+m,Math.max(...ys)+m];
   const near=pl=>pl.some(([x,y])=>x>=B[0]&&x<=B[2]&&y>=B[1]&&y<=B[3])||(Math.min(...pl.map(p=>p[0]))<B[0]&&Math.max(...pl.map(p=>p[0]))>B[2]);
   const f={};for(const k in dr.F)f[k]=dr.F[k].filter(near);
   return{lat0:dr.lat0,lon0:dr.lon0,id,name:dr.name+(dr.grp&&!dr.name.toLowerCase().includes(dr.grp.toLowerCase())?' ('+dr.grp+')':''),
     holes:sel.map((c,i)=>({n:i+1,par:c.par,line:c.line,pin:c.pin,yds:c.yds})),boundary:dr.bnd,f,
-    osm:{t:dr.osmType,id:dr.osmId,at:today()},user:1,ts:Date.now()}}
-function ucSave(){try{localStorage.setItem(UCK,JSON.stringify(UC));return true}catch(e){return false}}
-function ucPut(c){UC[c.id]=c;if(!ucSave()){delete UC[c.id];return false}
-  if(GONE.u)delete GONE.u[c.id];COURSES[c.id]=BASE[c.id]=c;mergeCourse(c.id);ceApply(c.id);schedSync();return true}
-function ucDel(id){delete UC[id];ucSave();delete COURSES[id];delete BASE[id];for(const k in GEO)if(k.startsWith(id+':'))delete GEO[k];
-  GONE.u=GONE.u||{};gone('u',id)}
+    osm:{t:dr.osmType,id:dr.osmId,at:today()},user:1,ts:Date.now(),
+    ...(dr.cardSt==='looking'?{}:{card:dr.card||null}),...(dr.trace?{trace:dr.trace}:{})}}
 function fdPreview(dr){const sel=dr.sel.filter(c=>c.on);const pts=[...dr.bnd,...sel.flatMap(c=>c.line)];
   const x0=Math.min(...pts.map(p=>p[0])),x1=Math.max(...pts.map(p=>p[0])),y0=Math.min(...pts.map(p=>p[1])),y1=Math.max(...pts.map(p=>p[1]));
   const path=pl=>'M'+pl.map(([x,y])=>x.toFixed(0)+','+(-y).toFixed(0)).join('L')+'Z',lay=(k,c)=>dr.F[k].length?`<path d="${dr.F[k].map(path).join('')}" fill="${c}"/>`:'';
@@ -2546,19 +2735,23 @@ function vFind(){const dr=FD.draft;
       ${dr.groups.length>1?`<div style="margin-top:14px"><div style="font-weight:600;margin-bottom:4px">This club has ${dr.groups.length} courses</div><div class="seg" id="fdg">${dr.groups.map((g,i)=>`<button type="button" data-i="${i}" class="${g.g===dr.grp?'on':''}">${esc(g.g||'All')} (${g.n})</button>`).join('')}</div></div>`:''}
       <div style="margin-top:14px">${fdPreview(dr)}</div>
       <p><b>${on.length} holes · par ${par} · ${yds.toLocaleString()} yds</b></p>
+      <p class="note">${dr.cardSt==='looking'?'Looking up the scorecard…':dr.cardSt==='ok'?`Scorecard found: pars set from it, and you'll pick from ${dr.card.tees.length} tee${dr.card.tees.length===1?'':'s'} when you start a round. Via <a href="https://opengolfapi.org/attribution" target="_blank" rel="noopener">OpenGolfAPI</a>.`:dr.cardSt==='nofit'?esc(dr.cardMsg||''):'No scorecard found, so tee choice won\'t be available. Check the pars below.'}</p>
       ${dr.notes.length?`<ul class="note" style="padding-left:18px">${dr.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`:'<p class="note">Everything needed is mapped.</p>'}
       <div class="scroll"><table><thead><tr><th></th><th>Hole</th><th>Par</th><th>Yards</th></tr></thead><tbody>${sel.map((c,i)=>`<tr><td><input type="checkbox" data-on="${i}" ${c.on?'checked':''} aria-label="Include hole"></td><td>${c.on?sel.slice(0,i+1).filter(x=>x.on).length:'–'}${c.ref!=null&&c.ref!==i+1?` <small class="note">(map ${c.ref})</small>`:''}</td><td><select data-par="${i}">${[3,4,5,6].map(p=>`<option ${p===c.par?'selected':''}>${p}</option>`).join('')}</select>${c.parGuess&&!c.parSet?' <small class="note">guess</small>':''}</td><td>${c.yds}</td></tr>`).join('')}</tbody></table></div>
       <p class="note">Yardages are measured along the mapped hole line, which usually starts at the back tee. Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</p>
-      <div class="row" style="margin-top:14px"><button class="pri" id="fdsave" ${on.length?'':'disabled'}>Save course</button><button id="fdback">Back</button></div>
+      <div class="row" style="margin-top:14px"><button class="pri" id="fdsave" ${on.length&&!FD.busy?'':'disabled'}>Save course</button>${dr.trace?'<button id="fdtr">Back to tracing</button>':''}<button id="fdback">${dr.trace?'Discard':'Back'}</button></div>
       ${FD.msg?`<p class="note" role="alert">${esc(FD.msg)}</p>`:''}</div>`;
     $('#fdn').oninput=e=>{dr.name=e.target.value};
-    app.querySelectorAll('#fdg button').forEach(b=>b.onclick=()=>{dr.grp=dr.groups[+b.dataset.i].g;fdPick(dr);vFind()});
+    app.querySelectorAll('#fdg button').forEach(b=>b.onclick=()=>{dr.grp=dr.groups[+b.dataset.i].g;dr.cardRaw=null;fdPick(dr);if(!it_traced(dr))fdCardLookup(dr);vFind()});
     app.querySelectorAll('[data-on]').forEach(b=>b.onchange=()=>{sel[+b.dataset.on].on=b.checked;vFind()});
-    app.querySelectorAll('[data-par]').forEach(b=>b.onchange=()=>{const c=sel[+b.dataset.par];c.par=+b.value;c.parSet=true;fdPick(dr);vFind()});
-    $('#fdback').onclick=()=>{FD.draft=null;FD.msg='';vFind()};
-    $('#fdsave').onclick=()=>{const c=fdCourse(dr);c.name=(dr.name||'').trim()||'Course';
+    app.querySelectorAll('[data-par]').forEach(b=>b.onchange=()=>{const c=sel[+b.dataset.par];c.par=+b.value;c.parSet=true;c.parUser=true;fdPick(dr);vFind()});
+    $('#fdback').onclick=()=>{if(dr.trace&&!confirm('Discard this traced course? Your taps are kept, so you can come back to tracing.'))return;FD.draft=null;FD.msg='';vFind()};
+    if($('#fdtr'))$('#fdtr').onclick=()=>{FD.draft=null;FD.msg='';go('trace')};
+    $('#fdsave').onclick=async()=>{const c=fdCourse(dr);c.name=(dr.name||'').trim()||'Course';if(c.trace)c.trace.name=c.name;
       if(BASE[c.id]&&!UC[c.id]){FD.msg='This course is already built into the app.';vFind();return}
-      if(!ucPut(c)){FD.msg='Your phone\'s storage for this app is full. Delete a saved course to make room.';vFind();return}
+      FD.busy='Saving…';vFind();const ok=await ucPut(c);FD.busy='';
+      if(!ok){FD.msg='This phone has no room left to save the course. Delete a saved course, or free up space on the phone.';vFind();return}
+      if(dr.trace&&TR&&TR.id===dr.trace.id){TR=null;trSave()}
       FD.draft=null;FD.msg='';S.newCid=c.id;go('new')};
     return}
   const res=FD.res,mine=Object.values(UC);
@@ -2567,10 +2760,19 @@ function vFind(){const dr=FD.draft;
     <form class="form" id="fdf" style="margin-top:12px"><label>Course name or town<input type="search" id="fdq" value="${esc(FD.q)}" placeholder="e.g. Pinehurst No. 2" autocomplete="off" enterkeyhint="search"></label>
       <div class="row"><button class="pri" type="submit" ${FD.busy?'disabled':''}>Search</button>${navigator.geolocation?`<button type="button" id="fdnear" ${FD.busy?'disabled':''}>Near me</button>`:''}<button type="button" id="fdx">Done</button></div></form>
     ${FD.busy?`<p class="note" role="status">${esc(FD.busy)}</p>`:''}${FD.msg?`<p class="note" role="alert">${esc(FD.msg)}</p>`:''}
-    ${dr&&dr.err?`<p class="note" role="alert">${esc(dr.err)}</p>`:''}
+    ${dr&&dr.err?`<div class="rc" style="margin-top:12px;display:block"><p style="margin:0 0 6px">${esc(dr.err)}</p>${dr.trace?`<p class="note" style="margin:0 0 10px">You can trace it yourself on the satellite map: tap each tee and green, about 5 minutes for 18 holes.${dr.trace.osm?' The water, trees and course outline already on the map are added for you.':''}</p><button class="pri" id="fdtrace">Trace ${esc(dr.trace.name)}</button>`:''}</div>`:''}
+    ${TR&&!(dr&&dr.err)?`<div class="rc" style="margin-top:12px;display:block"><b>Tracing ${esc(TR.name)}</b><small style="display:block;margin:2px 0 10px">${trDone()} of ${trN()} holes done</small><div class="row" style="gap:6px"><button class="pri" id="fdtrc">Continue tracing</button><button id="fdtrd">Discard</button></div></div>`:''}
     ${res?(res.length?`<div class="cards">${res.map((r,i)=>`<button class="rc" data-fi="${i}" ${FD.busy?'disabled':''}><b>${esc(r.name)}</b><span class="big" style="font-size:15px">${r.km!=null?(r.km/1.609).toFixed(r.km<16?1:0)+' mi':''}</span><small>${esc(r.where||'')}</small></button>`).join('')}</div>`:'<p class="note">No golf courses found. Try the town name, or Near me.</p>'):''}
-    ${mine.length?`<h3 style="margin-top:24px">Your courses</h3><div class="cards">${mine.map(c=>{const n=rounds.filter(r=>r.cid===c.id).length;return`<div class="rc"><b>${esc(c.name)}</b><span style="grid-row:span 2;align-self:center;display:flex;gap:6px"><button data-fr="${esc(c.id)}">Rebuild</button><button data-fdel="${esc(c.id)}" ${n?'disabled':''}>Delete</button></span><small>${c.holes.length} holes · par ${c.holes.reduce((a,h)=>a+h.par,0)}${n?` · used by ${n} round${n>1?'s':''}`:''}</small></div>`}).join('')}</div>`:''}
-    <p class="note" style="margin-top:20px">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</p></div>`;
+    ${mine.length?`<h3 style="margin-top:24px">Your courses</h3><div class="cards">${mine.map(c=>{const n=rounds.filter(r=>r.cid===c.id).length;return`<div class="rc"><b>${esc(c.name)}</b><span style="grid-row:span 2;align-self:center;display:flex;gap:6px">${c.trace?`<button data-fet="${esc(c.id)}">Edit trace</button>`:`<button data-fr="${esc(c.id)}">Rebuild</button>`}<button data-fdel="${esc(c.id)}" ${n?'disabled':''}>Delete</button></span><small>${c.holes.length} holes · par ${c.holes.reduce((a,h)=>a+h.par,0)}${n?` · used by ${n} round${n>1?'s':''}`:''}</small></div>`}).join('')}</div>`:''}
+    <p class="note" style="margin-top:20px" id="fdusage"></p>
+    <p class="note">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Scorecards via <a href="https://opengolfapi.org/attribution" target="_blank" rel="noopener">OpenGolfAPI</a>.</p></div>`;
+  {const cb=JSON.stringify(UC).length,lb=lsBytes(),el=$('#fdusage');if(el)el.textContent=`Saved courses use ${fmtMB(cb)}${IDB.db?' (room for hundreds)':''}. Rounds and testing use ${fmtMB(lb)} of about 5 MB.`}
+  if($('#fdtrace'))$('#fdtrace').onclick=()=>{const t=dr.trace;if(TR&&TR.name!==t.name&&trDone()&&!confirm(`You're part way through tracing ${TR.name}. Start ${t.name} instead?`))return;
+    if(TR&&TR.name===t.name){FD.draft=null;go('trace');return}trStart(t)};
+  if($('#fdtrc'))$('#fdtrc').onclick=()=>{go('trace');if(!TR.card)trCard()};
+  if($('#fdtrd'))$('#fdtrd').onclick=()=>{if(confirm(`Discard your tracing of ${TR.name}?`)){TR=null;trSave();vFind()}};
+  app.querySelectorAll('[data-fet]').forEach(b=>b.onclick=()=>{const c=UC[b.dataset.fet];if(TR&&TR.id!==c.trace.id&&trDone()&&!confirm(`Discard your unfinished tracing of ${TR.name}?`))return;
+    TR={...c.trace,card:c.card||null,cardSt:c.card?'ok':'none',cur:0,msg:null,last:null,bend:false};trSave();go('trace')});
   const run=async f=>{FD.msg='';FD.draft=null;try{await f()}catch(e){FD.msg=String(e.message||e)}FD.busy='';if(S.view==='find')vFind()};
   $('#fdf').onsubmit=e=>{e.preventDefault();const q=$('#fdq').value.trim();if(!q)return;FD.q=q;run(async()=>{FD.busy='Searching…';vFind();FD.res=await fdSearch(q)})};
   if($('#fdnear'))$('#fdnear').onclick=()=>{FD.busy='Finding where you are…';FD.msg='';vFind();
@@ -2582,8 +2784,7 @@ function vFind(){const dr=FD.draft;
   app.querySelectorAll('[data-fdel]').forEach(b=>b.onclick=()=>{const c=UC[b.dataset.fdel];if(confirm(`Delete ${c.name} from your courses?`)){ucDel(c.id);vFind()}});
 }
 
-render();
-initDb();
+Promise.race([ucLoad(),new Promise(r=>setTimeout(r,2500))]).catch(()=>{}).then(()=>{render();initDb()});
 }
 </script>
 </body></html>
