@@ -137,6 +137,8 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .plmore{flex:none;width:44px;height:44px;border-radius:14px;padding:0;font-size:20px;font-weight:700;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 6px #0002}
 .pladj{position:absolute;left:10px;top:64px;z-index:6;width:52px;display:grid;justify-items:center;gap:6px;padding:8px 0;border-radius:16px;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 8px #0002}
 .pladj b{font-size:14px;cursor:pointer}.pladj small{font-size:10px;color:var(--mute)}
+.tsg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.tsg>div{background:var(--card);border-radius:16px;padding:12px 14px;display:grid;gap:2px}.tsg .tot{grid-column:1/-1}
+.tsg b{font-size:28px}.tsg .tot b{font-size:36px}.tsg small{color:var(--mute)}#tsgc{margin-top:6px}
 .plblk{position:absolute;left:4px;right:4px;border-radius:10px;background:var(--mute);opacity:.28;pointer-events:none;display:none;z-index:1}
 .plblk.pos{display:block;top:0;bottom:50%}.plblk.neg{display:block;top:50%;bottom:0}.plblk.all{display:block;top:0;bottom:0}
 .pladj input:disabled{opacity:.4}
@@ -1378,7 +1380,7 @@ try{const x=JSON.parse(localStorage.getItem(DTK)||'null');if(x&&x.set&&Array.isA
 function dtSave0(){try{localStorage.setItem(DTK,JSON.stringify(DT))}catch(e){}}
 function dtSave(){dtSave0();schedSync()}
 let DS=null,dtTimer=null;
-const dtTab={t:'play',edit:null,sess:'all',del:null,r:'wedge'};
+const dtTab={t:'play',edit:null,sess:'all',del:null,r:'true'};
 // player names: each phone has one name; results sent by others can be restored here and viewed by name
 const myName=()=>((DT.set&&DT.set.name)||'').trim();
 const plOf=s=>(s&&s.player)||myName()||'Me';
@@ -1559,7 +1561,7 @@ function dtStore(){if(!DS||!DS.shots.length)return;
   if(DS.mode==='wt'){const rec={id:DS.id,date:DS.date,player:myName()||undefined,mode:DS.queue?'combine':'random',n:DS.n,shots:DS.shots};const i=WT.sessions.findIndex(s=>s.id===DS.id);if(i>=0)WT.sessions[i]=rec;else WT.sessions.unshift(rec);wtSave();return}
   const rec={id:DS.id,date:DS.date,player:DS.player||myName()||undefined,set:DS.set,shots:DS.shots};const i=DT.sessions.findIndex(s=>s.id===DS.id);if(i>=0)DT.sessions[i]=rec;else DT.sessions.unshift(rec);dtSave()}
 function dtResults(){
-  const ss=plFilter(DT.sessions),own=plCur()===plOf(null),tabsH=`<div class="dtwho"><b>${esc(plCur())}</b>${own?'<button id="dtShare" class="ghost">Send my results</button>':'<small>Restored from a shared file</small>'}</div>${plChips()}<div class="tabs" id="dtrt">${[['wedge','Wedges'],['app','Approach'],['tee','Driver'],['putt','Putting']].map(([k,l])=>`<button data-rt="${k}" class="${dtTab.r===k?'on':''}">${l}</button>`).join('')}</div>`;
+  const ss=plFilter(DT.sessions),own=plCur()===plOf(null),tabsH=`<div class="dtwho"><b>${esc(plCur())}</b>${own?'<button id="dtShare" class="ghost">Send my results</button>':'<small>Restored from a shared file</small>'}</div>${plChips()}<div class="tabs" id="dtrt">${[['true','True SG'],['wedge','Wedges'],['app','Approach'],['tee','Driver'],['putt','Putting']].map(([k,l])=>`<button data-rt="${k}" class="${dtTab.r===k?'on':''}">${l}</button>`).join('')}</div>`;
   if(dtTab.r==='putt')return tabsH+puttTab();
   if(!ss.length)return tabsH+'<p class="note">No sessions yet. Play a round of dispersion testing and your results will collect here.</p>';
   const use=dtTab.sess==='all'?ss:ss.filter(s=>s.id===dtTab.sess);const sh=use.flatMap(s=>s.shots);
@@ -1567,6 +1569,7 @@ function dtResults(){
   const conf=n=>n>1?'±'+Math.round(100/Math.sqrt(2*(n-1)))+'%':'–';
   let o=`<div class="chips bins" id="dtss"><button data-s="all" class="${dtTab.sess==='all'?'on':''}">All sessions</button>${ss.map(s=>`<button data-s="${esc(s.id)}" class="${dtTab.sess===s.id?'on':''}">${esc(s.date)} · ${s.shots.length}</button>`).join('')}</div>`;
   o=tabsH+o;
+  if(RT==='true')o+=trueSG(sh);
   if(RT==='wedge'){const f=wedgeFit(wg);o+='<h3>Wedges, 50–100 yds</h3>'+wedgeBlock(wg)+(f?`<p class="note">Plan uses your wedge spread inside about 105 yards: ±${(f.lat(60)*3).toFixed(1)} ft left/right and ±${f.lon(60).toFixed(1)} yds long/short at 60 yards, ±${(f.lat(95)*3).toFixed(1)} ft and ±${f.lon(95).toFixed(1)} yds at 95.</p>`:`<p class="note">Plan starts using your wedge pattern after 8 wedge shots.</p>`)}
   if(RT==='app'){o+='<h3>Approach shots</h3>';
   if(ap.length<2)o+='<p class="note">Not enough approach shots yet.</p>';
@@ -1598,7 +1601,45 @@ function dtResults(){
   o+=`<h3>Sessions</h3>${ss.map(s=>`<div class="dtsr"><span>${esc(s.date)} · ${s.shots.filter(x=>x.type==='wedge').length} wedge · ${s.shots.filter(x=>x.type==='app').length} approach · ${s.shots.filter(x=>x.type==='tee').length} tee</span><button data-del="${esc(s.id)}">${dtTab.del===s.id?'Tap again to delete':'Delete'}</button></div>`).join('')}`;
   return o;
 }
+// ---- True Strokes Gained ----
+// Your testing spread (range = perfect conditions) played through the simulator against THE PLAYERS final-round field,
+// 2017, TPC Sawgrass: Sunday pins, 22 mph wind (averaged over four directions), normal roll and rough.
+// The field's perfect-conditions spread was calibrated so it reproduces the field's real ball striking that day (−2.5).
+// Each part of your bag is a ratio to the field's spread; the curves below are fitted to 32 simulated rounds.
+const TSG={field:{appL:.040,appD:.035,wL:3.2,wD:4.0,dL:.045,dD:.022,dCarry:290,w3L:.045},
+  n0:10,course:1.15,teeShots:14,appShots:18,
+  ott:{TL:[-3.373,1.727],TD:[-0.12,-0.033],dd:0.051,W3:[-0.28,0.215]},
+  app:{L:[-4.934,0.596],D:[-2.24,0],W:[-0.80,0.363]}};
+function trueSGCalc(sh,onCourse){
+  const F=TSG.field,q=(c,x)=>c[0]*x+c[1]*x*x,cl=(r,a,b)=>Math.max(a,Math.min(b,r)),shr=(r,n)=>1+(r-1)*n/(n+TSG.n0),m=onCourse?TSG.course:1,parts=[];
+  const add=(k,label,you,field,n,r,lo,hi,fn,grp)=>{if(n<3||r==null||!isFinite(r)){parts.push({k,label,you:null,field,n,sg:0,grp});return}
+    const rs=cl(shr(r,n)*m,lo,hi);parts.push({k,label,you,field,n,r,rs,sg:fn(rs-1),grp})};
+  const ap=sh.filter(s=>s.type==='app'&&s.target),wg=sh.filter(s=>s.type==='wedge'),dr=sh.filter(s=>s.type==='tee'&&s.club==='D'&&s.dist),w3=sh.filter(s=>s.type==='tee'&&s.club==='3'&&s.dist);
+  // driver
+  if(dr.length){const c=avg(dr.map(s=>s.dist)),lat=sdv(dr.map(s=>s.right))/c,dd=sdv(dr.map(s=>s.dist))/c;
+    add('TL','Driver left/right',lat==null?null:(lat*100).toFixed(1)+'%',(F.dL*100).toFixed(1)+'%',dr.length,lat/F.dL,.6,1.6,x=>q(TSG.ott.TL,x),'ott');
+    add('TD','Driver carry control',dd==null?null:(dd*100).toFixed(1)+'%',(F.dD*100).toFixed(1)+'%',dr.length,dd/F.dD,.6,1.6,x=>q(TSG.ott.TD,x),'ott');
+    const dl=(c-F.dCarry)*dr.length/(dr.length+TSG.n0);parts.push({k:'dd',label:'Driver carry',you:Math.round(c)+' yds',field:F.dCarry+' yds',n:dr.length,sg:dr.length>=3?TSG.ott.dd*Math.max(-40,Math.min(40,dl)):0,grp:'ott'})}
+  else{parts.push({k:'TL',label:'Driver left/right',you:null,field:'4.5%',n:0,sg:0,grp:'ott'},{k:'dd',label:'Driver carry',you:null,field:'290 yds',n:0,sg:0,grp:'ott'})}
+  {const c=w3.length?avg(w3.map(s=>s.dist)):1,lat=w3.length>1?sdv(w3.map(s=>s.right))/c:null;add('W3','3-wood left/right',lat==null?null:(lat*100).toFixed(1)+'%',(F.w3L*100).toFixed(1)+'%',w3.length,lat==null?null:lat/F.w3L,.6,2,x=>q(TSG.ott.W3,x),'ott')}
+  // approaches
+  {const rL=ap.length>1?sdv(ap.map(s=>s.right/s.target)):null,rD=ap.length>1?sdv(ap.map(s=>s.long/s.target)):null;
+    add('L','Approach left/right',rL==null?null:(rL*100).toFixed(1)+'%',(F.appL*100).toFixed(1)+'%',ap.length,rL==null?null:rL/F.appL,.6,1.6,x=>q(TSG.app.L,x),'app');
+    add('D','Approach long/short',rD==null?null:(rD*100).toFixed(1)+'%',(F.appD*100).toFixed(1)+'%',ap.length,rD==null?null:rD/F.appD,.6,1.6,x=>q(TSG.app.D,x),'app')}
+  {const lY=wg.length>1?sdv(wg.map(s=>s.right))/3:null,dY=wg.length>1?sdv(wg.map(s=>s.long))/3:null;
+    add('W','Wedges (50–100)',lY==null?null:`${lY.toFixed(1)} · ${dY.toFixed(1)} yds`,`${F.wL} · ${F.wD} yds`,wg.length,lY==null?null:Math.sqrt(lY/F.wL*dY/F.wD),.6,1.6,x=>q(TSG.app.W,x),'app')}
+  const ott=parts.filter(p=>p.grp==='ott').reduce((a,p)=>a+p.sg,0),appS=parts.filter(p=>p.grp==='app').reduce((a,p)=>a+p.sg,0);
+  return{parts,ott,app:appS,tot:ott+appS}}
+function trueSG(sh){
+  const oc=!!dtTab.oncourse,r=trueSGCalc(sh,oc),T=TSG,ps=x=>f2(x),f3=x=>(x>=0?'+':'−')+Math.abs(x).toFixed(3),pr=(v,n)=>`<b class="${cls(v)}">${ps(v)}</b><small>${f3(v/n)} per shot</small>`;
+  let o=`<h3>True Strokes Gained</h3><p class="note">Your testing spread played through the simulator against <b>THE PLAYERS final-round field</b> (TPC Sawgrass, 2017: Sunday pins, 22 mph wind, normal firmness and rough). Short game and putting count as even with the field.</p>
+    <div class="seg" id="tsgc"><button data-tc="0" class="${oc?'':'on'}">Range spread</button><button data-tc="1" class="${oc?'on':''}">On-course (+15%)</button></div>
+    <div class="tsg"><div><small>Off the tee</small>${pr(r.ott,T.teeShots)}</div><div><small>Approach</small>${pr(r.app,T.appShots)}</div><div class="tot"><small>Ball striking / round</small>${pr(r.tot,T.teeShots+T.appShots)}</div></div>
+    <div class="scroll"><table><thead><tr><th>Part of the bag</th><th>You</th><th>Field</th><th>Shots</th><th>SG / round</th></tr></thead><tbody>${r.parts.map(p=>`<tr><td>${p.label}</td><td>${p.you==null?'<small>not enough</small>':p.you}</td><td>${p.field}</td><td>${p.n}</td><td class="${cls(p.sg)}">${p.n<3?'–':f2(p.sg)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="note">Per shot: ${T.teeShots} tee shots and about ${T.appShots} approaches a round. Spreads are one standard deviation of carry, from perfect range conditions. Small samples are pulled toward the field (half-way at ${T.n0} shots), so the number grows as you test more. On-course widens every spread by 15% for lies, pressure and course conditions.</p>`;
+  return o}
 function dtBindResults(){
+  app.querySelectorAll('#tsgc [data-tc]').forEach(b=>b.onclick=()=>{dtTab.oncourse=b.dataset.tc==='1';vDT()});
   app.querySelectorAll('#dtss [data-s]').forEach(b=>b.onclick=()=>{dtTab.sess=b.dataset.s;vDT()});
   app.querySelectorAll('#dtrt [data-rt]').forEach(b=>b.onclick=()=>{dtTab.r=b.dataset.rt;dtTab.ptLast=null;vDT()});ptBind();plBind(vDT);
   if($('#dtShare'))$('#dtShare').onclick=shareMine;
