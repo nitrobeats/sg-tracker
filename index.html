@@ -2524,7 +2524,7 @@ function trDraw(){if(!TM)return;const G=google.maps;TM.ov.forEach(o=>o.setMap(nu
 function trPos(){if(!TM||!TM.pins)return;const pr=TM.pins.getProjection();if(!pr)return;
   TM.pins.el.querySelectorAll('.trpin').forEach(d=>{const q=pr.fromLatLngToDivPixel(new google.maps.LatLng(d._ll[0],d._ll[1]));d.style.transform=`translate(${q.x}px,${q.y}px) translate(-50%,-50%)`})}
 function trUI(){const bar=$('#trbar');if(!bar||!TR)return;const i=TR.cur,n=trN(),h=TR.holes[i]||{pts:[],done:false},ch=trCardHole(i),dn=trDone();
-  const step=h.done?`Traced: ${trYds(h)} yds. Drag the points to adjust.`:!h.pts.length?'Tap the back tee box.':TR.bend?'Tap the corner of the dogleg.':'Tap the middle of the green. For a dogleg, tap Bend first.';
+  const step=h.done?`Traced: ${trYds(h)} yds. Drag the points to adjust.`:!h.pts.length?'Tap the back tee box. Zoom in close: the photos are sharp enough to see tee boxes and the edge of the green.':TR.bend?'Tap the corner of the dogleg.':'Tap the middle of the green. For a dogleg, tap Bend first.';
   const L=TR.last,chk=L?`Hole ${L.n}: ${L.y} yds traced${L.cy?` · card ${L.cy}`:''}${L.cy&&Math.abs(L.y-L.cy)>25?' · check the tee and green':L.cy?' ✓':''}`:'';
   bar.innerHTML=`<div class="bh"><b>Hole ${i+1} of ${n}</b><small>${ch?`Par ${ch.par}${ch.yds?` · ${ch.yds} yds (${esc(ch.tee)})`:''}`:TR.cardSt==='looking'?'Looking up the scorecard…':'No scorecard found: set pars on the next screen'}</small></div>
     <div style="font-size:15px;font-weight:600">${esc(TR.msg||step)}</div>${chk?`<div class="note">${esc(chk)}</div>`:''}
@@ -2534,12 +2534,33 @@ function trUI(){const bar=$('#trbar');if(!bar||!TR)return;const i=TR.cur,n=trN()
   $('#trb').onclick=()=>{TR.bend=!TR.bend;trUI()};
   $('#tru').onclick=()=>{TR.msg=null;TR.bend=false;if(h.pts.length){if(h.done)h.done=false;h.pts.pop();TR.holes[i]=h}else if(i>0){TR.cur=i-1}trSave();trDraw();trUI()};
   $('#trf').onclick=()=>{if(dn<n&&!confirm(`Only ${dn} of ${n} holes are traced. Build the course with just those?`))return;trBuild()}}
+const trInUS=(la,lo)=>(la>24.3&&la<49.5&&lo>-125&&lo<-66.8)||(la>51&&la<71.5&&lo>-170&&lo<-129)||(la>18.8&&la<22.4&&lo>-160.5&&lo<-154.6);
+// zoom 16 and closer: the 0.6 m NAIP photos, cut to tiles on request; farther out: USGS's cached imagery tiles
+function usgsTile(c,z){const n=1<<z;if(c.y<0||c.y>=n)return'';const x=((c.x%n)+n)%n;
+  if(z<16)return`https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${z}/${c.y}/${x}`;
+  const W=20037508.342789244,sz=2*W/n,x0=-W+x*sz,y1=W-c.y*sz;
+  return`https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/exportImage?bbox=${x0.toFixed(2)},${(y1-sz).toFixed(2)},${(x0+sz).toFixed(2)},${y1.toFixed(2)}&bboxSR=3857&imageSR=3857&size=256,256&format=jpg&f=image`}
+// the sharp photos are rendered on request and can take a while the first time: show the coarser cached
+// tile scaled up straight away, then lay the sharp one over it when it arrives (retrying if the server fails)
+function usgsType(){return{tileSize:new google.maps.Size(256,256),maxZoom:20,minZoom:12,name:'USGS',releaseTile(){},
+  getTile(c,z,doc){const d=doc.createElement('div');d.style.cssText='width:256px;height:256px;overflow:hidden;position:relative;background:#3d5a3a';
+    const url=usgsTile(c,z);if(!url)return d;const n=1<<z,x=((c.x%n)+n)%n;
+    if(z>=16){const k=1<<(z-15),lo=doc.createElement('img');lo.alt='';
+      lo.style.cssText=`position:absolute;max-width:none;width:${256*k}px;height:${256*k}px;left:${-(x%k)*256}px;top:${-(c.y%k)*256}px`;
+      lo.src=`https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/15/${Math.floor(c.y/k)}/${Math.floor(x/k)}`;d.appendChild(lo)}
+    const im=doc.createElement('img');im.alt='';im.style.cssText='position:absolute;left:0;top:0;width:256px;height:256px;opacity:0;transition:opacity .3s';let tries=0;
+    im.onload=()=>{im.style.opacity=1};im.onerror=()=>{if(++tries<3)setTimeout(()=>{im.src=url+'&try='+tries},1500*tries)};
+    im.src=url;d.appendChild(im);return d}}}
 function vTrace(){if(!TR){go('find');return}
   app.innerHTML=`<div class="play"><div class="mw" id="trmw"><div id="trmap" style="position:absolute;inset:0"></div><div class="mtop"><button id="trx">Close</button><span class="note" style="align-self:center;color:#fff;text-shadow:0 1px 3px #000">${esc(TR.name)}</span></div></div><div class="bar" id="trbar"></div></div>`;
   $('#trx').onclick=()=>{if(TM&&TM.pins)TM.pins.setMap(null);TM=null;go('find')};
   if(!gReady){TM=null;$('#trmap').innerHTML='<p style="padding:80px 24px;color:#fff;font-size:15px">The satellite map isn\'t loading (it needs a connection). Your tracing is saved, so come back to it when you\'re online.</p>';trUI();return}
-  const v=TR.view||{lat:TR.lat,lng:TR.lon,z:16};
-  const map=new google.maps.Map($('#trmap'),{mapTypeId:'satellite',tilt:0,center:{lat:v.lat,lng:v.lng},zoom:v.z,disableDefaultUI:true,zoomControl:true,gestureHandling:'greedy',clickableIcons:false,keyboardShortcuts:false});
+  // Google's terms forbid tracing its satellite imagery, so tracing uses public-domain USGS aerial photos (US only)
+  if(!trInUS(TR.lat,TR.lon)){TM=null;$('#trmap').innerHTML=`<div style="padding:70px 24px;color:#fff;font-size:15px"><p>Tracing uses US government aerial photos, which only cover the United States.</p><p>For this course, map the holes in OpenStreetMap's free web editor, which has imagery licensed for tracing. Once they're saved there, find the course again here and the app builds it.</p><p><a style="color:#fff" href="https://www.openstreetmap.org/edit#map=17/${TR.lat}/${TR.lon}" target="_blank" rel="noopener">Open the OpenStreetMap editor</a></p></div>`;trUI();return}
+  const v=TR.view||{lat:TR.lat,lng:TR.lon,z:17};
+  const map=new google.maps.Map($('#trmap'),{mapTypeId:'usgs',tilt:0,center:{lat:v.lat,lng:v.lng},zoom:v.z,maxZoom:20,minZoom:12,disableDefaultUI:true,zoomControl:true,gestureHandling:'greedy',clickableIcons:false,keyboardShortcuts:false});
+  map.mapTypes.set('usgs',usgsType());map.setMapTypeId('usgs');
+  $('#trmw').insertAdjacentHTML('beforeend','<div style="position:absolute;right:6px;bottom:4px;font-size:11px;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none">Imagery: USGS</div>');
   TM={map,ov:[]};map.addListener('click',e=>trTap(e.latLng.lat(),e.latLng.lng()));
   map.addListener('idle',()=>{const c=map.getCenter();TR.view={lat:c.lat(),lng:c.lng(),z:map.getZoom()};trSave()});
   trDraw();trUI()}
