@@ -1603,13 +1603,14 @@ function dtResults(){
 }
 // ---- True Strokes Gained ----
 // Your testing spread (range = perfect conditions) played through the simulator against THE PLAYERS final-round field,
-// 2017, TPC Sawgrass: Sunday pins, 22 mph wind (averaged over four directions), normal roll and rough.
+// 2017, TPC Sawgrass: Sunday pins, 22 km/h (13.7 mph) wind averaged over four directions, firm, thick rough.
+// Spread is set by the swing (plays-like) distance; the wind's effects come on top.
 // The field's perfect-conditions spread was calibrated so it reproduces the field's real ball striking that day (−2.5).
 // Each part of your bag is a ratio to the field's spread; the curves below are fitted to 32 simulated rounds.
-const TSG={field:{appL:.040,appD:.035,wL:3.2,wD:4.0,dL:.045,dD:.022,dCarry:290,w3L:.045},
+const TSG={field:{appL:.0436,appD:.0381,wL:3.5,wD:4.4,dL:.049,dD:.024,dCarry:290,w3L:.049},
   n0:10,course:1.15,teeShots:14,appShots:18,
-  ott:{TL:[-3.373,1.727],TD:[-0.12,-0.033],dd:0.051,W3:[-0.28,0.215]},
-  app:{L:[-4.934,0.596],D:[-2.24,0],W:[-0.80,0.363]}};
+  ott:{TL:[-3.543,2.262],TD:[-0.137,-0.026],dd:0.045,W3:[-0.391,0.314]},
+  app:{L:[-5.472,0.919],D:[-2.713,0.138],W:[-0.842,0.398]}};
 function trueSGCalc(sh,onCourse){
   const F=TSG.field,q=(c,x)=>c[0]*x+c[1]*x*x,cl=(r,a,b)=>Math.max(a,Math.min(b,r)),shr=(r,n)=>1+(r-1)*n/(n+TSG.n0),m=onCourse?TSG.course:1,parts=[];
   const add=(k,label,you,field,n,r,lo,hi,fn,grp)=>{if(n<3||r==null||!isFinite(r)){parts.push({k,label,you:null,field,n,sg:0,grp});return}
@@ -1632,7 +1633,7 @@ function trueSGCalc(sh,onCourse){
   return{parts,ott,app:appS,tot:ott+appS}}
 function trueSG(sh){
   const oc=!!dtTab.oncourse,r=trueSGCalc(sh,oc),T=TSG,ps=x=>f2(x),f3=x=>(x>=0?'+':'−')+Math.abs(x).toFixed(3),pr=(v,n)=>`<b class="${cls(v)}">${ps(v)}</b><small>${f3(v/n)} per shot</small>`;
-  let o=`<h3>True Strokes Gained</h3><p class="note">Your testing spread played through the simulator against <b>THE PLAYERS final-round field</b> (TPC Sawgrass, 2017: Sunday pins, 22 mph wind, normal firmness and rough). Short game and putting count as even with the field.</p>
+  let o=`<h3>True Strokes Gained</h3><p class="note">Your testing spread played through the simulator against <b>THE PLAYERS final-round field</b> (TPC Sawgrass, 2017: Sunday pins, 22 km/h wind, firm, thick rough). Short game and putting count as even with the field.</p>
     <div class="seg" id="tsgc"><button data-tc="0" class="${oc?'':'on'}">Range spread</button><button data-tc="1" class="${oc?'on':''}">On-course (+15%)</button></div>
     <div class="tsg"><div><small>Off the tee</small>${pr(r.ott,T.teeShots)}</div><div><small>Approach</small>${pr(r.app,T.appShots)}</div><div class="tot"><small>Ball striking / round</small>${pr(r.tot,T.teeShots+T.appShots)}</div></div>
     <div class="scroll"><table><thead><tr><th>Part of the bag</th><th>You</th><th>Field</th><th>Shots</th><th>SG / round</th></tr></thead><tbody>${r.parts.map(p=>`<tr><td>${p.label}</td><td>${p.you==null?'<small>not enough</small>':p.you}</td><td>${p.field}</td><td>${p.n}</td><td class="${cls(p.sg)}">${p.n<3?'–':f2(p.sg)}</td></tr>`).join('')}</tbody></table></div>
@@ -1867,9 +1868,12 @@ function windCtx(h,st){if(HP.windOv)return HP.windOv;const r=R();if(!r)return nu
 // helping (+) / into (−) part of the wind for a shot heading at angle a (degrees in hole coordinates)
 const windAlong=(wo,a)=>wo?wo.mph*Math.cos((wo.rel-a)*Math.PI/180):0;
 const shotAng=(st,p)=>Math.atan2(p.x-st.x,p.y-st.y)*180/Math.PI;
+// plays-like (swing) distance for a shot landing D yards away: wind along the line plus the other-distance setting
+function swingD(h,st,aim,D){if(!h||!st)return D;const pc=wPct(windAlong(windCtx(h,st),shotAng(st,aim)))+dOther(h,st);return D/Math.max(.5,1+pc/100)}
 function dOther(h,st){const r=R();if(!r)return 0;const hi=r.holes.indexOf(h),si=h.shots.indexOf(st);return hi<0||si<0?0:dadjAt(r,hi,si)}
 function evalAim(R,h,st,eSt,aim,cl,n,ro,fo){
-  const dx=aim.x-st.x,dy=aim.y-st.y,D=Math.hypot(dx,dy)||1,ux=dx/D,uy=dy/D,rx=uy,ry=-ux,sl=cl.lat*D,sd=cl.lon*D,bl=(cl.bl||0)*D,bd=(cl.bd||0)*D,rho=cl.rho||0,rc=Math.sqrt(1-rho*rho);let tot=0;n=Math.min(n||NS,NS);
+  // the swing: a 200-yard shot into a 10% wind is a 220-yard swing, so it carries a 220-yard spread (and 220 yards of time in the air)
+  const dx=aim.x-st.x,dy=aim.y-st.y,D=Math.hypot(dx,dy)||1,ux=dx/D,uy=dy/D,rx=uy,ry=-ux,Ds=swingD(h,st,aim,D),sl=cl.lat*Ds,sd=cl.lon*Ds,bl=(cl.bl||0)*Ds,bd=(cl.bd||0)*Ds,rho=cl.rho||0,rc=Math.sqrt(1-rho*rho);let tot=0;n=Math.min(n||NS,NS);
   // shot shape: along the tilt (long-left for a right-hander = low hook) the ball runs out more, the other way (high slice) less
   const sgn=rho<0?-1:1,den=Math.sqrt(2+2*sgn*rho);
   // wind: each simulated shot meets its own wind (speed varies 1% per mph, direction ±10°); you allow for the expected wind, not the surprise
@@ -1877,10 +1881,10 @@ function evalAim(R,h,st,eSt,aim,cl,n,ro,fo){
   for(let i=0;i<n;i++){const[z1,z2,m,z3,z4]=ZS[i],w=rho*z1+rc*z2;let la=bl+sl*z1*m,lo=bd+sd*w*m,t=0;
     if(wo){const spd=Math.max(0,wo.mph*(1+.01*wo.mph*z3)),an=(wo.rel-sa+10*z4)*Math.PI/180,cr=spd*Math.sin(an);t=spd*Math.cos(an);
       // into the wind long/short spread grows 2% per mph; the curve part of the miss grows (1+mph/25)², helping wind straightens it a little
-      if(t<0)lo=bd+sd*w*m*(1-.02*t);const f=Math.min(.75,.25+2.5*Math.abs(la/D)),ch=t<0?(1-t/25)**2:Math.max(.85,1-.01*t);
+      if(t<0)lo=bd+sd*w*m*(1-.02*t);const f=Math.min(.75,.25+2.5*Math.abs(la/Ds)),ch=t<0?(1-t/25)**2:Math.max(.85,1-.01*t);
       // a crosswind feeds a curve going its way and holds up one fighting it
       const cc=Math.sign(la)===Math.sign(cr)?1+.02*Math.abs(cr):Math.max(.7,1-.015*Math.abs(cr));la=la*(1-f)+la*f*ch*cc;
-      la+=.0035*D*(cr-c0w);lo+=D*(wPct(t)-wPct(t0))/100}
+      la+=.0035*Ds*(cr-c0w);lo+=Ds*(wPct(t)-wPct(t0))/100}
     let x=aim.x+ux*lo+rx*la,y=aim.y+uy*lo+ry*la;
     if(ro){const c=rAt(R,x,y);let d=c===2||c===4?ro.fw:c===5||c===6?ro.rf:0;
       if(d>0&&rho)d*=Math.max(.3,Math.min(1.8,1+.25*(w+sgn*z1)*m/den));
@@ -2048,11 +2052,11 @@ function hpCompute(h,ti,fast){
   // approaches: grid along the line to the pin, spread by distance
   const tgtP=h.pin,dT=dist(st,tgtP)||1,ux=(tgtP.x-st.x)/dT,uy=(tgtP.y-st.y)/dT,rx=uy,ry=-ux;
   const s=Math.max(2,Math.min(5,dPin/70));res.step=s;
-  const a0=Math.min(30,dPin*.5),a1=Math.min(maxD,dPin+35);
-  for(let a=a0;a<=a1;a+=s)for(let l=-Math.min(70,a*.45);l<=Math.min(70,a*.45);l+=s){const x=st.x+ux*a+rx*l,y=st.y+uy*a+ry*l,D=Math.hypot(x-st.x,y-st.y);if(D>maxD)continue;pts.push({x,y,D})}}
+  const a0=Math.min(30,dPin*.5),a1=Math.min(maxD*1.5,dPin+35);
+  for(let a=a0;a<=a1;a+=s)for(let l=-Math.min(70,a*.45);l<=Math.min(70,a*.45);l+=s){const x=st.x+ux*a+rx*l,y=st.y+uy*a+ry*l,D=Math.hypot(x-st.x,y-st.y);if(swingD(h,st,{x,y},D)>maxD)continue;pts.push({x,y,D})}}
   let i=0;
   const tick=()=>{if(job!==HP.job)return;const end=fast&&res.tee?pts.length:Math.min(pts.length,i+120);
-    for(;i<end;i++){const p=pts[i],sg=evalAim(R,h,st,eSt,p,p.cl||lieClub(spreadAt(B,p.D),st,false),fast?150:NS,res.rec?null:rollCtx(h,st,res.tee,p.D,p.cl)),cell={x:p.x,y:p.y,sg,c:p.cl&&p.cl.c};res.cells.push(cell);if(!res.best||sg>res.best.sg)res.best=cell;
+    for(;i<end;i++){const p=pts[i],sg=evalAim(R,h,st,eSt,p,p.cl||lieClub(spreadAt(B,swingD(h,st,p,p.D)),st,false),fast?150:NS,res.rec?null:rollCtx(h,st,res.tee,p.D,p.cl)),cell={x:p.x,y:p.y,sg,c:p.cl&&p.cl.c};res.cells.push(cell);if(!res.best||sg>res.best.sg)res.best=cell;
       if(cell.c){const cb=res.clubs[cell.c];if(!cb||sg>cb.sg)res.clubs[cell.c]=cell}}
     if(i<pts.length){HP.info=`Calculating… ${Math.round(i/pts.length*100)}%`;hpInfo(h);setTimeout(tick,0);return}
     res.busy=false;hpSmooth(res,st);
@@ -2065,7 +2069,7 @@ function hpCompute(h,ti,fast){
       if(!HP.picked||!HP.club||!res.clubs[HP.club])HP.club=res.best.c;if(!fast)drawMap();return}
     // the best region is flat and the simulation is noisy: aim at the centre of the near-best cells
     const top=res.cells.filter(c=>c.sg>=res.best.sg-0.015);let W=0,cx=0,cy=0;top.forEach(c=>{const w=c.sg-res.best.sg+0.02;W+=w;cx+=c.x*w;cy+=c.y*w});
-    if(W>0&&!res.rec){const p={x:cx/W,y:cy/W},sg2=evalAim(R,h,st,eSt,p,lieClub(spreadAt(B,dist(p,st)),st,false),NS,rollCtx(h,st,false,dist(p,st)));if(sg2>=res.best.sg-0.01)res.best={x:p.x,y:p.y,sg:Math.max(sg2,res.best.sg)}}
+    if(W>0&&!res.rec){const p={x:cx/W,y:cy/W},sg2=evalAim(R,h,st,eSt,p,lieClub(spreadAt(B,swingD(h,st,p,dist(p,st))),st,false),NS,rollCtx(h,st,false,dist(p,st)));if(sg2>=res.best.sg-0.01)res.best={x:p.x,y:p.y,sg:Math.max(sg2,res.best.sg)}}
     drawMap()};
   if(fast&&res.tee){tick();return}
   HP.info='Calculating…';setTimeout(tick,20);
@@ -2095,12 +2099,12 @@ function hpAim(h){const r=HP.res;if(!r||r.busy||!r.best||!h.shots[r.ti]||r.ti!==
   if(r.tee){const c0=teeClubs(B).find(c=>c.c===HP.club);if(!c0)return null;const c={...c0,d:c0.d*(1+r.adj/100)},p={x:st.x+(t.x-st.x)/Dt*c.d,y:st.y+(t.y-st.y)/Dt*c.d};
     return{sg:evalAim(raster(h),h,st,r.eSt,p,c,NS,rollCtx(h,st,true,c.d,c)),c,t:p,st}}
   if(r.rec){const cl=chipSpread(Dt);return{sg:evalAim(raster(h),h,st,r.eSt,t,cl),c:cl,t,st,bad:!chipOK(st,h.pin,t)?'not a chip-out (it heads at the pin and goes too far)':!chipClear(raster(h),st,t)?'blocked by trees':''}}
-  const p=Dt>mx?{x:st.x+(t.x-st.x)/Dt*mx,y:st.y+(t.y-st.y)/Dt*mx}:t,cl=lieClub(spreadAt(B,dist(st,p)),st,r.tee);
+  const p=Dt>mx?{x:st.x+(t.x-st.x)/Dt*mx,y:st.y+(t.y-st.y)/Dt*mx}:t,cl=lieClub(spreadAt(B,swingD(h,st,p,dist(st,p))),st,r.tee);
   return{sg:evalAim(raster(h),h,st,r.eSt,p,cl,NS,rollCtx(h,st,false,dist(st,p))),c:cl,t:p,st,capped:Dt>mx}}
 // where the best aim finishes on average once it has rolled
 function hpFin(h){const r=HP.res;if(!r||r.busy||!r.best||r.rec)return null;const b=r.tee?(r.clubs[HP.club]||r.best):r.best,k=b.x.toFixed(2)+','+b.y.toFixed(2)+','+HP.club;
   if(r.finK===k)return r.fin;const st=h.shots[r.ti],B=bag(),D=dist(st,b);let cl;
-  if(r.tee){const c0=teeClubs(B).find(c=>c.c===(b.c||HP.club));if(!c0)return null;cl={...c0,d:c0.d*(1+r.adj/100)}}else cl=lieClub(spreadAt(B,D),st,false);
+  if(r.tee){const c0=teeClubs(B).find(c=>c.c===(b.c||HP.club));if(!c0)return null;cl={...c0,d:c0.d*(1+r.adj/100)}}else cl=lieClub(spreadAt(B,swingD(h,st,b,D)),st,false);
   const fo={x:0,y:0};evalAim(raster(h),h,st,r.eSt,b,cl,NS,rollCtx(h,st,r.tee,D,cl),fo);r.finK=k;
   // shown in line with the shot: how far it runs out on average, along the line from the ball through the aim
   // with Bias on, the shot starts from where your usual miss lands it (that is what the aim allows for)
