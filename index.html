@@ -377,13 +377,17 @@ function recAdj(h,s){
 const recD=(sf,h,s,d)=>d>SGR&&h&&h.cid&&COURSES[h.cid]?spotD(sf||surfOf(h,s),s.x,s.y,'recovery'):0;
 function isSG(s,d){return s.lie!=='green'&&s.lie!=='tee'&&d<=50}
 function ssiOf(h,s){const d=dist(s,h.pin);if(!isSG(s,d))return null;return s.ssiR?SSI_REP[s.ssiR]:ssiCalc(h,s)}
-function ssiAdj(v){return v>SSI_AVG?(v-SSI_AVG)*SSI_K_HARD:(v-SSI_AVG)*SSI_K_EASY}
+// Short-siding costs more on firm, fast greens and out of thick rough, less on soft ones. The firm + thick end is set so
+// Riviera's 10th plays like it does on tour; the softer steps are estimates.
+const SSI_FIRM={soft:.6,normal:1.25,firm:2.25},SSI_ROUGH={sparse:.85,normal:1,thick:1.2};
+function ssiMul(h,lie){const r=h?roundOf(h):R(),fk=HP.firmOv||(r&&r.firm)||'normal',rk=HP.roughOv||(r&&r.rough)||'normal';return(SSI_FIRM[fk]||1)*(lie==='rough'?SSI_ROUGH[rk]||1:1)}
+function ssiAdj(v,h,lie){return(v>SSI_AVG?(v-SSI_AVG)*SSI_K_HARD:(v-SSI_AVG)*SSI_K_EASY)*ssiMul(h,lie)}
 function Es(s,yds,h){
   if(s.lie==='green')return E('green',yds);
   const circ=s.circ==='chipout'?'recovery':s.circ;
   if(circ==='recovery'||s.lie==='recovery')return E('recovery',yds)+recD(null,h,s,yds)-recAdj(h,s);
   let base=E(s.lie,yds);if(s.lieD==='thick'&&s.lie==='rough')base+=THICK;
-  if(h&&isSG(s,yds)){const v=ssiOf(h,s);if(v!=null)base+=ssiAdj(v)}
+  if(h&&isSG(s,yds)){const v=ssiOf(h,s);if(v!=null)base+=ssiAdj(v,h,s.lie)}
   if(circ==='obstructed')return(base+E('recovery',yds))/2;
   return base;
 }
@@ -1392,7 +1396,7 @@ function renderPane(){
       <p class="pn sm">Set for this shot and carries on to later shots and holes, turning with each one. Earlier shots keep their wind.</p>`}
   else if(S.pane==='lie'){b=`<div class="g2">${LIED.map(([k,l])=>`<button data-l2="${k}" class="${(s.lieD==='thick'&&s.lie==='rough'?'thick':s.lie)===k?'on':''}">${l}</button>`).join('')}</div>
       <p class="pn sm">${s.lieD==='thick'&&s.lie==='rough'?(isMapped(h)?'Judged against a tour player hitting from thick rough here.':'Thick rough counts as rough plus '+THICK.toFixed(2)+' strokes.'):''}</p>
-      ${isSG(s,dist(s,h.pin))?(()=>{const auto=ssiCalc(h,s),cur=s.ssiR||ssiRate(auto),v=ssiOf(h,s),a=ssiAdj(v);return`<div class="pl">Green to work with</div><div class="spd seg">${['easy','med','hard'].map(k=>`<button data-sr="${k}" class="${cur===k?'on':''}">${RATEN[k]}</button>`).join('')}</div><p class="pn sm">Short-sided index ${auto.toFixed(2)} from the map${s.ssiR?', overridden':''}. ${a>=0?'+':'−'}${Math.abs(a).toFixed(2)} strokes vs an average leave.</p>`})():''}`}
+      ${isSG(s,dist(s,h.pin))?(()=>{const auto=ssiCalc(h,s),cur=s.ssiR||ssiRate(auto),v=ssiOf(h,s),a=ssiAdj(v,h,s.lie);return`<div class="pl">Green to work with</div><div class="spd seg">${['easy','med','hard'].map(k=>`<button data-sr="${k}" class="${cur===k?'on':''}">${RATEN[k]}</button>`).join('')}</div><p class="pn sm">Short-sided index ${auto.toFixed(2)} from the map${s.ssiR?', overridden':''}. ${a>=0?'+':'−'}${Math.abs(a).toFixed(2)} strokes vs an average leave.</p>`})():''}`}
   else if(S.pane==='circ'){if(s.circ==='chipout')s.circ='recovery';b=`<div class="g2">${CIRC.map(([k,l])=>`<button data-ci="${k}" class="${s.circ===k?'on':''}">${l}</button>`).join('')}</div>
       ${s.circ==='obstructed'?'<p class="pn sm">'+(isMapped(h)&&dist(s,h.pin)>SGR?'Judged against a tour player with an obstructed swing here.':'Scored halfway between this lie and a recovery shot.')+'</p>':(s.circ==='recovery'||s.lie==='recovery')?`<p class="pn sm">Scored against the recovery baseline: no normal shot at the green. This spot rates ${f2(recAdj(h,s))} vs an average recovery position, and that counts against the shot that put you here.</p>`:''}${s.circ==='penalty'?`<div class="g2"><button data-pn="drop" class="${s.pmode==='drop'?'on':''}">Take drop</button><button data-pn="tee" class="${s.pmode==='tee'?'on':''}">${i===1?'Back to tee':'Replay shot'}</button></div><p class="pn sm">${s.pmode==='drop'?`Drag ball ${i+1} to where you dropped. The × marks where it went in.`:s.pmode==='tee'?`Ball ${i+1} is back where shot ${i} was played, with 1 penalty stroke.`:'1 penalty stroke is added to shot '+i+'.'}</p>`:''}`}
   el.innerHTML=head+b;
@@ -1890,7 +1894,7 @@ function eAt(R,h,x,y){const c=rAt(R,x,y),d=Math.hypot(x-h.pin.x,y-h.pin.y);if(c=
   let e=E(c<2?'rough':LIEC[c],d);
   // a gap in the trees is still the trees if you can't get around them
   if(c>=3&&c<=5&&d>30&&treeBlocked(R,x,y,h.pin,d))return e+TREE_BLK*(E('recovery',d)-e);
-  if(d<=50&&c!==6){const ux=(h.pin.x-x)/(d||1),uy=(h.pin.y-y)/(d||1);let v=.5;for(let t=0;t<=d;t+=1)if(rAt(R,x+ux*t,y+uy*t)===2){v=Math.min(1,t/(d||1));break}e+=ssiAdj(v)}
+  if(d<=50&&c!==6){const ux=(h.pin.x-x)/(d||1),uy=(h.pin.y-y)/(d||1);let v=.5;for(let t=0;t<=d;t+=1)if(rAt(R,x+ux*t,y+uy*t)===2){v=Math.min(1,t/(d||1));break}e+=ssiAdj(v,h,c<2?'rough':LIEC[c])}
   return e}
 function outcome(R,h,st,eSt,x,y,sf){const c=rAt(R,x,y);
   if(c===0)return eSt+1;
@@ -1934,9 +1938,6 @@ const shotAng=(st,p)=>Math.atan2(p.x-st.x,p.y-st.y)*180/Math.PI;
 // plays-like (swing) distance for a shot landing D yards away: wind along the line plus the other-distance setting
 function swingD(h,st,aim,D){if(!h||!st)return D;const pc=wPct(windAlong(windCtx(h,st),shotAng(st,aim)))+dOther(h,st);return D/Math.max(.5,1+pc/100)}
 function dOther(h,st){if(HP.dOv!=null)return HP.dOv;const r=R();if(!r)return 0;const hi=r.holes.indexOf(h),si=h.shots.indexOf(st);return hi<0||si<0?0:dadjAt(r,hi,si)}
-// tee shots that finish near the green of a short par 4 leave harder chips and putts than the average ones from there:
-// set so the tour player's score fits real scoring on driveable holes (River Highlands 15, Riviera 10)
-const GOFOR=.35;
 // with the green in range, a tee club can also be hit softer to land short of or on it (share of its full distance)
 const softK=(d,dP)=>d>dP-60?[1,.95,.9]:[1];
 function evalAim(R,h,st,eSt,aim,cl,n,ro,fo){
@@ -1963,8 +1964,7 @@ function evalAim(R,h,st,eSt,aim,cl,n,ro,fo){
       if(d){const q=la/D,f=Math.min(.75,.25+2.5*Math.abs(q)),k=q*(1+(c===2&&!ro.tee?1.25:1)*f),sg=d<0?-1:1,kw=k+.008*cw,hx=sg*ux+rx*kw,hy=sg*uy+ry*kw,L=Math.hypot(hx,hy);
         [x,y]=rollOut(R,x,y,hx/L,hy/L,Math.abs(d)*L,ro.keep,c)}}
     if(fo){fo.x+=x;fo.y+=y;if(rAt(R,x,y)===0)fo.ob=(fo.ob||0)+1}
-    tot+=outcome(R,h,st,eSt,x,y,sf);
-    if(ro&&ro.tee&&Math.hypot(x-h.pin.x,y-h.pin.y)<=40&&rAt(R,x,y)>=2)tot+=GOFOR}
+    tot+=outcome(R,h,st,eSt,x,y,sf)}
   if(fo){fo.x/=n;fo.y/=n}
   return eSt-tot/n-1}
 // ---- the tour player's plan ----
@@ -1979,7 +1979,7 @@ const OVK=['windOv','dOv','roughOv','firmOv','rollTOv','rollOff'];
 function withCond(c,fn){const o=OVK.map(k=>HP[k]);OVK.forEach(k=>{HP[k]=c[k]});try{return fn()}finally{OVK.forEach((k,i)=>{HP[k]=o[i]})}}
 function condNow(h,st){const w=windCtx(h,st);return{windOv:w?{mph:w.mph,rel:w.rel}:{mph:0,rel:0},dOv:dOther(h,st),roughOv:roughKey(),firmOv:firmKey(),rollTOv:teeRoll(),rollOff:0}}
 const condKey=c=>c.windOv.mph?[c.windOv.mph,c.windOv.rel.toFixed(1),c.dOv,c.roughOv,c.firmOv,c.rollTOv].join('|'):['-',c.dOv,c.roughOv,c.firmOv,c.rollTOv].join('|');
-const BVER='t2',CEH={};
+const BVER='t3',CEH={};
 // a short fingerprint of the hole's marked areas, so saved shot values survive a reload but not a course edit
 function ceHash(cid){const o=CEH[cid];if(o&&o.v===CEV)return o.h;let t='';try{const c=CE[cid]||{};t=JSON.stringify([c.areas,c.hide,c.retype])}catch(e){}let x=5381;for(let i=0;i<t.length;i++)x=(x*33^t.charCodeAt(i))>>>0;CEH[cid]={v:CEV,h:x.toString(36)};return CEH[cid].h}
 const WARM={};
