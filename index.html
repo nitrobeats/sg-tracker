@@ -1812,11 +1812,13 @@ try{const x=JSON.parse(localStorage.getItem(PRK)||'null');if(x&&typeof x==='obje
   if(PR.off&&!PR.off.side)PR.off={l:PR.off.u,u:-PR.off.l,date:PR.off.date,side:1}}catch(e){}
 function prSave(){try{localStorage.setItem(PRK,JSON.stringify(PR))}catch(e){saveFail()}}
 const PR_K=5/7*32.174,PR_PAST=1,PR_HOLE=2.125;
-function prSolve(D,S,r1,r2){
+// flip (feet from the ball) is only given for a double breaker
+function prSolve(D,S,r1,r2,flip){
   const af=18/S,big=r=>PR_K*Math.hypot(r.l,r.u)/100>=af*.97;
   if(big(r1)||big(r2))return{steep:true};
-  // slope at each point: first reading up to 1/3, second from 2/3 on, blended in between
-  const at=y=>{const t=Math.max(0,Math.min(1,y/D*3-1));return[(r1.l+(r2.l-r1.l)*t)/100,(r1.u+(r2.u-r1.u)*t)/100]};
+  // slope at each point: first reading up to 1/3, second from 2/3 on, blended in between.
+  // Double breaker: each reading holds for its own break, changing over 10% of the putt around the flip
+  const at=y=>{const t=Math.max(0,Math.min(1,flip?(y-flip)/D*10+.5:y/D*3-1));return[(r1.l+(r2.l-r1.l)*t)/100,(r1.u+(r2.u-r1.u)*t)/100]};
   const acc=(y,vx,vy)=>{const[l,u]=at(y),v=Math.hypot(vx,vy)||1e-9;return[PR_K*l-af*vx/v,-PR_K*u-af*vy/v]};
   const step=(s,dt)=>{const a=acc(s[1],s[2],s[3]),mx=s[2]+a[0]*dt/2,my=s[3]+a[1]*dt/2,b=acc(s[1]+s[3]*dt/2,mx,my);
     return[s[0]+mx*dt,s[1]+my*dt,s[2]+b[0]*dt,s[3]+b[1]*dt]};
@@ -1851,6 +1853,9 @@ function prAim(aim){const c=Math.abs(aim),e=c-PR_HOLE,side=aim<0?'left':'right';
 function prTilt(beta,gamma){const b=beta*Math.PI/180,g=gamma*Math.PI/180,z=Math.cos(b)*Math.cos(g);
   return{z,l:Math.sin(b)/Math.abs(z)*100,u:Math.cos(b)*Math.sin(g)/Math.abs(z)*100}}
 const PRS={r:null,ms:null,man:false,msg:''};
+const prFlip=()=>PRS.dbl?Math.max(.5,Math.min(PR.len-.5,PRS.flip||PR.len/2)):null;
+// where each reading goes, in feet from the ball: 1/3 and 2/3, or the middle of each break
+const prAt=i=>{const f=prFlip();return f?(i?(f+PR.len)/2:f/2):PR.len*(i+1)/3};
 const PR_HOLD=2000,PR_WOB=.5,PR_MAX=12;
 let prAC=null,prWake=null;
 let prHum=null,prQuiet=0;
@@ -1876,8 +1881,6 @@ function prStop(){const m=PRS.ms;if(!m)return;prSoundOff();clearInterval(m.iv);w
 // kind: 'putt' (both readings), 'one' (retake reading i), 'zero' (level check)
 async function prStart(kind,i){
   prStop();PRS.msg='';
-  // grain direction belongs to one putt: a new putt starts with none, unless it was just picked for it
-  if(kind==='putt'&&!PRS.gnew)PRS.grain=null;
   prSoundOn();
   try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission&&await DeviceOrientationEvent.requestPermission()!=='granted')throw 0}
   catch(e){prSoundOff();PRS.msg='Motion access is off, so the level can\'t run. On iPhone, close and reopen the app, tap Measure slope and choose Allow. On Android, allow motion sensors in the browser\'s site settings. You can also enter the slopes by hand.';return vRead()}
@@ -1918,7 +1921,7 @@ function prGot(rd){
   if(m.kind==='one'){PRS.r[m.i]=v;prDing(2);prStop();return vRead()}
   m.res=(m.res||[]).concat(v);
   if(m.res.length<2){m.armed=false;m.i=1;prDing(1);return vRead()}
-  PRS.r=m.res;PRS.man=false;PRS.gnew=false;prDing(2);prStop();vRead();window.scrollTo(0,0)}
+  PRS.r=m.res;PRS.man=false;prDing(2);prStop();vRead();window.scrollTo(0,0)}
 function prPaint(f){
   const m=PRS.ms,b=$('#prbar'),t=$('#prst');if(!b||!m)return;b.style.width=Math.round(f*100)+'%';
   const x=!m.armed?'Locked. Pick the phone up.':f>0?'Hold still…':m.raw&&m.raw.z<-.9&&Math.hypot(m.raw.l,m.raw.u)>PR_MAX+5?'Too steep to be a green':'Waiting for the phone to lie face down';
@@ -1926,9 +1929,9 @@ function prPaint(f){
 const prSide=r=>Math.abs(r.l)<.05?'No side slope':`${Math.abs(r.l).toFixed(1)}% ${r.l>0?'left':'right'} side high`;
 const prUp=r=>Math.abs(r.u)<.05?'flat to the hole':`${Math.abs(r.u).toFixed(1)}% ${r.u>0?'uphill':'downhill'}`;
 function prSpot(i){ // where the phone goes, seen from above (we see its back, so its top edge is on the left)
-  const Y=[90,50][i];
-  return`<svg viewBox="-10 0 190 150" class="prfig" role="img" aria-label="Phone face down across the putt line, ${i?'two thirds':'one third'} of the way from the ball, right edge facing you and top edge to your left">
-  <path d="M85 130V20" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="3 4"/><circle cx="85" cy="14" r="8" fill="var(--ink)"/><circle cx="85" cy="136" r="6" fill="#fff" stroke="var(--ink)" stroke-width="1.5"/>
+  const Y=Math.max(38,Math.min(112,136-122*prAt(i)/PR.len)),fl=prFlip(),fy=136-122*fl/PR.len;
+  return`<svg viewBox="-10 0 190 150" class="prfig" role="img" aria-label="Phone face down across the line from ball to hole, ${prFt(prAt(i))} from the ball, right edge facing you and top edge to your left">
+  <path d="M85 130V20" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="3 4"/>${fl&&Math.abs(fy-Y)>22?`<path d="M73 ${fy}H97" stroke="var(--mute)" stroke-width="1.5"/><text x="102" y="${fy+(i?12:-3)}">Flip</text>`:''}<circle cx="85" cy="14" r="8" fill="var(--ink)"/><circle cx="85" cy="136" r="6" fill="#fff" stroke="var(--ink)" stroke-width="1.5"/>
   <rect x="55" y="${Y-15}" width="60" height="30" rx="6" fill="var(--deep)"/><circle cx="64" cy="${Y-6}" r="4" fill="#fff"/><text x="50" y="${Y+4}" text-anchor="end">Top</text>
   <path d="M57 ${Y+15}H113" stroke="var(--pos)" stroke-width="4" stroke-linecap="round"/><text x="120" y="${Y+19}">Right side</text>
   <text x="100" y="18">Hole</text><text x="100" y="140">You</text></svg>`}
@@ -1957,10 +1960,13 @@ function prGrainUI(){const g=PRS.grain;
   ${PRS.gopen?`<div class="prgp"><small>Which way does the grass grow? The hole is at the top.</small><div class="cmp" role="group" aria-label="Grain direction">${DIRS.map(d=>{const on=d==='c'?!g:g===d;
     return`<button data-gd="${d}" class="${on?'on':''}" aria-pressed="${on}" aria-label="${d==='c'?'No grain':'Grain grows '+PR_GR[d]}">${ARW[d]}</button>`}).join('')}</div>
     <div class="prgs"><button data-gs="-1" aria-label="Less grain">−</button><b>${PR.gr}%</b><button data-gs="1" aria-label="More grain">+</button></div><small>Strength, as extra slope. 0.5% is an estimate.</small></div>`:''}`}
+function prDblUI(){
+  return`<button class="prg" id="prdb" aria-pressed="${!!PRS.dbl}"><span>Double breaker</span><b>${PRS.dbl?'On':'Off'}</b></button>
+  ${PRS.dbl?`<div class="prgp"><small>How far from the ball does the break flip?</small><div class="prgs"><button data-fl="-1" aria-label="Flips closer to the ball">−</button><b>${+prFlip().toFixed(1)} ft</b><button data-fl="1" aria-label="Flips closer to the hole">+</button></div></div>`:''}`}
 function prResult(){
-  const[r1,r2]=PRS.r.map(prGrain),z=prSolve(PR.len,PR.stimp,r1,r2);
+  const[r1,r2]=PRS.r.map(prGrain),z=prSolve(PR.len,PR.stimp,r1,r2,prFlip());
   if(z.steep)return`<div class="card wtres"><b style="font-size:26px">Too steep to read</b><span>On a ${PR.stimp} stimp a ball won't settle 1 ft past the hole on this slope. Check the readings, or just play for a soft two-putt.</span></div>`;
-  const[a,b]=prAim(z.aim),wb=d=>prSolve(PR.len,PR.stimp,{l:r1.l+d,u:r1.u},{l:r2.l+d,u:r2.u}),p=wb(.25),q=wb(-.25),sw=p.steep||q.steep?null:Math.abs(p.aim-q.aim)/2,pl=z.plays;
+  const[a,b]=prAim(z.aim),wb=d=>prSolve(PR.len,PR.stimp,{l:r1.l+d,u:r1.u},{l:r2.l+d,u:r2.u},prFlip()),p=wb(.25),q=wb(-.25),sw=p.steep||q.steep?null:Math.abs(p.aim-q.aim)/2,pl=z.plays;
   return`<div class="card wtres"><small>Aim</small><b>${a}</b><span>${b}</span></div>
   <div class="figw">${prPic(z,PR.len)}</div>
   <p class="prcap">Putt to the dot as if the green were flat.<br>It's ${prDotText(z,PR.len)}.</p>
@@ -1970,25 +1976,25 @@ function vRead(){
   const m=PRS.ms;
   if(m){
     const zero=m.kind==='zero',n=m.got.length,i=m.i,again=!m.armed;
-    app.innerHTML=`<div class="play"><div class="prms"><small>${zero?`Level check · ${n+1} of 2`:m.kind==='one'?`Reading ${i+1} again`:`Reading ${i+1} of 2`}</small>
-    <b>${zero?(n?'Same spot, turned end for end':'Any firm, flat spot'):prFt(PR.len*(i+1)/3)+' from the ball'}</b>
+    app.innerHTML=`<div class="play"><div class="prms"><small>${zero?`Level check · ${n+1} of 2`:m.kind==='one'?`Reading ${i+1} again`:`${PRS.dbl?(i?'Second break':'First break')+' · r':'R'}eading ${i+1} of 2`}</small>
+    <b>${zero?(n?'Same spot, turned end for end':'Any firm, flat spot'):prFt(prAt(i))+' from the ball'}</b>
     ${zero?'':prSpot(i)}
-    <p>${zero?(n?'Put the phone face down in exactly the same place, with the top edge pointing the opposite way.':'Lay the phone face down and let go.'):'Lay the phone face down across your putt line, with its right side facing you and its top to your left. Then let go.'}</p>
+    <p>${zero?(n?'Put the phone face down in exactly the same place, with the top edge pointing the opposite way.':'Lay the phone face down and let go.'):'Lay the phone face down, square to the straight line from ball to hole. Right side facing you, top to your left. Then let go.'}</p>
     ${again&&m.res?`<p class="prok">Reading 1 locked: ${prSide(m.res[0])}, ${prUp(m.res[0])}</p>`:''}
     <div class="prtr"><i id="prbar"></i></div><span id="prst" role="status"></span>
     <p class="note">It locks after 2 seconds still. ${zero||m.kind==='one'?'':'One ding for the first reading, two when the read is ready.'}</p></div>
     <div class="bar"><div class="br2"><button id="prx">Cancel</button></div></div></div>`;
     $('#prx').onclick=()=>{prStop();vRead()};prPaint(0);return}
   const st=(k,lab,v,un)=>`<div class="prf"><label for="pr${k}">${lab}</label><div><button data-pd="${k}" data-s="-1" aria-label="Less ${lab.toLowerCase()}">−</button><input type="number" inputmode="decimal" id="pr${k}" value="${v}"><button data-pd="${k}" data-s="1" aria-label="More ${lab.toLowerCase()}">+</button></div><small>${un}</small></div>`;
-  const rd=(r,i)=>`<div class="prr"><div class="prh"><span><b>${prFt(PR.len*(i+1)/3)} from the ball</b><small>${prSide(r)}, ${prUp(r)}</small></span>${PRS.man?'':`<button data-re="${i}">Retake</button>`}</div>
+  const rd=(r,i)=>`<div class="prr"><div class="prh"><span><b>${PRS.dbl?(i?'Second break, ':'First break, '):''}${prFt(prAt(i))} from the ball</b><small>${prSide(r)}, ${prUp(r)}</small></span>${PRS.man?'':`<button data-re="${i}">Retake</button>`}</div>
     ${PRS.man?`<div class="prm"><button data-ma="${i},l,1">Left higher</button><button data-ma="${i},l,-1">Right higher</button><button data-ma="${i},u,1">More uphill</button><button data-ma="${i},u,-1">More downhill</button></div>`:''}</div>`;
   app.innerHTML=`<div class="wrap prv"><h2>Putt read</h2>
   ${PRS.msg?`<p class="hnote" role="status">${esc(PRS.msg)}</p>`:''}
   <div class="prin">${st('len','Length',PR.len,'feet')}${st('stimp','Stimp',PR.stimp,'green speed')}</div>
-  ${prGrainUI()}
+  ${prGrainUI()}${prDblUI()}
   <div id="prout">${PRS.r?prResult():''}</div>
-  <button class="pri dtgo" id="prgo">${PRS.r?'Measure a new putt':'Measure slope'}</button>
-  ${PRS.r?`<h3>Slope readings</h3><div id="prrs">${PRS.r.map(rd).join('')}</div>`:`<p class="note">You'll take two readings, at 1/3 and 2/3 of the way from the ball. Lay the phone face down across your line, right side facing you. You'll hear a ding when each one locks, so turn the volume up.</p>`}
+  <button class="pri dtgo" id="prgo">${PRS.r?'New putt':'Measure slope'}</button>
+  ${PRS.r?`<h3>Slope readings</h3><div id="prrs">${PRS.r.map(rd).join('')}</div>`:`<p class="note">You'll take two readings, ${PRS.dbl?'in the middle of each break':'at 1/3 and 2/3 of the way from the ball'}. Lay the phone face down, square to the straight line from ball to hole, right side facing you. Don't turn it toward your aim, even on a big break. You'll hear a ding when each one locks, so turn the volume up.</p>`}
   <div class="row"><button id="prman">${PRS.man?'Done adjusting':PRS.r?'Adjust by hand':'Enter slopes by hand'}</button><button id="prz">Zero the level</button></div>
   <p class="note">${PR.off?`Level zeroed ${esc(PR.off.date)}. Do it again if you change your case or screen protector.`:'Zero the level once before you trust it. Phones are often a little off, and 0.5% matters.'}</p>
   <p class="note">The aim is calculated from friction, slope and gravity. It hasn't been checked on a real green yet, and it leaves out the first skid of the ball. Grain is only counted if you set it.</p></div>`;
@@ -1997,11 +2003,14 @@ function vRead(){
   app.querySelectorAll('[data-pd]').forEach(b=>b.onclick=()=>{const k=b.dataset.pd;set(k,PR[k]+b.dataset.s*(k==='len'?1:.5))});
   const keep=()=>{const y=scrollY;vRead();window.scrollTo(0,y)};
   $('#prg').onclick=()=>{PRS.gopen=!PRS.gopen;keep()};
-  app.querySelectorAll('[data-gd]').forEach(b=>b.onclick=()=>{const d=b.dataset.gd;PRS.grain=d==='c'?null:d;PRS.gnew=true;PRS.gopen=false;keep()});
+  $('#prdb').onclick=()=>{PRS.dbl=!PRS.dbl;PRS.flip=null;keep()};
+  app.querySelectorAll('[data-fl]').forEach(b=>b.onclick=()=>{PRS.flip=prFlip()+b.dataset.fl*(PR.len<=10?.5:1);PRS.flip=prFlip();keep()});
+  app.querySelectorAll('[data-gd]').forEach(b=>b.onclick=()=>{const d=b.dataset.gd;PRS.grain=d==='c'?null:d;PRS.gopen=false;keep()});
   app.querySelectorAll('[data-gs]').forEach(b=>b.onclick=()=>{PR.gr=Math.max(.25,Math.min(1.5,PR.gr+b.dataset.gs*.25));prSave();keep()});
   app.querySelectorAll('[data-re]').forEach(b=>b.onclick=()=>prStart('one',+b.dataset.re));
   app.querySelectorAll('[data-ma]').forEach(b=>b.onclick=()=>{const[i,k,s]=b.dataset.ma.split(','),r=PRS.r[i];r[k]=Math.round(Math.max(-PR_MAX,Math.min(PR_MAX,r[k]+s*.5))*10)/10;const y=scrollY;vRead();window.scrollTo(0,y)});
-  $('#prgo').onclick=()=>prStart('putt');$('#prz').onclick=()=>prStart('zero');
+  // a finished read is cleared first, because grain and double breaker belong to one putt
+  $('#prgo').onclick=()=>{if(!PRS.r)return prStart('putt');Object.assign(PRS,{r:null,man:false,grain:null,gopen:false,dbl:false,flip:null,msg:''});vRead();window.scrollTo(0,0)};$('#prz').onclick=()=>prStart('zero');
   $('#prman').onclick=()=>{PRS.man=!PRS.man;PRS.msg='';if(!PRS.r)PRS.r=[{l:0,u:0},{l:0,u:0}];vRead()};
 }
 
