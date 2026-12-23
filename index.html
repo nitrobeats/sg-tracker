@@ -68,6 +68,21 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .note{font-size:13px;color:var(--mute)}
 </style>
 <main id="app"></main>
+<style>
+.prin{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.prf{background:var(--card);border-radius:16px;padding:12px 8px;display:grid;justify-items:center;gap:4px}.prf label{font-weight:600}.prf small{color:var(--mute);font-size:13px}
+.prf div{display:flex;align-items:center;gap:4px;width:100%}.prf button{flex:none;width:44px;padding:0;font-size:24px;font-weight:400;background:var(--bg)}
+.prf input[type=number]{flex:1;width:0;padding:0;text-align:center;font-size:28px;font-weight:700;background:transparent;appearance:textfield;-moz-appearance:textfield}
+.prf input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+@media(max-width:350px){.prf{padding:12px 4px}.prf div{gap:0}.prf button{width:38px}.prf input[type=number]{font-size:20px}}
+.prv .dtgo{margin:14px 0 6px}#prout .wtres{margin-top:14px}
+.prr{padding:10px 0;border-bottom:1px solid var(--line)}.prh{display:flex;align-items:center;gap:10px}.prh span{display:grid;margin-right:auto}.prh small{color:var(--mute);font-size:14px}
+.prm{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.prms{flex:1;overflow-y:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;padding:20px}
+.prms>small{color:var(--mute);font-size:16px}.prms>b{font-size:30px;line-height:1.1;letter-spacing:-.03em}.prms p{margin:0;max-width:34ch}.prok{color:var(--pos);font-weight:600}
+.prfig{width:170px;height:212px}.prfig text{font-size:11px;fill:var(--mute)}
+.prtr{width:min(280px,80%);height:10px;border-radius:5px;background:var(--card);overflow:hidden}.prtr i{display:block;height:100%;width:0;background:var(--pos)}
+</style>
 
 <style>
 .hbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0}
@@ -643,7 +658,7 @@ $('#home').addEventListener('click',e=>{e.preventDefault();go('rounds')});
 function render(){
   document.querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===S.view));
   document.body.classList.toggle('playing',S.view==='hole'||S.view==='dtplay'||S.view==='plan'||S.view==='ptplay'||S.view==='trace');if(S.view!=='hole')document.body.classList.remove('putting');
-  ({rounds:vRounds,new:vNew,hole:vHole,summary:vSummary,stats:vStats,dt:vDT,dtplay:vDTPlay,plan:vPlan,backup:vBackup,find:vFind,trace:vTrace,wt:vWT,ptplay:vPTPlay}[S.view]||vRounds)();
+  ({rounds:vRounds,new:vNew,hole:vHole,summary:vSummary,stats:vStats,dt:vDT,dtplay:vDTPlay,plan:vPlan,backup:vBackup,find:vFind,trace:vTrace,wt:vWT,ptplay:vPTPlay,read:vRead}[S.view]||vRounds)();
 }
 
 /* ---------- rounds list ---------- */
@@ -653,9 +668,9 @@ function vRounds(){
   const list=rounds.map(r=>{const c=roundCalc(r);const sc=c.played?c.strokes-c.par:null;
     const m=RM.id===r.id;
     return`<div class="rcw"><button class="rcm" data-rm="${esc(r.id)}" aria-label="Round options" aria-expanded="${m}">⋯</button>${m?`<div class="rcmenu">${RM.ask?`<span>Delete this round and all its shots? This can't be undone.</span><div class="row"><button data-rx>Cancel</button><button class="danger" data-rdel="${esc(r.id)}">Delete</button></div>`:`<button class="danger" data-rask>Delete round</button><button data-rx>Cancel</button>`}</div>`:''}<button class="rc" data-r="${esc(r.id)}"><b>${esc(r.course||'Untitled course')}</b><span class="big ${cls(c.tot)}">${c.played?f2(c.tot):'–'}</span><small>${esc(r.date)} · ${c.played}/${r.holes.length} holes${sc!=null?` · ${c.strokes} (${sc>0?'+':''}${sc===0?'E':sc})`:''}</small></button></div>`}).join('');
-  app.innerHTML=`<section class="hero"><div class="wrap"><h1>Strokes gained, shot by shot</h1><p>Drag each shot onto the hole. The distance to the pin updates as you drag, and every shot is scored against an approximate PGA Tour baseline.</p><div class="row" style="margin-top:0"><button class="pri" id="nb">Start a round</button><button id="dtb" class="ghost">Dispersion testing</button><button id="wtb" class="ghost">Wedge test</button><button id="ptb" class="ghost">Putting test</button></div></div></section>
+  app.innerHTML=`<section class="hero"><div class="wrap"><h1>Strokes gained, shot by shot</h1><p>Drag each shot onto the hole. The distance to the pin updates as you drag, and every shot is scored against an approximate PGA Tour baseline.</p><div class="row" style="margin-top:0"><button class="pri" id="nb">Start a round</button><button id="dtb" class="ghost">Dispersion testing</button><button id="wtb" class="ghost">Wedge test</button><button id="ptb" class="ghost">Putting test</button><button id="prb" class="ghost">Putt read</button></div></div></section>
   <div class="wrap"><h2>Your rounds</h2>${rounds.length?`<div class="cards">${list}</div>`:`<p class="note">No rounds yet.</p>`}${rounds.some(r=>r.id==='demo-dunes-72')?'':`<div class="row"><button id="smp">Load demo round (72 at the Dunes)</button></div>`}<button class="rc" id="bkcard" style="margin-top:16px;width:100%"><b>Backup &amp; sync ›</b><small>${bkLine()}</small></button></div>`;
-  $('#bkcard').onclick=()=>go('backup');$('#nb').onclick=()=>go('new');$('#dtb').onclick=()=>{dtTab.t='play';go('dt')};$('#wtb').onclick=()=>{wtTab.t='play';go('wt')};$('#ptb').onclick=()=>{dtTab.t='res';dtTab.r='putt';dtTab.ptLast=null;go('dt')};
+  $('#bkcard').onclick=()=>go('backup');$('#nb').onclick=()=>go('new');$('#dtb').onclick=()=>{dtTab.t='play';go('dt')};$('#wtb').onclick=()=>{wtTab.t='play';go('wt')};$('#prb').onclick=()=>{PRS.msg='';go('read')};$('#ptb').onclick=()=>{dtTab.t='res';dtTab.r='putt';dtTab.ptLast=null;go('dt')};
   if($('#smp'))$('#smp').onclick=()=>{try{const r=JSON.parse($('#demo-round').textContent);r.upd=Date.now();rounds.unshift(r);persist(r);S.rid=r.id;go('summary')}catch(e){}};
   app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{S.rid=b.dataset.r;S.mode='hole';go('hole')});
   app.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{RM.id=RM.id===b.dataset.rm?null:b.dataset.rm;RM.ask=false;vRounds()});
@@ -1782,6 +1797,164 @@ function puttTab(){
 function ptBind(){
   if($('#ptStart'))$('#ptStart').onclick=()=>{if(!myName()){const n=prompt('Your name, so your results are labelled when you send them');if(!n||!n.trim())return;DT.set.name=n.trim();dtSave();dtTab.pl=null}PG={id:uid(),date:today(),holes:[]};dtTab.ptLast=null;ptNewHole();go('ptplay')};
   app.querySelectorAll('[data-pdel]').forEach(b=>b.onclick=()=>{const id=b.dataset.pdel;if(dtTab.del!==id){dtTab.del=id;vDT();return}gone('p',id);PTD.sessions=PTD.sessions.filter(s=>s.id!==id);dtTab.del=null;ptSave();vDT()});
+}
+
+/* ---------- putt read: aim from length, stimp and two level readings ----------
+   Physics: friction slows the ball at 18/stimp ft/s² (a stimpmeter releases it at about 6 ft/s, so 6²/2S), always against
+   its motion; slope pulls it downhill at (5/7)·g·slope (rolling ball). x is feet right of the ball-hole line, y is feet toward the hole.
+   A reading is {l,u} in %: l>0 = left side higher (breaks right), u>0 = uphill to the hole. */
+const PRK='sgtracker.pr.v1';let PR={len:10,stimp:10,off:null};
+try{const x=JSON.parse(localStorage.getItem(PRK)||'null');if(x&&typeof x==='object')PR={...PR,...x}}catch(e){}
+function prSave(){try{localStorage.setItem(PRK,JSON.stringify(PR))}catch(e){saveFail()}}
+const PR_K=5/7*32.174,PR_PAST=1,PR_HOLE=2.125;
+function prSolve(D,S,r1,r2){
+  const af=18/S,big=r=>PR_K*Math.hypot(r.l,r.u)/100>=af*.97;
+  if(big(r1)||big(r2))return{steep:true};
+  // slope at each point: first reading up to 1/3, second from 2/3 on, blended in between
+  const at=y=>{const t=Math.max(0,Math.min(1,y/D*3-1));return[(r1.l+(r2.l-r1.l)*t)/100,(r1.u+(r2.u-r1.u)*t)/100]};
+  const acc=(y,vx,vy)=>{const[l,u]=at(y),v=Math.hypot(vx,vy)||1e-9;return[PR_K*l-af*vx/v,-PR_K*u-af*vy/v]};
+  const step=(s,dt)=>{const a=acc(s[1],s[2],s[3]),mx=s[2]+a[0]*dt/2,my=s[3]+a[1]*dt/2,b=acc(s[1]+s[3]*dt/2,mx,my);
+    return[s[0]+mx*dt,s[1]+my*dt,s[2]+b[0]*dt,s[3]+b[1]*dt]};
+  // where the ball would stop if it rolled over the hole at speed v
+  const past=(v,th)=>{let s=[0,D,v*Math.sin(th),v*Math.cos(th)];
+    for(let i=0;i<8000;i++){const n=step(s,.005);if(n[2]*s[2]+n[3]*s[3]<=0||Math.hypot(n[2],n[3])<.012)break;s=n;if(Math.hypot(s[0],s[1]-D)>PR_PAST*3)break}
+    return Math.hypot(s[0],s[1]-D)};
+  const holeV=th=>{let a=0,b=8;for(let i=0;i<22;i++){const m=(a+b)/2;past(m,th)>PR_PAST?b=m:a=m}return(a+b)/2};
+  // roll the putt backwards from the hole to the ball's distance
+  const back=(th,path)=>{const v=holeV(th);let s=[0,D,v*Math.sin(th),v*Math.cos(th)];if(path)path.push([s[0],s[1]]);
+    for(let i=0;i<8000;i++){const n=step(s,-.01);if(n[3]<=0)return{x:n[2]<0?1e6:-1e6}; // turned round before reaching the ball: far off to one side
+      
+      if(n[1]<=0){const f=s[1]/(s[1]-n[1]),e=s.map((q,j)=>q+(n[j]-q)*f);if(path)path.push([e[0],0]);return{x:e[0],vx:e[2],vy:e[3],vh:v}}
+      s=n;if(path&&i%6===0)path.push([s[0],s[1]])}
+    return{x:s[2]<0?1e6:-1e6}};
+  let a=-1.55,b=1.55;for(let i=0;i<32;i++){const m=(a+b)/2;if(back(m).x>0)a=m;else b=m}
+  const path=[],r=back((a+b)/2,path);if(Math.abs(r.x)>.05)return{steep:true};
+  const v=Math.hypot(r.vx,r.vy);
+  return{aim:12*D*r.vx/r.vy,v,plays:v*v/(2*af)-PR_PAST,path:path.reverse()}}
+const prIn=v=>v>=36?`${Math.floor(Math.round(v)/12)} ft ${Math.round(v)%12} in`:v>=10?`${Math.round(v)} in`:`${+v.toFixed(1)} in`;
+const prFt=v=>{const i=Math.round(v*12);return i%12?`${Math.floor(i/12)} ft ${i%12} in`:`${i/12} ft`};
+// aim is measured to the start line at the hole, + = right of centre
+function prAim(aim){const c=Math.abs(aim),e=c-PR_HOLE,side=aim<0?'left':'right';
+  if(c<.25)return['Center','straight putt'];
+  return e>=0?[prIn(e),`outside the ${side} edge`]:[prIn(-e),`inside the ${side} edge`]}
+
+/* The browser's tilt angles are used, not raw acceleration: they mean the same on iPhone and Android and are finer (0.1° ≈ 0.17%).
+   World-up in phone axes (x = right side of screen, y = top edge, z = out of the screen). Face down with the top edge at the hole,
+   x points to the golfer's LEFT, so up.x > 0 means the left side is higher and up.y > 0 means uphill. */
+function prTilt(beta,gamma){const b=beta*Math.PI/180,g=gamma*Math.PI/180,z=Math.cos(b)*Math.cos(g);
+  return{z,l:-Math.cos(b)*Math.sin(g)/Math.abs(z)*100,u:Math.sin(b)/Math.abs(z)*100}}
+const PRS={r:null,ms:null,man:false,msg:''};
+const PR_HOLD=2000,PR_WOB=.5,PR_MAX=12;
+let prAC=null,prWake=null;
+function prBeep(n){
+  try{const t=prAC.currentTime+.02;for(let i=0;i<n;i++){const o=prAC.createOscillator(),g=prAC.createGain();o.frequency.value=i===n-1&&n>1?1320:990;o.connect(g);g.connect(prAC.destination);
+    g.gain.setValueAtTime(.0001,t+i*.22);g.gain.exponentialRampToValueAtTime(.7,t+i*.22+.02);g.gain.exponentialRampToValueAtTime(.0001,t+i*.22+.18);o.start(t+i*.22);o.stop(t+i*.22+.2)}}catch(e){}
+  try{if(navigator.vibrate)navigator.vibrate(Array.from({length:n*2-1},(_,i)=>i%2?80:140))}catch(e){}}
+async function prLock(){try{if(navigator.wakeLock)prWake=await navigator.wakeLock.request('screen');if(!PRS.ms&&prWake){prWake.release();prWake=null}}catch(e){}}
+function prStop(){const m=PRS.ms;if(!m)return;clearInterval(m.iv);window.removeEventListener('deviceorientation',m.on);PRS.ms=null;try{if(prWake)prWake.release()}catch(e){}prWake=null}
+// kind: 'putt' (both readings), 'one' (retake reading i), 'zero' (level check)
+async function prStart(kind,i){
+  prStop();PRS.msg='';
+  try{prAC=prAC||new (window.AudioContext||window.webkitAudioContext)();prAC.resume()}catch(e){}
+  try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission&&await DeviceOrientationEvent.requestPermission()!=='granted')throw 0}
+  catch(e){PRS.msg='Motion access is off, so the level can\'t run. On iPhone, close and reopen the app, tap Measure slope and choose Allow. On Android, allow motion sensors in the browser\'s site settings. You can also enter the slopes by hand.';return vRead()}
+  if(S.view!=='read')return;
+  const m=PRS.ms={kind,i:i||0,got:[],raw:null,buf:[],armed:true,t0:Date.now(),last:Date.now()};
+  m.on=e=>{if(e.beta!=null&&e.gamma!=null)m.raw={...prTilt(e.beta,e.gamma),a:e.alpha}};
+  window.addEventListener('deviceorientation',m.on);
+  // a phone lying still may send no new events, so steadiness is timed on a clock using the latest angle
+  m.iv=setInterval(prTick,100);prLock();vRead()}
+function prTick(){
+  const m=PRS.ms;if(!m)return;if(S.view!=='read')return prStop();
+  const now=Date.now(),gap=now-m.last;m.last=now;
+  if(document.hidden||gap>700){m.buf=[];if(!prWake||prWake.released)prLock();return}
+  if(!m.raw){if(now-m.t0>3000){prStop();PRS.msg='This device isn\'t sending level readings. Enter the slopes by hand instead.';PRS.man=true;PRS.r=PRS.r||[{l:0,u:0},{l:0,u:0}];vRead()}return}
+  const q=m.raw,down=q.z<-.9;
+  if(!m.armed){if(q.z>0){m.armed=true;m.buf=[]}return prPaint(0)}
+  if(!down||Math.hypot(q.l,q.u)>PR_MAX+5){m.buf=[];return prPaint(0)}
+  m.buf.push({t:now,l:q.l,u:q.u,a:q.a});
+  // drop everything up to the last sample that disagrees with the current one or stretches the spread too far
+  let lo=[q.l,q.u],hi=[q.l,q.u],k=m.buf.length-1;
+  for(;k>=0;k--){const s=m.buf[k];lo=[Math.min(lo[0],s.l),Math.min(lo[1],s.u)];hi=[Math.max(hi[0],s.l),Math.max(hi[1],s.u)];if(hi[0]-lo[0]>PR_WOB||hi[1]-lo[1]>PR_WOB)break}
+  m.buf=m.buf.slice(k+1);
+  const held=now-m.buf[0].t;
+  if(held<PR_HOLD)return prPaint(held/PR_HOLD);
+  const w=m.buf.filter(s=>now-s.t<=1000),rd={l:avg(w.map(s=>s.l)),u:avg(w.map(s=>s.u)),a:q.a};
+  m.buf=[];prGot(rd)}
+function prGot(rd){
+  const m=PRS.ms;m.got.push(rd);
+  if(m.kind==='zero'){
+    if(m.got.length<2){m.armed=false;prBeep(1);return vRead()}
+    const[a,b]=m.got,turn=a.a!=null&&b.a!=null?Math.abs(((b.a-a.a)%360+540)%360-180):180,o={l:(a.l+b.l)/2,u:(a.u+b.u)/2};
+    prBeep(2);prStop();
+    if(turn<150)PRS.msg='The phone wasn\'t turned end for end between readings, so nothing was changed. Try the level check again.';
+    else if(Math.hypot(o.l,o.u)>4)PRS.msg='Those two readings don\'t match up, so nothing was changed. Use the same spot both times.';
+    else{PR.off={l:o.l,u:o.u,date:today()};prSave();PRS.msg=`Level zeroed. Your phone was reading ${Math.hypot(o.l,o.u).toFixed(1)}% off, and that is now taken out.`}
+    return vRead()}
+  const o=PR.off||{l:0,u:0},v={l:Math.round((rd.l-o.l)*10)/10,u:Math.round((rd.u-o.u)*10)/10};
+  if(m.kind==='one'){PRS.r[m.i]=v;prBeep(2);prStop();return vRead()}
+  m.res=(m.res||[]).concat(v);
+  if(m.res.length<2){m.armed=false;m.i=1;prBeep(1);return vRead()}
+  PRS.r=m.res;PRS.man=false;prBeep(2);prStop();vRead();window.scrollTo(0,0)}
+function prPaint(f){
+  const m=PRS.ms,b=$('#prbar'),t=$('#prst');if(!b||!m)return;b.style.width=Math.round(f*100)+'%';
+  const x=!m.armed?'Locked. Pick the phone up.':f>0?'Hold still…':m.raw&&m.raw.z<-.9&&Math.hypot(m.raw.l,m.raw.u)>PR_MAX+5?'Too steep to be a green':'Waiting for the phone to lie face down';
+  if(t.textContent!==x)t.textContent=x}
+const prSide=r=>Math.abs(r.l)<.05?'No side slope':`${Math.abs(r.l).toFixed(1)}% ${r.l>0?'left':'right'} side high`;
+const prUp=r=>Math.abs(r.u)<.05?'flat to the hole':`${Math.abs(r.u).toFixed(1)}% ${r.u>0?'uphill':'downhill'}`;
+function prSpot(i){ // where the phone goes, seen from above
+  const Y=[92,48][i];
+  return`<svg viewBox="0 0 120 150" class="prfig" role="img" aria-label="Phone face down on the putt line, ${i?'two thirds':'one third'} of the way from the ball, top edge toward the hole">
+  <path d="M60 130V20" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="3 4"/><circle cx="60" cy="14" r="8" fill="var(--ink)"/><circle cx="60" cy="136" r="6" fill="#fff" stroke="var(--ink)" stroke-width="1.5"/>
+  <rect x="46" y="${Y-22}" width="28" height="48" rx="6" fill="var(--deep)"/><path d="M60 ${Y+14}V${Y-10}m-7 8l7-8 7 8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="84" y="18">Hole</text><text x="84" y="140">Ball</text><text x="84" y="${Y+6}">Top edge</text></svg>`}
+function prPic(z,D){
+  const xs=z.path.map(p=>p[0]).concat(z.aim/12),sx=Math.max(...xs.map(Math.abs),.35),X=x=>150+x/sx*95,Y=y=>206-y/D*170,a=X(z.aim/12);
+  return`<svg viewBox="0 0 300 224" class="fig" role="img" aria-label="Start line and roll of the putt, sideways distance stretched">
+  <path d="M150 206L${a.toFixed(1)} 36" stroke="var(--deep)" stroke-width="2" stroke-dasharray="5 5" fill="none"/>
+  <path d="M${z.path.map(p=>X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('L')}" stroke="var(--ink)" stroke-width="2.5" fill="none"/>
+  <circle cx="150" cy="36" r="9" fill="var(--ink)"/><circle cx="${a.toFixed(1)}" cy="36" r="5" fill="var(--deep)"/>
+  <circle cx="150" cy="206" r="7" fill="#fff" stroke="var(--ink)" stroke-width="1.5"/></svg>`}
+function prResult(){
+  const[r1,r2]=PRS.r,z=prSolve(PR.len,PR.stimp,r1,r2);
+  if(z.steep)return`<div class="card wtres"><b style="font-size:26px">Too steep to read</b><span>On a ${PR.stimp} stimp a ball won't settle 1 ft past the hole on this slope. Check the readings, or just play for a soft two-putt.</span></div>`;
+  const[a,b]=prAim(z.aim),wb=d=>prSolve(PR.len,PR.stimp,{l:r1.l+d,u:r1.u},{l:r2.l+d,u:r2.u}),p=wb(.25),q=wb(-.25),sw=p.steep||q.steep?null:Math.abs(p.aim-q.aim)/2,pl=z.plays;
+  return`<div class="card wtres"><small>Aim</small><b>${a}</b><span>${b}</span></div>
+  <div class="figw">${prPic(z,PR.len)}</div>
+  ${tiles([['From hole center',Math.abs(z.aim)<.25?'0 in':prIn(Math.abs(z.aim))+(z.aim<0?' left':' right')],['Hit it like a flat',pl<1?'tap':Math.round(pl)+' ft']])}
+  <p class="note">Speed to finish 1 ft past the hole.${sw?` If the level is off by 0.25%, the aim moves about ${prIn(sw)}.`:''} The picture is stretched sideways.</p>`}
+function vRead(){
+  const m=PRS.ms;
+  if(m){
+    const zero=m.kind==='zero',n=m.got.length,i=m.i,again=!m.armed;
+    app.innerHTML=`<div class="play"><div class="prms"><small>${zero?`Level check · ${n+1} of 2`:m.kind==='one'?`Reading ${i+1} again`:`Reading ${i+1} of 2`}</small>
+    <b>${zero?(n?'Same spot, turned end for end':'Any firm, flat spot'):prFt(PR.len*(i+1)/3)+' from the ball'}</b>
+    ${zero?'':prSpot(i)}
+    <p>${zero?(n?'Put the phone face down in exactly the same place, with the top edge pointing the opposite way.':'Lay the phone face down and let go.'):'Lay the phone face down on your putt line, top edge pointing at the hole, and let go.'}</p>
+    ${again&&m.res?`<p class="prok">Reading 1 locked: ${prSide(m.res[0])}, ${prUp(m.res[0])}</p>`:''}
+    <div class="prtr"><i id="prbar"></i></div><span id="prst" role="status"></span>
+    <p class="note">It locks after 2 seconds still. ${zero||m.kind==='one'?'':'One beep for the first reading, two when the read is ready.'}</p></div>
+    <div class="bar"><div class="br2"><button id="prx">Cancel</button></div></div></div>`;
+    $('#prx').onclick=()=>{prStop();vRead()};prPaint(0);return}
+  const st=(k,lab,v,un)=>`<div class="prf"><label for="pr${k}">${lab}</label><div><button data-pd="${k}" data-s="-1" aria-label="Less ${lab.toLowerCase()}">−</button><input type="number" inputmode="decimal" id="pr${k}" value="${v}"><button data-pd="${k}" data-s="1" aria-label="More ${lab.toLowerCase()}">+</button></div><small>${un}</small></div>`;
+  const rd=(r,i)=>`<div class="prr"><div class="prh"><span><b>${prFt(PR.len*(i+1)/3)} from the ball</b><small>${prSide(r)}, ${prUp(r)}</small></span>${PRS.man?'':`<button data-re="${i}">Retake</button>`}</div>
+    ${PRS.man?`<div class="prm"><button data-ma="${i},l,1">Left higher</button><button data-ma="${i},l,-1">Right higher</button><button data-ma="${i},u,1">More uphill</button><button data-ma="${i},u,-1">More downhill</button></div>`:''}</div>`;
+  app.innerHTML=`<div class="wrap prv"><h2>Putt read</h2>
+  ${PRS.msg?`<p class="hnote" role="status">${esc(PRS.msg)}</p>`:''}
+  <div class="prin">${st('len','Length',PR.len,'feet')}${st('stimp','Stimp',PR.stimp,'green speed')}</div>
+  <div id="prout">${PRS.r?prResult():''}</div>
+  <button class="pri dtgo" id="prgo">${PRS.r?'Measure a new putt':'Measure slope'}</button>
+  ${PRS.r?`<h3>Slope readings</h3><div id="prrs">${PRS.r.map(rd).join('')}</div>`:`<p class="note">You'll take two readings with the phone face down on your line, at 1/3 and 2/3 of the way from the ball. Keep the sound on to hear each one lock.</p>`}
+  <div class="row"><button id="prman">${PRS.man?'Done adjusting':PRS.r?'Adjust by hand':'Enter slopes by hand'}</button><button id="prz">Zero the level</button></div>
+  <p class="note">${PR.off?`Level zeroed ${esc(PR.off.date)}. Do it again if you change your case or screen protector.`:'Zero the level once before you trust it. Phones are often a little off, and 0.5% matters.'}</p>
+  <p class="note">The aim is calculated from friction, slope and gravity. It hasn't been checked on a real green yet, and it leaves out grain and the first skid of the ball.</p></div>`;
+  const set=(k,v)=>{const[a,b]=k==='len'?[2,99]:[5,16];if(!(v>0))v=PR[k];PR[k]=Math.round(Math.max(a,Math.min(b,v))*10)/10;prSave();const y=scrollY;vRead();window.scrollTo(0,y)};
+  ['len','stimp'].forEach(k=>{$('#pr'+k).onchange=e=>set(k,+e.target.value);$('#pr'+k).onfocus=e=>e.target.select()});
+  app.querySelectorAll('[data-pd]').forEach(b=>b.onclick=()=>{const k=b.dataset.pd;set(k,PR[k]+b.dataset.s*(k==='len'?1:.5))});
+  app.querySelectorAll('[data-re]').forEach(b=>b.onclick=()=>prStart('one',+b.dataset.re));
+  app.querySelectorAll('[data-ma]').forEach(b=>b.onclick=()=>{const[i,k,s]=b.dataset.ma.split(','),r=PRS.r[i];r[k]=Math.round(Math.max(-PR_MAX,Math.min(PR_MAX,r[k]+s*.5))*10)/10;const y=scrollY;vRead();window.scrollTo(0,y)});
+  $('#prgo').onclick=()=>prStart('putt');$('#prz').onclick=()=>prStart('zero');
+  $('#prman').onclick=()=>{PRS.man=!PRS.man;PRS.msg='';if(!PRS.r)PRS.r=[{l:0,u:0},{l:0,u:0}];vRead()};
 }
 
 /* ---------- wedge analysis (shared) ---------- */
