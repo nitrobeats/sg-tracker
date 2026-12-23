@@ -81,6 +81,7 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .prms{flex:1;overflow-y:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;text-align:center;gap:10px;padding:20px}
 .prms>small{color:var(--mute);font-size:16px}.prms>b{font-size:30px;line-height:1.1;letter-spacing:-.03em}.prms p{margin:0;max-width:34ch}.prok{color:var(--pos);font-weight:600}
 .prfig{width:240px;height:212px}.prfig text{font-size:11px;fill:var(--mute)}
+.prpic{background:var(--card)}.prcap{text-align:center;color:var(--mute);font-size:15px;margin:0 0 12px}
 .prtr{width:min(280px,80%);height:10px;border-radius:5px;background:var(--card);overflow:hidden}.prtr i{display:block;height:100%;width:0;background:var(--pos)}
 </style>
 
@@ -1823,21 +1824,22 @@ function prSolve(D,S,r1,r2){
     return Math.hypot(s[0],s[1]-D)};
   const holeV=th=>{let a=0,b=8;for(let i=0;i<22;i++){const m=(a+b)/2;past(m,th)>PR_PAST?b=m:a=m}return(a+b)/2};
   // roll the putt backwards from the hole to the ball's distance
-  const back=(th,path)=>{const v=holeV(th);let s=[0,D,v*Math.sin(th),v*Math.cos(th)];if(path)path.push([s[0],s[1]]);
+  const back=th=>{const v=holeV(th);let s=[0,D,v*Math.sin(th),v*Math.cos(th)];
     for(let i=0;i<8000;i++){const n=step(s,-.01);if(n[3]<=0)return{x:n[2]<0?1e6:-1e6}; // turned round before reaching the ball: far off to one side
       
-      if(n[1]<=0){const f=s[1]/(s[1]-n[1]),e=s.map((q,j)=>q+(n[j]-q)*f);if(path)path.push([e[0],0]);return{x:e[0],vx:e[2],vy:e[3],vh:v}}
-      s=n;if(path&&i%6===0)path.push([s[0],s[1]])}
+      if(n[1]<=0){const f=s[1]/(s[1]-n[1]),e=s.map((q,j)=>q+(n[j]-q)*f);return{x:e[0],vx:e[2],vy:e[3],vh:v}}
+      s=n}
     return{x:s[2]<0?1e6:-1e6}};
   let a=-1.55,b=1.55;for(let i=0;i<32;i++){const m=(a+b)/2;if(back(m).x>0)a=m;else b=m}
-  const path=[],r=back((a+b)/2,path);if(Math.abs(r.x)>.05)return{steep:true};
+  const r=back((a+b)/2);if(Math.abs(r.x)>.05)return{steep:true};
   const v=Math.hypot(r.vx,r.vy);
-  return{aim:12*D*r.vx/r.vy,v,plays:v*v/(2*af)-PR_PAST,path:path.reverse()}}
+  return{aim:12*D*r.vx/r.vy,v,plays:v*v/(2*af)-PR_PAST}}
 const prIn=v=>v>=36?`${Math.floor(Math.round(v)/12)} ft ${Math.round(v)%12} in`:v>=10?`${Math.round(v)} in`:`${+v.toFixed(1)} in`;
 const prFt=v=>{const i=Math.round(v*12);return i%12?`${Math.floor(i/12)} ft ${i%12} in`:`${i/12} ft`};
 // aim is measured to the start line at the hole, + = right of centre
 function prAim(aim){const c=Math.abs(aim),e=c-PR_HOLE,side=aim<0?'left':'right';
   if(c<.25)return['Center','straight putt'];
+  if(Math.abs(e)<.05)return[side==='left'?'Left edge':'Right edge','of the hole'];
   return e>=0?[prIn(e),`outside the ${side} edge`]:[prIn(-e),`inside the ${side} edge`]}
 
 /* The browser's tilt angles are used, not raw acceleration: they mean the same on iPhone and Android and are finer (0.1° ≈ 0.17%).
@@ -1926,21 +1928,29 @@ function prSpot(i){ // where the phone goes, seen from above (we see its back, s
   <rect x="55" y="${Y-15}" width="60" height="30" rx="6" fill="var(--deep)"/><circle cx="64" cy="${Y-6}" r="4" fill="#fff"/><text x="50" y="${Y+4}" text-anchor="end">Top</text>
   <path d="M57 ${Y+15}H113" stroke="var(--pos)" stroke-width="4" stroke-linecap="round"/><text x="120" y="${Y+19}">Right side</text>
   <text x="100" y="18">Hole</text><text x="100" y="140">You</text></svg>`}
+// the spot to putt to as if the green were flat, in feet from the hole: x right, y past
+function prDot(z,D){const t=Math.atan(z.aim/12/D),p=Math.max(0,z.plays);return[p*Math.sin(t),p*Math.cos(t)-D]}
+// seen from above, one true scale both ways: 4.25 in hole, 1.68 in ball. The whole picture zooms to fit the hole and the dot
 function prPic(z,D){
-  const xs=z.path.map(p=>p[0]).concat(z.aim/12),sx=Math.max(...xs.map(Math.abs),.35),X=x=>150+x/sx*95,Y=y=>206-y/D*170,a=X(z.aim/12);
-  return`<svg viewBox="0 0 300 224" class="fig" role="img" aria-label="Start line and roll of the putt, sideways distance stretched">
-  <path d="M150 206L${a.toFixed(1)} 36" stroke="var(--deep)" stroke-width="2" stroke-dasharray="5 5" fill="none"/>
-  <path d="M${z.path.map(p=>X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('L')}" stroke="var(--ink)" stroke-width="2.5" fill="none"/>
-  <circle cx="150" cy="36" r="9" fill="var(--ink)"/><circle cx="${a.toFixed(1)}" cy="36" r="5" fill="var(--deep)"/>
-  <circle cx="150" cy="206" r="7" fill="#fff" stroke="var(--ink)" stroke-width="1.5"/></svg>`}
+  const[dx,dy]=prDot(z,D),W=300,sx=Math.abs(dx),sy=Math.abs(dy),k=Math.min(200,(W-90)/Math.max(sx,.01),165/Math.max(sy,.01)),H=Math.round(Math.max(170,sy*k+90));
+  const X=x=>W/2+(x-dx/2)*k,Y=y=>H/2-(y-dy/2)*k,f=v=>v.toFixed(1),t=z.aim/12/D,yb=Math.max(-D,dy/2-H/2/k-.1),yt=dy/2+H/2/k+.1,br=Math.max(5,.07*k);
+  return`<svg viewBox="0 0 ${W} ${H}" class="fig prpic" role="img" aria-label="Hole and target dot from above, to scale">
+  <circle cx="${f(X(0))}" cy="${f(Y(0))}" r="${f(Math.max(2.5,PR_HOLE/12*k))}" fill="#1d1d1f" stroke="#fff" stroke-width="1.5"/>
+  <path d="M${f(X((yb+D)*t))} ${f(Y(yb))}L${f(X((yt+D)*t))} ${f(Y(yt))}" stroke="var(--deep)" stroke-width="2" stroke-dasharray="1 7" stroke-linecap="round" fill="none"/>
+  ${Y(-D)<H+br?`<circle cx="${f(X(0))}" cy="${f(Y(-D))}" r="${f(br)}" fill="#fff" stroke="#1d1d1f"/>`:''}
+  <circle cx="${f(X(dx))}" cy="${f(Y(dy))}" r="${f(br)}" fill="var(--deep)" stroke="#fff" stroke-width="1.5"/></svg>`}
+function prDotText(z,D){const[x,y]=prDot(z,D).map(v=>v*12),a=[];
+  if(Math.abs(x)>=.5)a.push(`${prIn(Math.abs(x))} ${x<0?'left':'right'}${Math.abs(y)<.5?' of':''}`);if(Math.abs(y)>=.5)a.push(`${prIn(Math.abs(y))} ${y>0?'past':'short of'}`);
+  return a.length?a.join(' and ')+' the hole':'right on the hole'}
 function prResult(){
   const[r1,r2]=PRS.r,z=prSolve(PR.len,PR.stimp,r1,r2);
   if(z.steep)return`<div class="card wtres"><b style="font-size:26px">Too steep to read</b><span>On a ${PR.stimp} stimp a ball won't settle 1 ft past the hole on this slope. Check the readings, or just play for a soft two-putt.</span></div>`;
   const[a,b]=prAim(z.aim),wb=d=>prSolve(PR.len,PR.stimp,{l:r1.l+d,u:r1.u},{l:r2.l+d,u:r2.u}),p=wb(.25),q=wb(-.25),sw=p.steep||q.steep?null:Math.abs(p.aim-q.aim)/2,pl=z.plays;
   return`<div class="card wtres"><small>Aim</small><b>${a}</b><span>${b}</span></div>
   <div class="figw">${prPic(z,PR.len)}</div>
+  <p class="prcap">Putt to the dot as if the green were flat.<br>It's ${prDotText(z,PR.len)}.</p>
   ${tiles([['From hole center',Math.abs(z.aim)<.25?'0 in':prIn(Math.abs(z.aim))+(z.aim<0?' left':' right')],['Hit it like a flat',pl<1?'tap':Math.round(pl)+' ft']])}
-  <p class="note">Speed to finish 1 ft past the hole.${sw?` If the level is off by 0.25%, the aim moves about ${prIn(sw)}.`:''} The picture is stretched sideways.</p>`}
+  <p class="note">Speed to finish 1 ft past the hole.${sw?` If the level is off by 0.25%, the aim moves about ${prIn(sw)}.`:''} The picture is to scale.</p>`}
 function vRead(){
   const m=PRS.ms;
   if(m){
