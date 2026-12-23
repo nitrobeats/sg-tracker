@@ -78,9 +78,9 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .prv .dtgo{margin:14px 0 6px}#prout .wtres{margin-top:14px}
 .prr{padding:10px 0;border-bottom:1px solid var(--line)}.prh{display:flex;align-items:center;gap:10px}.prh span{display:grid;margin-right:auto}.prh small{color:var(--mute);font-size:14px}
 .prm{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
-.prms{flex:1;overflow-y:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;padding:20px}
+.prms{flex:1;overflow-y:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;text-align:center;gap:10px;padding:20px}
 .prms>small{color:var(--mute);font-size:16px}.prms>b{font-size:30px;line-height:1.1;letter-spacing:-.03em}.prms p{margin:0;max-width:34ch}.prok{color:var(--pos);font-weight:600}
-.prfig{width:170px;height:212px}.prfig text{font-size:11px;fill:var(--mute)}
+.prfig{width:240px;height:212px}.prfig text{font-size:11px;fill:var(--mute)}
 .prtr{width:min(280px,80%);height:10px;border-radius:5px;background:var(--card);overflow:hidden}.prtr i{display:block;height:100%;width:0;background:var(--pos)}
 </style>
 
@@ -1804,7 +1804,9 @@ function ptBind(){
    its motion; slope pulls it downhill at (5/7)·g·slope (rolling ball). x is feet right of the ball-hole line, y is feet toward the hole.
    A reading is {l,u} in %: l>0 = left side higher (breaks right), u>0 = uphill to the hole. */
 const PRK='sgtracker.pr.v1';let PR={len:10,stimp:10,off:null};
-try{const x=JSON.parse(localStorage.getItem(PRK)||'null');if(x&&typeof x==='object')PR={...PR,...x}}catch(e){}
+try{const x=JSON.parse(localStorage.getItem(PRK)||'null');if(x&&typeof x==='object')PR={...PR,...x};
+  // a zero saved when the phone pointed at the hole: turn it to the sideways position
+  if(PR.off&&!PR.off.side)PR.off={l:PR.off.u,u:-PR.off.l,date:PR.off.date,side:1}}catch(e){}
 function prSave(){try{localStorage.setItem(PRK,JSON.stringify(PR))}catch(e){saveFail()}}
 const PR_K=5/7*32.174,PR_PAST=1,PR_HOLE=2.125;
 function prSolve(D,S,r1,r2){
@@ -1839,26 +1841,41 @@ function prAim(aim){const c=Math.abs(aim),e=c-PR_HOLE,side=aim<0?'left':'right';
   return e>=0?[prIn(e),`outside the ${side} edge`]:[prIn(-e),`inside the ${side} edge`]}
 
 /* The browser's tilt angles are used, not raw acceleration: they mean the same on iPhone and Android and are finer (0.1° ≈ 0.17%).
-   World-up in phone axes (x = right side of screen, y = top edge, z = out of the screen). Face down with the top edge at the hole,
-   x points to the golfer's LEFT, so up.x > 0 means the left side is higher and up.y > 0 means uphill. */
+   World-up in phone axes (x = right side of screen, y = top edge, z = out of the screen). The phone lies face down
+   across the line with its right edge toward the golfer: the left edge (-x) points at the hole and the top edge (+y) to the golfer's LEFT.
+   So up.y > 0 means the left side is higher and up.x < 0 means uphill. */
 function prTilt(beta,gamma){const b=beta*Math.PI/180,g=gamma*Math.PI/180,z=Math.cos(b)*Math.cos(g);
-  return{z,l:-Math.cos(b)*Math.sin(g)/Math.abs(z)*100,u:Math.sin(b)/Math.abs(z)*100}}
+  return{z,l:Math.sin(b)/Math.abs(z)*100,u:Math.cos(b)*Math.sin(g)/Math.abs(z)*100}}
 const PRS={r:null,ms:null,man:false,msg:''};
 const PR_HOLD=2000,PR_WOB=.5,PR_MAX=12;
 let prAC=null,prWake=null;
-function prBeep(n){
-  try{const t=prAC.currentTime+.02;for(let i=0;i<n;i++){const o=prAC.createOscillator(),g=prAC.createGain();o.frequency.value=i===n-1&&n>1?1320:990;o.connect(g);g.connect(prAC.destination);
-    g.gain.setValueAtTime(.0001,t+i*.22);g.gain.exponentialRampToValueAtTime(.7,t+i*.22+.02);g.gain.exponentialRampToValueAtTime(.0001,t+i*.22+.18);o.start(t+i*.22);o.stop(t+i*.22+.2)}}catch(e){}
-  try{if(navigator.vibrate)navigator.vibrate(Array.from({length:n*2-1},(_,i)=>i%2?80:140))}catch(e){}}
+let prHum=null,prQuiet=0;
+// iPhone: "playback" keeps the ding audible with the ringer on silent. It is only claimed while measuring
+function prSess(t){try{if(navigator.audioSession)navigator.audioSession.type=t}catch(e){}}
+function prSoundOn(){
+  clearTimeout(prQuiet);prSess('playback');
+  try{prAC=prAC||new (window.AudioContext||window.webkitAudioContext)();prAC.resume();
+    // a silent tone keeps the sound channel open, so the ding isn't late or lost after a long wait
+    if(!prHum){prHum=prAC.createOscillator();const g=prAC.createGain();g.gain.value=0;prHum.connect(g);g.connect(prAC.destination);prHum.start()}}catch(e){}}
+function prSoundOff(){clearTimeout(prQuiet);prQuiet=setTimeout(()=>{try{if(prHum)prHum.stop()}catch(e){}prHum=null;prSess('auto');try{if(prAC)prAC.suspend()}catch(e){}},2500)}
+// a bell: high partials that a small speaker plays loudest, sharp start, long ring
+function prBell(ac,t,f){
+  const out=ac.createDynamicsCompressor(),top=ac.createGain();out.threshold.value=-12;out.ratio.value=8;out.attack.value=.001;top.gain.value=.75;out.connect(top);top.connect(ac.destination);
+  for(const[m,a,d]of[[1,.8,1.3],[2,.45,.8],[2.76,.3,.45]]){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f*m;o.connect(g);g.connect(out);
+    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(a,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.start(t);o.stop(t+d+.02)}}
+function prDing(n){
+  try{prAC.resume();const t=prAC.currentTime+.03;for(let i=0;i<n;i++)prBell(prAC,t+i*.35,i?1568:1175)}catch(e){}
+  // Android buzzes. iPhone gives web apps no vibration without a tap, so there the ding is the signal
+  try{if(navigator.vibrate)navigator.vibrate(n>1?[250,120,250]:[350])}catch(e){}}
 async function prLock(){try{if(navigator.wakeLock)prWake=await navigator.wakeLock.request('screen');if(!PRS.ms&&prWake){prWake.release();prWake=null}}catch(e){}}
-function prStop(){const m=PRS.ms;if(!m)return;clearInterval(m.iv);window.removeEventListener('deviceorientation',m.on);PRS.ms=null;try{if(prWake)prWake.release()}catch(e){}prWake=null}
+function prStop(){const m=PRS.ms;if(!m)return;prSoundOff();clearInterval(m.iv);window.removeEventListener('deviceorientation',m.on);PRS.ms=null;try{if(prWake)prWake.release()}catch(e){}prWake=null}
 // kind: 'putt' (both readings), 'one' (retake reading i), 'zero' (level check)
 async function prStart(kind,i){
   prStop();PRS.msg='';
-  try{prAC=prAC||new (window.AudioContext||window.webkitAudioContext)();prAC.resume()}catch(e){}
+  prSoundOn();
   try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission&&await DeviceOrientationEvent.requestPermission()!=='granted')throw 0}
-  catch(e){PRS.msg='Motion access is off, so the level can\'t run. On iPhone, close and reopen the app, tap Measure slope and choose Allow. On Android, allow motion sensors in the browser\'s site settings. You can also enter the slopes by hand.';return vRead()}
-  if(S.view!=='read')return;
+  catch(e){prSoundOff();PRS.msg='Motion access is off, so the level can\'t run. On iPhone, close and reopen the app, tap Measure slope and choose Allow. On Android, allow motion sensors in the browser\'s site settings. You can also enter the slopes by hand.';return vRead()}
+  if(S.view!=='read')return prSoundOff();
   const m=PRS.ms={kind,i:i||0,got:[],raw:null,buf:[],armed:true,t0:Date.now(),last:Date.now()};
   m.on=e=>{if(e.beta!=null&&e.gamma!=null)m.raw={...prTilt(e.beta,e.gamma),a:e.alpha}};
   window.addEventListener('deviceorientation',m.on);
@@ -1884,30 +1901,31 @@ function prTick(){
 function prGot(rd){
   const m=PRS.ms;m.got.push(rd);
   if(m.kind==='zero'){
-    if(m.got.length<2){m.armed=false;prBeep(1);return vRead()}
+    if(m.got.length<2){m.armed=false;prDing(1);return vRead()}
     const[a,b]=m.got,turn=a.a!=null&&b.a!=null?Math.abs(((b.a-a.a)%360+540)%360-180):180,o={l:(a.l+b.l)/2,u:(a.u+b.u)/2};
-    prBeep(2);prStop();
+    prDing(2);prStop();
     if(turn<150)PRS.msg='The phone wasn\'t turned end for end between readings, so nothing was changed. Try the level check again.';
     else if(Math.hypot(o.l,o.u)>4)PRS.msg='Those two readings don\'t match up, so nothing was changed. Use the same spot both times.';
-    else{PR.off={l:o.l,u:o.u,date:today()};prSave();PRS.msg=`Level zeroed. Your phone was reading ${Math.hypot(o.l,o.u).toFixed(1)}% off, and that is now taken out.`}
+    else{PR.off={l:o.l,u:o.u,date:today(),side:1};prSave();PRS.msg=`Level zeroed. Your phone was reading ${Math.hypot(o.l,o.u).toFixed(1)}% off, and that is now taken out.`}
     return vRead()}
   const o=PR.off||{l:0,u:0},v={l:Math.round((rd.l-o.l)*10)/10,u:Math.round((rd.u-o.u)*10)/10};
-  if(m.kind==='one'){PRS.r[m.i]=v;prBeep(2);prStop();return vRead()}
+  if(m.kind==='one'){PRS.r[m.i]=v;prDing(2);prStop();return vRead()}
   m.res=(m.res||[]).concat(v);
-  if(m.res.length<2){m.armed=false;m.i=1;prBeep(1);return vRead()}
-  PRS.r=m.res;PRS.man=false;prBeep(2);prStop();vRead();window.scrollTo(0,0)}
+  if(m.res.length<2){m.armed=false;m.i=1;prDing(1);return vRead()}
+  PRS.r=m.res;PRS.man=false;prDing(2);prStop();vRead();window.scrollTo(0,0)}
 function prPaint(f){
   const m=PRS.ms,b=$('#prbar'),t=$('#prst');if(!b||!m)return;b.style.width=Math.round(f*100)+'%';
   const x=!m.armed?'Locked. Pick the phone up.':f>0?'Hold still…':m.raw&&m.raw.z<-.9&&Math.hypot(m.raw.l,m.raw.u)>PR_MAX+5?'Too steep to be a green':'Waiting for the phone to lie face down';
   if(t.textContent!==x)t.textContent=x}
 const prSide=r=>Math.abs(r.l)<.05?'No side slope':`${Math.abs(r.l).toFixed(1)}% ${r.l>0?'left':'right'} side high`;
 const prUp=r=>Math.abs(r.u)<.05?'flat to the hole':`${Math.abs(r.u).toFixed(1)}% ${r.u>0?'uphill':'downhill'}`;
-function prSpot(i){ // where the phone goes, seen from above
-  const Y=[92,48][i];
-  return`<svg viewBox="0 0 120 150" class="prfig" role="img" aria-label="Phone face down on the putt line, ${i?'two thirds':'one third'} of the way from the ball, top edge toward the hole">
-  <path d="M60 130V20" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="3 4"/><circle cx="60" cy="14" r="8" fill="var(--ink)"/><circle cx="60" cy="136" r="6" fill="#fff" stroke="var(--ink)" stroke-width="1.5"/>
-  <rect x="46" y="${Y-22}" width="28" height="48" rx="6" fill="var(--deep)"/><path d="M60 ${Y+14}V${Y-10}m-7 8l7-8 7 8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="84" y="18">Hole</text><text x="84" y="140">Ball</text><text x="84" y="${Y+6}">Top edge</text></svg>`}
+function prSpot(i){ // where the phone goes, seen from above (we see its back, so its top edge is on the left)
+  const Y=[90,50][i];
+  return`<svg viewBox="-10 0 190 150" class="prfig" role="img" aria-label="Phone face down across the putt line, ${i?'two thirds':'one third'} of the way from the ball, right edge facing you and top edge to your left">
+  <path d="M85 130V20" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="3 4"/><circle cx="85" cy="14" r="8" fill="var(--ink)"/><circle cx="85" cy="136" r="6" fill="#fff" stroke="var(--ink)" stroke-width="1.5"/>
+  <rect x="55" y="${Y-15}" width="60" height="30" rx="6" fill="var(--deep)"/><circle cx="64" cy="${Y-6}" r="4" fill="#fff"/><text x="50" y="${Y+4}" text-anchor="end">Top</text>
+  <path d="M57 ${Y+15}H113" stroke="var(--pos)" stroke-width="4" stroke-linecap="round"/><text x="120" y="${Y+19}">Right side</text>
+  <text x="100" y="18">Hole</text><text x="100" y="140">You</text></svg>`}
 function prPic(z,D){
   const xs=z.path.map(p=>p[0]).concat(z.aim/12),sx=Math.max(...xs.map(Math.abs),.35),X=x=>150+x/sx*95,Y=y=>206-y/D*170,a=X(z.aim/12);
   return`<svg viewBox="0 0 300 224" class="fig" role="img" aria-label="Start line and roll of the putt, sideways distance stretched">
@@ -1930,10 +1948,10 @@ function vRead(){
     app.innerHTML=`<div class="play"><div class="prms"><small>${zero?`Level check · ${n+1} of 2`:m.kind==='one'?`Reading ${i+1} again`:`Reading ${i+1} of 2`}</small>
     <b>${zero?(n?'Same spot, turned end for end':'Any firm, flat spot'):prFt(PR.len*(i+1)/3)+' from the ball'}</b>
     ${zero?'':prSpot(i)}
-    <p>${zero?(n?'Put the phone face down in exactly the same place, with the top edge pointing the opposite way.':'Lay the phone face down and let go.'):'Lay the phone face down on your putt line, top edge pointing at the hole, and let go.'}</p>
+    <p>${zero?(n?'Put the phone face down in exactly the same place, with the top edge pointing the opposite way.':'Lay the phone face down and let go.'):'Lay the phone face down across your putt line, with its right side facing you and its top to your left. Then let go.'}</p>
     ${again&&m.res?`<p class="prok">Reading 1 locked: ${prSide(m.res[0])}, ${prUp(m.res[0])}</p>`:''}
     <div class="prtr"><i id="prbar"></i></div><span id="prst" role="status"></span>
-    <p class="note">It locks after 2 seconds still. ${zero||m.kind==='one'?'':'One beep for the first reading, two when the read is ready.'}</p></div>
+    <p class="note">It locks after 2 seconds still. ${zero||m.kind==='one'?'':'One ding for the first reading, two when the read is ready.'}</p></div>
     <div class="bar"><div class="br2"><button id="prx">Cancel</button></div></div></div>`;
     $('#prx').onclick=()=>{prStop();vRead()};prPaint(0);return}
   const st=(k,lab,v,un)=>`<div class="prf"><label for="pr${k}">${lab}</label><div><button data-pd="${k}" data-s="-1" aria-label="Less ${lab.toLowerCase()}">−</button><input type="number" inputmode="decimal" id="pr${k}" value="${v}"><button data-pd="${k}" data-s="1" aria-label="More ${lab.toLowerCase()}">+</button></div><small>${un}</small></div>`;
@@ -1944,7 +1962,7 @@ function vRead(){
   <div class="prin">${st('len','Length',PR.len,'feet')}${st('stimp','Stimp',PR.stimp,'green speed')}</div>
   <div id="prout">${PRS.r?prResult():''}</div>
   <button class="pri dtgo" id="prgo">${PRS.r?'Measure a new putt':'Measure slope'}</button>
-  ${PRS.r?`<h3>Slope readings</h3><div id="prrs">${PRS.r.map(rd).join('')}</div>`:`<p class="note">You'll take two readings with the phone face down on your line, at 1/3 and 2/3 of the way from the ball. Keep the sound on to hear each one lock.</p>`}
+  ${PRS.r?`<h3>Slope readings</h3><div id="prrs">${PRS.r.map(rd).join('')}</div>`:`<p class="note">You'll take two readings, at 1/3 and 2/3 of the way from the ball. Lay the phone face down across your line, right side facing you. You'll hear a ding when each one locks, so turn the volume up.</p>`}
   <div class="row"><button id="prman">${PRS.man?'Done adjusting':PRS.r?'Adjust by hand':'Enter slopes by hand'}</button><button id="prz">Zero the level</button></div>
   <p class="note">${PR.off?`Level zeroed ${esc(PR.off.date)}. Do it again if you change your case or screen protector.`:'Zero the level once before you trust it. Phones are often a little off, and 0.5% matters.'}</p>
   <p class="note">The aim is calculated from friction, slope and gravity. It hasn't been checked on a real green yet, and it leaves out grain and the first skid of the ball.</p></div>`;
