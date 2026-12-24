@@ -2267,10 +2267,10 @@ function outcome(R,h,st,eSt,x,y,sf){const c=rAt(R,x,y);
   if(c===1){const L=Math.hypot(st.x-x,st.y-y)||1,ux=(st.x-x)/L,uy=(st.y-y)/L;let t=0;while(t<L&&rAt(R,x+ux*t,y+uy*t)===1)t+=1;t=Math.min(L,t+2);return vAt(R,h,x+ux*t,y+uy*t,sf)+1}
   return vAt(R,h,x,y,sf)}
 // ---- roll-out ----
-// rough setting for the round: share of roll a ball keeps in rough or trees
-const ROUGH={sparse:{keep:.75,n:'Sparse'},normal:{keep:.5,n:'Normal'},thick:{keep:.25,n:'Thick'}};
+// rough setting for the round: share of roll a ball keeps in rough or trees, and how much more a shot hit from rough releases
+const ROUGH={sparse:{keep:.75,mul:1,n:'Sparse'},normal:{keep:.5,mul:1.5,n:'Normal'},thick:{keep:.25,mul:2,n:'Thick'}};
 const roughKey=()=>HP.roughOv||(R()&&R().rough)||'normal',rgh=()=>ROUGH[roughKey()]||ROUGH.normal;
-// approach roll in feet by shot length: with normal spin, and with no spin (landing in rough)
+// approach roll in feet by shot length: with normal spin, and with no spin (landing in rough, or hit from rough)
 const baseFt=D=>D<=80?-3:D<=150?-3+(D-80)*8/70:D<=200?5+(D-150)*10/50:15+(D-200)*.2;
 const noSpinFt=D=>D<=80?Math.max(1,6*D/80):D<=150?6+(D-80)*6/70:D<=200?12+(D-150)*8/50:20+(D-200)*.16;
 const fromRough=s=>s&&s.lie==='rough';
@@ -2286,8 +2286,9 @@ const appRange=(s,D)=>{const[a,b]=rollLim(s,D);return[Math.ceil(a)||0,Math.round
 // course firmness for the round: default driver roll (yards), approach release (feet), and roll kept after landing in rough
 const FIRM={soft:{tee:4,app:-8,rf:.5,n:'Soft'},normal:{tee:10,app:0,rf:1,n:'Normal'},firm:{tee:25,app:10,rf:1.5,n:'Firm'}};
 const firmKey=()=>HP.firmOv||(R()&&R().firm)||'normal',fm=()=>FIRM[firmKey()]||FIRM.normal;
-// starting roll: 0 from the rough at any distance, rough or firmness setting (Owen's call), by shot length and firmness from everywhere else
-const appRollDef=(s,D)=>{const[a,b]=rollLim(s,D);return fromRough(s)?0:Math.max(a,Math.min(b,baseFt(D)+fm().app))};
+// starting roll from the rough: Owen's preset of 30 ft at 250 yards (normal rough and firmness), other distances in proportion
+const ROUGH_START=30/42;
+const appRollDef=(s,D)=>{const[a,b]=rollLim(s,D);return Math.max(a,Math.min(b,(fromRough(s)?noSpinFt(D)*rgh().mul*ROUGH_START:baseFt(D))+fm().app))};
 // your own setting is added on top: it can go past the forward limit (the plus button), never past the spin-back limit
 const appRollFt=(s,D)=>Math.max(rollLim(s,D)[0],appRollDef(s,D)+(HP.rollOff||0));
 // tee roll (driver, yards): set on a hole, carries on to later holes, 10 by default; other tee clubs land steeper
@@ -2356,7 +2357,7 @@ const OVK=['windOv','dOv','roughOv','firmOv','rollTOv','rollOff'];
 function withCond(c,fn){const o=OVK.map(k=>HP[k]);OVK.forEach(k=>{HP[k]=c[k]});try{return fn()}finally{OVK.forEach((k,i)=>{HP[k]=o[i]})}}
 function condNow(h,st){const w=windCtx(h,st);return{windOv:w?{mph:w.mph,rel:w.rel}:{mph:0,rel:0},dOv:dOther(h,st),roughOv:roughKey(),firmOv:firmKey(),rollTOv:teeRoll(),rollOff:0}}
 const condKey=c=>c.windOv.mph?[c.windOv.mph,c.windOv.rel.toFixed(1),c.dOv,c.roughOv,c.firmOv,c.rollTOv].join('|'):['-',c.dOv,c.roughOv,c.firmOv,c.rollTOv].join('|');
-const BVER='t5',CEH={};
+const BVER='t6',CEH={};
 // a short fingerprint of the hole's marked areas, so saved shot values survive a reload but not a course edit
 function ceHash(cid){const o=CEH[cid];if(o&&o.v===CEV)return o.h;let t='';try{const c=CE[cid]||{};t=JSON.stringify([c.areas,c.hide,c.retype])}catch(e){}let x=5381;for(let i=0;i<t.length;i++)x=(x*33^t.charCodeAt(i))>>>0;CEH[cid]={v:CEV,h:x.toString(36)};return CEH[cid].h}
 const WARM={};
