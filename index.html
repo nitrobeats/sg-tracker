@@ -757,7 +757,7 @@ function vHole(){
       <div class="row"><button id="rsum" class="pri">Round summary</button><button id="exit">Exit to rounds</button></div>
       ${h.cid?`<div class="row"><button id="edit">Edit course hazards</button><button id="teesv">Save tee box</button>${teeSaved(h)?'<button id="teers">Reset tee box</button>':''}</div>
       <p class="help">Tee box in the wrong place? Drag the tee ball to where it really is, then tap Save tee box. Every future round${h.tee?` from the ${esc((getCard(h.cid)||{tees:[]}).tees.find(t=>t.k===h.tee)?.name||'same')} tees`:''} and Plan will start there.</p>`:''}
-      <p class="help">Drag the target onto the map, or tap Auto lock for the best aim. Then drag the ball to where the shot finished. Hold the ball still over the green to zoom in close. Drop an icon back on the tray to cancel. Tap a ball, target or the flag to zoom in, and tap again to zoom out.</p>
+      <p class="help">Drag the target to where you want the ball to finish, or tap Auto lock for the best one. Then drag the ball to where the shot finished. Hold the ball still over the green to zoom in close. Drop an icon back on the tray to cancel. Tap a ball, target or the flag to zoom in, and tap again to zoom out.</p>
     </div>
   </div>
   <div class="bar" id="bar"></div>
@@ -1745,7 +1745,9 @@ function dtViews(RT,sh,oc){
 // The field's perfect-conditions spread was calibrated so it reproduces the field's real ball striking that day:
 // −2.5 overall, less about 0.46 lost to Sawgrass's harder short game and putting (Data Golf course difficulty), so −2.04.
 // Each part of your bag is a ratio to the field's spread; the curves below are fitted to 32 simulated rounds.
-const TSG={field:{appL:.0429,appD:.0375,wL:3.44,wD:4.33,dL:.0482,dD:.0236,dCarry:290,w3L:.0482},
+// Field spreads count every shot, big misses included, because your measured spread does too. The calibration gave the normal
+// pattern (4.29%, 3.75%, 3.44, 4.33, 4.82%, 2.36%); 4% of shots at 2.5x that widen it by sqrt(1+.04*(2.5^2-1)) = 1.10.
+const TSG={field:{appL:.0472,appD:.0412,wL:3.78,wD:4.76,dL:.0530,dD:.0260,dCarry:290,w3L:.0530},
   n0:10,course:1.15,teeShots:14,appShots:18,
   ott:{TL:[-3.543,2.262],TD:[-0.137,-0.026],dd:0.045,W3:[-0.391,0.314]},
   app:{L:[-5.472,0.919],D:[-2.713,0.138],W:[-0.842,0.398]}};
@@ -1759,7 +1761,7 @@ function trueSGCalc(sh,onCourse){
     add('TL','Driver left/right',lat==null?null:(lat*100).toFixed(1)+'%',(F.dL*100).toFixed(1)+'%',dr.length,lat/F.dL,.6,1.6,x=>q(TSG.ott.TL,x),'ott');
     add('TD','Driver carry control',dd==null?null:(dd*100).toFixed(1)+'%',(F.dD*100).toFixed(1)+'%',dr.length,dd/F.dD,.6,1.6,x=>q(TSG.ott.TD,x),'ott');
     const dl=(c-F.dCarry)*dr.length/(dr.length+TSG.n0);parts.push({k:'dd',label:'Driver carry',you:Math.round(c)+' yds',field:F.dCarry+' yds',n:dr.length,sg:dr.length>=3?TSG.ott.dd*Math.max(-40,Math.min(40,dl)):0,grp:'ott'})}
-  else{parts.push({k:'TL',label:'Driver left/right',you:null,field:'4.5%',n:0,sg:0,grp:'ott'},{k:'dd',label:'Driver carry',you:null,field:'290 yds',n:0,sg:0,grp:'ott'})}
+  else{parts.push({k:'TL',label:'Driver left/right',you:null,field:(F.dL*100).toFixed(1)+'%',n:0,sg:0,grp:'ott'},{k:'dd',label:'Driver carry',you:null,field:'290 yds',n:0,sg:0,grp:'ott'})}
   {const c=w3.length?avg(w3.map(s=>s.dist)):1,lat=w3.length>1?sdv(w3.map(s=>s.right))/c:null;add('W3','3-wood left/right',lat==null?null:(lat*100).toFixed(1)+'%',(F.w3L*100).toFixed(1)+'%',w3.length,lat==null?null:lat/F.w3L,.6,2,x=>q(TSG.ott.W3,x),'ott')}
   // approaches
   {const rL=ap.length>1?sdv(ap.map(s=>s.right/s.target)):null,rD=ap.length>1?sdv(ap.map(s=>s.long/s.target)):null;
@@ -1777,7 +1779,7 @@ function trueSG(sh){
     <div class="seg" id="tsgc"><button data-tc="0" class="${oc?'':'on'}">Range spread</button><button data-tc="1" class="${oc?'on':''}">On-course (+15%)</button></div>
     ${tsgTiles(r)}
     <div class="scroll"><table><thead><tr><th>Part of the bag</th><th>You</th><th>Field</th><th>Shots</th><th>SG / round</th></tr></thead><tbody>${r.parts.map(p=>`<tr><td>${p.label}</td><td>${p.you==null?'<small>not enough</small>':p.you}</td><td>${p.field}</td><td>${p.n}</td><td class="${cls(p.sg)}">${p.n<3?'–':f2(p.sg)}</td></tr>`).join('')}</tbody></table></div>
-    <p class="note">Per shot: ${T.teeShots} tee shots and about ${T.appShots} approaches a round. Spreads are one standard deviation of carry, from perfect range conditions. Small samples are pulled toward the field (half-way at ${T.n0} shots), so the number grows as you test more. On-course widens every spread by 15% for lies, pressure and course conditions.</p>`;
+    <p class="note">Per shot: ${T.teeShots} tee shots and about ${T.appShots} approaches a round. Spreads are one standard deviation of carry, from perfect range conditions, with everyone's big misses counted. Small samples are pulled toward the field (half-way at ${T.n0} shots), so the number grows as you test more. On-course widens every spread by 15% for lies, pressure and course conditions.</p>`;
   return o}
 function dtBindResults(){
   app.querySelectorAll('#ocr [data-or]').forEach(b=>b.onclick=()=>{dtTab.ocr=b.dataset.or;vDT()});
@@ -1797,6 +1799,9 @@ function ocSpread(h,st,aim,cl,ro,tee){const fo={pts:[]};evalAim(tee?FLAT.tee:FLA
 const CALM={windOv:{mph:0,rel:0},dOv:0,roughOv:'normal',firmOv:'normal',rollTOv:0,rollOff:0};
 // where shot i finished; for a penalty, where it went in rather than where it was dropped
 function ocEnd(h,i){const s=h.shots[i],n=h.shots[i+1]||(h.holed?h.pin:null);if(!n||!s.pen)return n;return n.hz||(n.circ==='penalty'?n:s.hit||null)}
+// average roll in yards for a shot towards t that finished on lie el (same roll and wind effect as Plan: 3% per mph)
+function ocRoll(h,s,t,el,ro){if(!ro||s.pen||el==='sand')return 0;const d=el==='rough'||el==='recovery'?ro.rf:ro.fw;
+  return d*Math.max(0,1+(d>0?.03:-.03)*windAlong(windCtx(h,s),shotAng(s,t)))}
 const OCC=new WeakMap();
 function ocShot(r,h,i){
   const s=h.shots[i],e=ocEnd(h,i),k=JSON.stringify([condOf(r,h,i),s.x,s.y,s.lie,s.lieD,s.circ,s.pen,s.tgt,effClub(h,i),h.par,h.pin,e&&[e.x,e.y,e.lie],DT.set.max]),c=OCC.get(s);
@@ -1810,14 +1815,16 @@ function ocShot0(r,h,i){
   const ux=(t.x-s.x)/L,uy=(t.y-s.y)/L,dx=end.x-s.x,dy=end.y-s.y,right=dx*uy-dy*ux,along=dx*ux+dy*uy,at=d=>({x:s.x+ux*d,y:s.y+uy*d});
   // a lay-up logged with the target still on the pin says nothing about spread
   if(!line&&s.lie!=='tee'&&dist(t,h.pin)<3&&(L>Math.max(DT.set.max||0,200)+15||(L>=180&&along-L<-.3*L)))return{skip:'lay'};
+  const el=end===h.pin?'green':end.lie||guess(end,h);
   return withCond(condOf(r,h,i),()=>{
     if(line){const c=effClub(h,i),c0=TOURB.find(x=>x.c===c)||(c==='5W'?TOURB[1]:null);if(along<50)return{skip:'top'};
-      const ro=rollCtx(h,s,true,along,{c}),el=end===h.pin?'green':end.lie||guess(end,h),roll=el==='sand'||s.pen?0:el==='rough'||el==='recovery'?ro.rf:ro.fw;
-      const D=Math.max(20,along-roll),cy=swingD(h,s,at(D),D),cl=c0||spreadAt(TOURB,cy),a=ocSpread(h,s,at(D),cl,ro,true),b=withCond(CALM,()=>ocSpread(h,s,at(cy),cl,null,true));
+      const ro=rollCtx(h,s,true,along,{c}),D=Math.max(20,along-ocRoll(h,s,t,el,ro)),cy=swingD(h,s,at(D),D),cl=c0||spreadAt(TOURB,cy),a=ocSpread(h,s,at(D),cl,ro,true),b=withCond(CALM,()=>ocSpread(h,s,at(cy),cl,null,true));
       return{type:'tee',club:c,dist:cy,right:right*b[0]/a[0],kD:b[1]/a[1]}}
-    const a=ocSpread(h,s,t,lieClub(spreadAt(TOURB,swingD(h,s,t,L)),s,false),rollCtx(h,s,false,L),false),b=withCond(CALM,()=>ocSpread(h,s,t,spreadAt(TOURB,L),null,false));
-    const R=right*b[0]/a[0],l=(along-L)*b[1]/a[1],w=L<100;
-    return{type:w?'wedge':'app',target:w?Math.round(L):L,long:w?l*3:l,right:w?R*3:R}})}
+    // the target is where the ball should finish, so the carry it asked for is that less the usual roll; the carry it got is
+    // where it finished less the roll for the lie it finished on
+    const ro=rollCtx(h,s,false,L),D=Math.max(20,L-(ro?ocRoll(h,{...s,pen:0},t,'green',ro):0)),p=at(D),a=ocSpread(h,s,p,lieClub(spreadAt(TOURB,swingD(h,s,p,D)),s,false),ro,false),b=withCond(CALM,()=>ocSpread(h,s,p,spreadAt(TOURB,D),null,false));
+    const R=right*b[0]/a[0],l=(along-ocRoll(h,s,t,el,ro)-D)*b[1]/a[1],w=L<100;
+    return{type:w?'wedge':'app',target:w?Math.round(D):D,long:w?l*3:l,right:w?R*3:R}})}
 function ocShots(rs){const sh=[],skip={};
   rs.forEach(r=>r.holes.forEach(h=>h.shots.forEach((s,i)=>{const o=ocShot(r,h,i);if(!o)return;if(o.skip)skip[o.skip]=(skip[o.skip]||0)+1;else sh.push(o)})));
   // tee shot distance spread, narrowed the same way around each club's average
@@ -1833,7 +1840,7 @@ function ocResults(){
   let o=`<div class="chips bins" id="ocr"><button data-or="all" class="${pick?'':'on'}">All rounds</button>${rounds.map(r=>`<button data-or="${esc(r.id)}" class="${pick===r?'on':''}">${esc(r.date)} · ${esc(r.id==='demo-dunes-72'?'Demo round':r.course||'Round')}</button>`).join('')}</div>
     <div class="tabs" id="ocv">${[['true','True SG'],['wedge','Wedges'],['app','Approach'],['tee','Driver']].map(([k,l])=>`<button data-ov="${k}" class="${V===k?'on':''}">${l}</button>`).join('')}</div>`;
   const sk=Object.entries(skip).map(([k,n])=>`${n} ${OCSKIP[k]}`).join(', ');
-  const foot=`<p class="note">Built from ${sh.length} full shot${sh.length===1?'':'s'} you logged, measured from the target you set. Drag the target to where you're really aiming before each shot, or the miss is measured from the wrong place.${sk?` Left out: ${sk}.`:''}</p>`;
+  const foot=`<p class="note">Built from ${sh.length} full shot${sh.length===1?'':'s'} you logged, measured from the target you set. Put the target where you want the ball to finish, or use Auto lock, or the miss is measured from the wrong place.${sk?` Left out: ${sk}.`:''}</p>`;
   if(!sh.length)return o+'<p class="note">No full shots logged yet. Play a round and every tee shot, approach and wedge from 50 yards or more collects here by itself.</p>'+(sk?foot:'');
   if(V!=='true')return o+dtViews(V,sh,true)+foot;
   const c=trueSGCalc(sh),rs=DT.sessions.filter(s=>plOf(s)===plOf(null)).flatMap(s=>s.shots),g=trueSGCalc(rs),wd=ocWider(c,g);
@@ -2672,20 +2679,29 @@ function chipRel(h,st,p){const d=dist(st,h.pin)||1,ux=(h.pin.x-st.x)/d,uy=(h.pin
 const aimTxt=(h,r,p)=>r.tee?teeRel(h,h.shots[r.ti],p):r.rec?chipRel(h,h.shots[r.ti],p):pinRel(h,h.shots[r.ti],p);
 const cutOf=(r,c)=>r.cut&&r.cut[c]||1;
 function hpAim(h){const r=HP.res;if(!r||r.busy||!r.best||!h.shots[r.ti]||r.ti!==activeT(h)||!h.shots[r.ti].tgt)return null;const st=h.shots[r.ti],t=st.tgt,B=bag(),Dt=dist(st,t)||1,mx=offTee(B,st);
-  if(r.tee){const c0=teeClubs(B).find(c=>c.c===HP.club);if(!c0)return null;const c={...c0,d:c0.d*(1+r.adj/100)*cutOf(r,c0.c)},p={x:st.x+(t.x-st.x)/Dt*c.d,y:st.y+(t.y-st.y)/Dt*c.d};
+  if(r.tee){const c0=teeClubs(B).find(c=>c.c===HP.club);if(!c0)return null;const c={...c0,d:c0.d*(1+r.adj/100)*cutOf(r,c0.c)},p=hpLandOf(h,r,t,c.d);
     return{sg:evalAim(raster(h),h,st,r.eSt,p,c,NS,rollCtx(h,st,true,c.d,c)),c,t:p,st}}
   if(r.rec){const cl=chipSpread(Dt);return{sg:evalAim(raster(h),h,st,r.eSt,t,cl),c:cl,t,st,bad:!chipOK(st,h.pin,t)?'not a chip-out (it heads at the pin and goes too far)':!chipClear(raster(h),st,t)?'blocked by trees':''}}
-  const p=Dt>mx?{x:st.x+(t.x-st.x)/Dt*mx,y:st.y+(t.y-st.y)/Dt*mx}:t,cl=lieClub(spreadAt(B,swingD(h,st,p,dist(st,p))),st,r.tee);
-  return{sg:evalAim(raster(h),h,st,r.eSt,p,cl,NS,rollCtx(h,st,false,dist(st,p))),c:cl,t:p,st,capped:Dt>mx}}
-// where the best aim finishes on average once it has rolled
+  const q=hpLandOf(h,r,t),Dq=dist(st,q)||1,p=Dq>mx?{x:st.x+(q.x-st.x)/Dq*mx,y:st.y+(q.y-st.y)/Dq*mx}:q,cl=lieClub(spreadAt(B,swingD(h,st,p,dist(st,p))),st,r.tee);
+  return{sg:evalAim(raster(h),h,st,r.eSt,p,cl,NS,rollCtx(h,st,false,dist(st,p))),c:cl,t:p,st,capped:Dq>mx}}
+// where a shot aimed (landing) at b finishes on average once it has rolled. Targets on the map are always finishing points.
+// Shown in line with the shot: how far it runs out on average, along the line from the ball through the aim.
+// With Bias on, the shot starts from where your usual miss lands it (that is what the aim allows for).
+function hpClub(h,r,b){const st=h.shots[r.ti],B=bag();if(!r.tee)return lieClub(spreadAt(B,swingD(h,st,b,dist(st,b))),st,false);
+  const c0=teeClubs(B).find(c=>c.c===(b.c||HP.club));return c0?{...c0,d:c0.d*(1+r.adj/100)*cutOf(r,c0.c)}:null}
+function hpFinOf(h,r,b){const o={x:b.x,y:b.y};if(r.rec)return o;const st=h.shots[r.ti],D=dist(st,b)||1,cl=hpClub(h,r,b);if(!cl)return o;
+  const fo={pts:[]};evalAim(raster(h),h,st,0,b,cl,NS,rollCtx(h,st,r.tee,D,cl),fo);
+  const ux=(b.x-st.x)/D,uy=(b.y-st.y)/D,bd=(cl.bd||0)*D,bl=(cl.bl||0)*D,run=avg(fo.pts.map(p=>p[0]))-D-bd,wo=windCtx(h,st),c0=wo?wo.mph*Math.sin((wo.rel-shotAng(st,b))*Math.PI/180):0,lw=Math.abs(run)*.008*c0;
+  return{x:b.x+ux*(bd+run)+uy*(bl+lw),y:b.y+uy*(bd+run)-ux*(bl+lw)}}
+// the landing spot that finishes at target t (the reverse of the above); a tee shot only turns, its club sets the distance
+function hpLandOf(h,r,t,D0){const st=h.shots[r.ti],best=r.tee?(r.clubs[HP.club]||r.best):r.best;if(r.rec)return t;
+  if(dist(t,hpFinOf(h,r,best))<=.5)return{x:best.x,y:best.y};
+  const at=(a,d)=>({x:st.x+Math.sin(a)*d,y:st.y+Math.cos(a)*d}),A=p=>Math.atan2(p.x-st.x,p.y-st.y);
+  if(r.tee){let a=A(t);for(let i=0;i<2;i++)a+=A(t)-A(hpFinOf(h,r,at(a,D0)));return at(a,D0)}
+  let p={x:t.x,y:t.y};for(let i=0;i<4;i++){const f=hpFinOf(h,r,p),e=dist(f,t);if(e<=.3)break;const q={x:p.x+t.x-f.x,y:p.y+t.y-f.y};if(dist(q,st)<8)break;p=q}
+  return p}
 function hpFin(h){const r=HP.res;if(!r||r.busy||!r.best||r.rec)return null;const b=r.tee?(r.clubs[HP.club]||r.best):r.best,k=b.x.toFixed(2)+','+b.y.toFixed(2)+','+HP.club;
-  if(r.finK===k)return r.fin;const st=h.shots[r.ti],B=bag(),D=dist(st,b);let cl;
-  if(r.tee){const c0=teeClubs(B).find(c=>c.c===(b.c||HP.club));if(!c0)return null;cl={...c0,d:c0.d*(1+r.adj/100)*cutOf(r,c0.c)}}else cl=lieClub(spreadAt(B,swingD(h,st,b,D)),st,false);
-  const fo={x:0,y:0};evalAim(raster(h),h,st,r.eSt,b,cl,NS,rollCtx(h,st,r.tee,D,cl),fo);r.finK=k;
-  // shown in line with the shot: how far it runs out on average, along the line from the ball through the aim
-  // with Bias on, the shot starts from where your usual miss lands it (that is what the aim allows for)
-  const ux=(b.x-st.x)/(D||1),uy=(b.y-st.y)/(D||1),bd=(cl.bd||0)*D,bl=(cl.bl||0)*D,run=(fo.x-b.x)*ux+(fo.y-b.y)*uy-bd,L={x:b.x+ux*bd+uy*bl,y:b.y+uy*bd-ux*bl},wo=windCtx(h,st),c0=wo?wo.mph*Math.sin((wo.rel-shotAng(st,b))*Math.PI/180):0,lw=Math.abs(run)*.008*c0,f2p={x:L.x+ux*run+uy*lw,y:L.y+uy*run-ux*lw};
-  r.fin=Math.abs(run)>0.6||dist(L,b)>0.6?f2p:null;return r.fin}
+  if(r.finK===k)return r.fin;const f=hpFinOf(h,r,b);r.finK=k;r.fin=dist(f,b)>0.6?f:null;return r.fin}
 function hpLayer(h,k){
   const r=HP.res;if(!S.plan||!r||r.busy||!r.best||(drag&&drag.k!=='t')||!h.shots[r.ti]||r.ti!==activeT(h))return'';let o='';const best=r.best.sg,s=r.step;
   if(r.tee){
@@ -2738,7 +2754,7 @@ function hpInfo(h){
       <span class="plrg"><small>Firmness</small>${Object.entries(FIRM).map(([k,v])=>`<button data-fm="${k}" class="${firmKey()===k?'on':''}">${v.n}</button>`).join('')}</span>
       <button class="plbest" id="plgo"><span class="plaim">${r.tee?esc(teeName(HP.club))+': land ':r.rec?'Chip out ':'Land '}${aimTxt(h,r,best)}${hpFin(h)?` <small>· finishes ${aimTxt(h,r,hpFin(h)).replace(/ of the pin$/,'')}</small>`:''}${!r.tee&&!r.rec?(()=>{const st=h.shots[r.ti],Dl=dist(st,best),pc=wPct(windAlong(windCtx(h,st),shotAng(st,best)))+dOther(h,st);return Math.abs(pc)>=.5?` <small>· plays ${Math.round(Dl/(1+pc/100))} yds</small>`:''})():''}</span> · xSG <b class="${cls(best.sg)}">${f2(best.sg)}</b><i>Aim here ›</i></button>
       ${r.tee&&cutOf(r,HP.club)<1?`<small>Softer ${esc(teeName(HP.club))}: about ${Math.round(cutOf(r,HP.club)*100)}% of full distance</small>`:''}${r.tee&&Math.abs(r.adj)>=.5?(()=>{const c=teeClubs(B).find(x=>x.c===HP.club);return c?`<small>${esc(teeName(HP.club))} ${c.d} → ${Math.round(c.d*(1+r.adj/100))} yds (wind ${r.adjW>=0?'+':'−'}${Math.abs(r.adjW).toFixed(1)}%, other ${r.adjO>=0?'+':'−'}${Math.abs(r.adjO)}%)</small>`:''})():''}
-      ${a&&a.bad?`<span>Your target: <small>${a.bad}. Tap Aim here or drag it to a chip-out.</small></span>`:a?`<span>Your target: <b class="${cls(a.sg)}">${f2(a.sg)}</b>${Math.abs(a.sg-best.sg)>0.005?` <small>(${f2(a.sg-best.sg)} vs best${r.tee?' with this club':''})</small>`:' <small>(best)</small>'}<br><small>${aimTxt(h,r,a.t)}${a.capped?' (beyond your longest shot)':''}</small></span>`:''}</div>`}
+      ${a&&a.bad?`<span>Your target: <small>${a.bad}. Tap Aim here or drag it to a chip-out.</small></span>`:a?`<span>Your target: <b class="${cls(a.sg)}">${f2(a.sg)}</b>${Math.abs(a.sg-best.sg)>0.005?` <small>(${f2(a.sg-best.sg)} vs best${r.tee?' with this club':''})</small>`:' <small>(best)</small>'}<br><small>${r.tee?aimTxt(h,r,a.t):'finishes '+aimTxt(h,r,h.shots[r.ti].tgt)}${a.capped?' (beyond your longest shot)':''}</small></span>`:''}</div>`}
   el.innerHTML=html;
   const po=$('#plopen');if(po)po.onclick=()=>{HP.open=!HP.open;if(HP.open&&S.pane){S.pane=null;renderRail()}hpInfo(h)};
   const psl=$('#plsl');if(psl)psl.onclick=()=>{HP.sl=!HP.sl;hpInfo(h)};
@@ -2748,7 +2764,7 @@ function hpInfo(h){
   el.querySelectorAll('[data-fm]').forEach(b=>b.onclick=()=>{const rd=R();rd.firm=b.dataset.fm;persist(rd);HP.key=null;drawMap()});
   const ps=$('#plsrc');if(ps)ps.onclick=()=>{PL.src=PL.src==='mine'?'demo':'mine';HP.key=null;drawMap()};
   el.querySelectorAll('[data-pc]').forEach(b=>b.onclick=()=>{HP.club=b.dataset.pc;HP.picked=true;drawMap()});
-  const g=$('#plgo');if(g)g.onclick=()=>{const c=r.tee?(r.clubs[HP.club]||r.best):r.best,s=h.shots[r.ti];s.tgt={x:c.x,y:c.y};persist(R());drawMap()};
+  const g=$('#plgo');if(g)g.onclick=()=>{const c=r.tee?(r.clubs[HP.club]||r.best):r.best,s=h.shots[r.ti];s.tgt=hpFinOf(h,r,c);persist(R());drawMap()};
   hpSliders(h,r&&r.ti===ti&&ti!=null&&!r.rec?r:null);
 }
 function hpSlider(h,show){hpSliders(h,show?HP.res:null)}
@@ -2806,8 +2822,8 @@ function autoLock(h){
   const r=HP.res;if(!HP.lock||drag||!r||r.busy||r.ti!==activeT(h))return;const s=h.shots[r.ti];
   if(!r.best){HP.lock=null;S.note='No clear chip-out found from here, so there is no best aim. Drag the target yourself.';dockUI();renderNote();return}
   const c=r.tee?(S.plan&&r.clubs[HP.club])||(s.club&&r.clubs[s.club])||r.best:r.best;
-  if(s.tgt&&Math.hypot(s.tgt.x-c.x,s.tgt.y-c.y)<=.5)return;
-  s.tgt={x:c.x,y:c.y};persist(R());if(c.c&&c.c!==effClub(h,r.ti))S.note=`Best aim is with ${teeName(c.c)}, ${Math.round(dist(s,c))} yds.`;
+  const f=hpFinOf(h,r,c);if(s.tgt&&dist(s.tgt,f)<=.5)return;
+  s.tgt=f;persist(R());if(c.c&&c.c!==effClub(h,r.ti))S.note=`Best aim is with ${teeName(c.c)}, carry ${Math.round(dist(s,c))} yds.`;
   requestAnimationFrame(()=>{if(S.view==='hole'&&!drag){drawMap();hinfo()}})}
 function planSync(h){
   const hk=R().id+':'+(R().cur||0);if(HP.hole!==hk){HP.hole=hk;HP.picked=false}
