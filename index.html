@@ -158,7 +158,7 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .pladj{position:absolute;left:10px;top:64px;z-index:6;width:52px;display:grid;justify-items:center;gap:6px;padding:8px 0;border-radius:16px;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 8px #0002}
 .pladj b{font-size:14px;cursor:pointer}.pladj small{font-size:10px;color:var(--mute)}
 .tsg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.tsg>div{background:var(--card);border-radius:16px;padding:12px 14px;display:grid;gap:2px}.tsg .tot{grid-column:1/-1}
-.tsg b{font-size:28px}.tsg .tot b{font-size:36px}.tsg small{color:var(--mute)}#tsgc{margin-top:6px}
+.tsg b{font-size:28px}.tsg .tot b{font-size:36px}.tsg small{color:var(--mute)}#tsgc{margin-top:6px}.occ{font-size:18px;margin:6px 0 10px}.occt th,.occt td{padding-left:4px;padding-right:4px;font-size:14px}.occt small{font-size:12px;color:var(--mute);white-space:nowrap}
 .plblk{position:absolute;left:4px;right:4px;border-radius:10px;background:var(--mute);opacity:.28;pointer-events:none;display:none;z-index:1}
 .plblk.pos{display:block;top:0;bottom:50%}.plblk.neg{display:block;top:50%;bottom:0}.plblk.all{display:block;top:0;bottom:0}
 .pladj input:disabled{opacity:.4}
@@ -787,7 +787,7 @@ function renderBar(){
     <button id="ho" class="${h.holed?'holed':'hol'}">${h.holed?'Holed ✓':'Holed out'}</button></div>`;
   $('#pv').onclick=()=>goHole(-1);$('#nx').onclick=()=>goHole(1);
   $('#more').onclick=()=>{S.sheet=!S.sheet;$('#sheet').hidden=!S.sheet};
-  $('#un').onclick=()=>{if(h.holed)h.holed=false;else if(h.shots.length>1){h.shots.pop();const p=h.shots.at(-1);if(p.miss){p.miss=null;p.leave=null}}S.sel=null;S.zoomOn=null;persist(r);drawMap();hinfo()};
+  $('#un').onclick=()=>{if(h.holed)h.holed=false;else if(h.shots.length>1){h.shots.pop();const p=h.shots.at(-1);delete p.hit;if(p.miss){p.miss=null;p.leave=null}}S.sel=null;S.zoomOn=null;persist(r);drawMap();hinfo()};
   $('#ho').onclick=()=>{h.holed=!h.holed;if(h.holed)PS.open=false;persist(r);drawMap();hinfo()};
 }
 function renderNote(){const el=$('#note');if(!el)return;el.hidden=!S.note;if(S.note){el.innerHTML=`<span>${S.note}</span><button aria-label="Dismiss">✕</button>`;el.querySelector('button').onclick=()=>{S.note='';renderNote()}}}
@@ -984,6 +984,7 @@ function afterDrop(i){
   S.zoomV=useG(H())||!VB?null:VB;S.zoomOn='b'+i;
   const h=H(),r=R();S.sel=null;const s=h.shots[i],hz=i>0&&hazAt(s,h),p=h.shots[i-1];
   if(p&&!p.tgt&&p.lie!=='green')p.tgt=defT(h,i-1);
+  if(hz==='water'||hz==='ob')p.hit={x:s.x,y:s.y}; // where it really finished, before the drop
   if(hz==='water'){p.pen=Math.max(1,p.pen||0);const D=dist(p,s),ux=(p.x-s.x)/(D||1),uy=(p.y-s.y)/(D||1);let t=0;while(t<D&&hazAt({x:s.x+ux*t,y:s.y+uy*t},h)==='water')t+=1;t=Math.min(D,t+2);s.x+=ux*t;s.y+=uy*t;s.lie=guess(s,h);
     S.note=`Shot ${i} went in the water: 1 penalty stroke added. Ball ${i+1} is at a drop spot just outside where it crossed into the hazard. Drag it if you dropped somewhere else.`}
   if(hz==='ob'){p.pen=Math.max(1,p.pen||0);s.x=p.x;s.y=p.y;s.lie=p.lie;
@@ -1023,11 +1024,13 @@ function vSummary(){
   app.innerHTML=`<div class="wrap"><h2>${esc(r.course)}</h2><p class="note">${esc(r.date)} · ${c.played} of ${r.holes.length} holes complete</p>
   <div class="tot"><div><small>Strokes gained</small><b class="${cls(c.tot)}">${f2(c.tot)}</b></div><div><small>Score</small><b>${c.played?c.strokes:'–'}</b></div><div><small>To par</small><b>${c.played?(sc>0?'+':'')+(sc===0?'E':sc):'–'}</b></div></div>
   ${catBars(c.sg)}
+  ${ocCard(r)}
   <h2>By hole</h2><div class="scroll"><table><thead><tr><th>Hole</th><th>Par</th><th>Score</th><th>OTT</th><th>APP</th><th>ARG</th><th>Putt</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table></div>
   <div class="row"><button class="pri" id="bk">Back to hole ${(r.cur||0)+1}</button><button id="rn">Rename</button><button id="dl">${S.delArm?'Tap again to delete':'Delete round'}</button></div>
   <div id="rnf"></div>
   <p class="note">Strokes gained compares each shot with an average PGA Tour player. On mapped holes each shot is judged against the best play an average tour player has from that spot, in the same wind and conditions. A positive number means better than a tour average player.</p></div>`;
   $('#bk').onclick=()=>go('hole');
+  if($('#ocgo'))$('#ocgo').onclick=()=>{dtTab.t='oc';dtTab.ov='true';dtTab.ocr=r.id;go('dt')};
   app.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{r.cur=+b.dataset.h;S.mode='hole';persist(r);go('hole')});
   $('#rn').onclick=()=>{$('#rnf').innerHTML=`<form class="form" id="rf"><label>Course name<input type="text" id="rv"></label><button class="pri">Save</button></form>`;$('#rv').value=r.course;$('#rf').onsubmit=e=>{e.preventDefault();r.course=$('#rv').value.trim()||r.course;persist(r);vSummary()}};
   $('#dl').onclick=()=>{
@@ -1496,8 +1499,8 @@ function vDT(){
       ${dtTab.edit==='bag'?`<div class="chips bagc">${TEEBAG.map(c=>`<button data-c="${c}" class="${st.bag.includes(c)?'on':''}" aria-label="${teeName(c)}">${c}</button>`).join('')}</div>`:''}
     </div>
     <p class="note">Each game is one round of full swings, 32 shots in random order: 14 tee shots (8 driver, 4 three wood, 2 hybrid or long iron from your tee bag) and 18 approaches${st.wedge===false?' (wedges from 50 to 100 are off, so 14)':''}: 4 from 50–100 yds, 3 from 100–125, 3 from 125–150, 3 from 150–175, 2 from 175–200, 2 from 200–225 and 1 from 225+ (capped at your longest club). Everything you hit here feeds the strokes gained projections in Plan.</p>`;
-  } else body=dtResults();
-  app.innerHTML=`<div class="wrap"><h2>Dispersion testing</h2><div class="tabs">${[['play','Play'],['res','Dispersion testing results']].map(([k,l])=>`<button data-dt="${k}" class="${dtTab.t===k?'on':''}">${l}</button>`).join('')}</div>${body}</div>`;
+  } else body=dtTab.t==='oc'?ocResults():dtResults();
+  app.innerHTML=`<div class="wrap"><h2>Dispersion testing</h2><div class="tabs">${[['play','Play'],['res','Dispersion testing results'],['oc','On course']].map(([k,l])=>`<button data-dt="${k}" class="${dtTab.t===k?'on':''}">${l}</button>`).join('')}</div>${body}</div>`;
   app.querySelectorAll('[data-dt]').forEach(b=>b.onclick=()=>{dtTab.t=b.dataset.dt;dtTab.edit=null;vDT()});
   app.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{dtTab.edit=dtTab.edit===b.dataset.e?null:b.dataset.e;vDT();const i=app.querySelector('.dte input');if(i)i.focus()});
   app.querySelectorAll('.dte').forEach(f=>f.onsubmit=e=>{e.preventDefault();const k=f.dataset.f,v=Math.round(+f.querySelector('input').value);if(!v)return;
@@ -1629,13 +1632,17 @@ function dtResults(){
   const ss=plFilter(DT.sessions),own=plCur()===plOf(null),tabsH=`<div class="dtwho"><b>${esc(plCur())}</b>${own?'<button id="dtShare" class="ghost">Send my results</button>':'<small>Restored from a shared file</small>'}</div>${plChips()}<div class="tabs" id="dtrt">${[['true','True SG'],['wedge','Wedges'],['app','Approach'],['tee','Driver'],['putt','Putting']].map(([k,l])=>`<button data-rt="${k}" class="${dtTab.r===k?'on':''}">${l}</button>`).join('')}</div>`;
   if(dtTab.r==='putt')return tabsH+puttTab();
   if(!ss.length)return tabsH+'<p class="note">No sessions yet. Play a round of dispersion testing and your results will collect here.</p>';
-  const use=dtTab.sess==='all'?ss:ss.filter(s=>s.id===dtTab.sess);const sh=use.flatMap(s=>s.shots);
-  const ap=sh.filter(s=>s.type==='app'),te=sh.filter(s=>s.type==='tee'),wg=sh.filter(s=>s.type==='wedge'),RT=dtTab.r;
-  const conf=n=>n>1?'±'+Math.round(100/Math.sqrt(2*(n-1)))+'%':'–';
+  const use=dtTab.sess==='all'?ss:ss.filter(s=>s.id===dtTab.sess);const sh=use.flatMap(s=>s.shots),RT=dtTab.r;
   let o=`<div class="chips bins" id="dtss"><button data-s="all" class="${dtTab.sess==='all'?'on':''}">All sessions</button>${ss.map(s=>`<button data-s="${esc(s.id)}" class="${dtTab.sess===s.id?'on':''}">${esc(s.date)} · ${s.shots.length}</button>`).join('')}</div>`;
   o=tabsH+o;
-  if(RT==='true')o+=trueSG(sh);
-  if(RT==='wedge'){const f=wedgeFit(wg);o+='<h3>Wedges, 50–100 yds</h3>'+wedgeBlock(wg)+(f?`<p class="note">Plan uses your wedge spread inside about 105 yards: ±${(f.lat(60)*3).toFixed(1)} ft left/right and ±${f.lon(60).toFixed(1)} yds long/short at 60 yards, ±${(f.lat(95)*3).toFixed(1)} ft and ±${f.lon(95).toFixed(1)} yds at 95.</p>`:`<p class="note">Plan starts using your wedge pattern after 8 wedge shots.</p>`)}
+  o+=RT==='true'?trueSG(sh):dtViews(RT,sh);
+  o+=`<h3>Sessions</h3>${ss.map(s=>`<div class="dtsr"><span>${esc(s.date)} · ${s.shots.filter(x=>x.type==='wedge').length} wedge · ${s.shots.filter(x=>x.type==='app').length} approach · ${s.shots.filter(x=>x.type==='tee').length} tee</span><button data-del="${esc(s.id)}">${dtTab.del===s.id?'Tap again to delete':'Delete'}</button></div>`).join('')}`;
+  return o;
+}
+// wedge, approach and tee shot views, shared by range testing and on-course shots
+function dtViews(RT,sh,oc){
+  const ap=sh.filter(s=>s.type==='app'),te=sh.filter(s=>s.type==='tee'),wg=sh.filter(s=>s.type==='wedge'),conf=n=>n>1?'±'+Math.round(100/Math.sqrt(2*(n-1)))+'%':'–';let o='';
+  if(RT==='wedge'){const f=wedgeFit(wg);o+='<h3>Wedges, 50–100 yds</h3>'+wedgeBlock(wg)+(oc?'':f?`<p class="note">Plan uses your wedge spread inside about 105 yards: ±${(f.lat(60)*3).toFixed(1)} ft left/right and ±${f.lon(60).toFixed(1)} yds long/short at 60 yards, ±${(f.lat(95)*3).toFixed(1)} ft and ±${f.lon(95).toFixed(1)} yds at 95.</p>`:`<p class="note">Plan starts using your wedge pattern after 8 wedge shots.</p>`)}
   if(RT==='app'){o+='<h3>Approach shots</h3>';
   if(ap.length<2)o+='<p class="note">Not enough approach shots yet.</p>';
   else{const rL=ap.map(s=>s.right/s.target),rD=ap.map(s=>s.long/s.target),bL=avg(rL),bD=avg(rD),sL=sdv(rL),sD=sdv(rD),r0=corr(rL,rD),rho=shrinkRho(r0,ap.length),ET=ellT(sL,sD,rho);
@@ -1663,7 +1670,6 @@ function dtResults(){
       ${clubs.map((c,j)=>{const y=-(j+1)*22+4;return`<text x="-106" y="${y+3}" class="lab">${esc(c)}</text>`+te.filter(s=>s.club===c).map(s=>`<circle cx="${Math.max(-100,Math.min(100,s.right*2.5))}" cy="${y}" r="3" class="dot"/>`).join('')}).join('')}
       <line x1="0" y1="-${10+clubs.length*22}" x2="0" y2="14" stroke="#ff4fd8"/></svg></div>
     <p class="note">Spread values are one standard deviation. The fairway band is 30 yards wide. Accuracy of the estimates: about ${conf(te.length)} for all tee shots together.</p>`}}
-  o+=`<h3>Sessions</h3>${ss.map(s=>`<div class="dtsr"><span>${esc(s.date)} · ${s.shots.filter(x=>x.type==='wedge').length} wedge · ${s.shots.filter(x=>x.type==='app').length} approach · ${s.shots.filter(x=>x.type==='tee').length} tee</span><button data-del="${esc(s.id)}">${dtTab.del===s.id?'Tap again to delete':'Delete'}</button></div>`).join('')}`;
   return o;
 }
 // ---- True Strokes Gained ----
@@ -1697,21 +1703,85 @@ function trueSGCalc(sh,onCourse){
     add('W','Wedges (50–100)',lY==null?null:`${lY.toFixed(1)} · ${dY.toFixed(1)} yds`,`${F.wL} · ${F.wD} yds`,wg.length,lY==null?null:Math.sqrt(lY/F.wL*dY/F.wD),.6,1.6,x=>q(TSG.app.W,x),'app')}
   const ott=parts.filter(p=>p.grp==='ott').reduce((a,p)=>a+p.sg,0),appS=parts.filter(p=>p.grp==='app').reduce((a,p)=>a+p.sg,0);
   return{parts,ott,app:appS,tot:ott+appS}}
+function tsgTiles(r){const T=TSG,f3=x=>(x>=0?'+':'−')+Math.abs(x).toFixed(3),pr=(v,n)=>`<b class="${cls(v)}">${f2(v)}</b><small>${f3(v/n)} per shot</small>`;
+  return`<div class="tsg"><div><small>Off the tee</small>${pr(r.ott,T.teeShots)}</div><div><small>Approach</small>${pr(r.app,T.appShots)}</div><div class="tot"><small>Ball striking / round</small>${pr(r.tot,T.teeShots+T.appShots)}</div></div>`}
 function trueSG(sh){
-  const oc=!!dtTab.oncourse,r=trueSGCalc(sh,oc),T=TSG,ps=x=>f2(x),f3=x=>(x>=0?'+':'−')+Math.abs(x).toFixed(3),pr=(v,n)=>`<b class="${cls(v)}">${ps(v)}</b><small>${f3(v/n)} per shot</small>`;
+  const oc=!!dtTab.oncourse,r=trueSGCalc(sh,oc),T=TSG;
   let o=`<h3>True Strokes Gained</h3><p class="note">Your testing spread played through the simulator against <b>THE PLAYERS final-round field</b> (TPC Sawgrass, 2017: Sunday pins, 22 km/h wind, firm, thick rough). Short game and putting count as even with the field.</p>
     <div class="seg" id="tsgc"><button data-tc="0" class="${oc?'':'on'}">Range spread</button><button data-tc="1" class="${oc?'on':''}">On-course (+15%)</button></div>
-    <div class="tsg"><div><small>Off the tee</small>${pr(r.ott,T.teeShots)}</div><div><small>Approach</small>${pr(r.app,T.appShots)}</div><div class="tot"><small>Ball striking / round</small>${pr(r.tot,T.teeShots+T.appShots)}</div></div>
+    ${tsgTiles(r)}
     <div class="scroll"><table><thead><tr><th>Part of the bag</th><th>You</th><th>Field</th><th>Shots</th><th>SG / round</th></tr></thead><tbody>${r.parts.map(p=>`<tr><td>${p.label}</td><td>${p.you==null?'<small>not enough</small>':p.you}</td><td>${p.field}</td><td>${p.n}</td><td class="${cls(p.sg)}">${p.n<3?'–':f2(p.sg)}</td></tr>`).join('')}</tbody></table></div>
     <p class="note">Per shot: ${T.teeShots} tee shots and about ${T.appShots} approaches a round. Spreads are one standard deviation of carry, from perfect range conditions. Small samples are pulled toward the field (half-way at ${T.n0} shots), so the number grows as you test more. On-course widens every spread by 15% for lies, pressure and course conditions.</p>`;
   return o}
 function dtBindResults(){
+  app.querySelectorAll('#ocr [data-or]').forEach(b=>b.onclick=()=>{dtTab.ocr=b.dataset.or;vDT()});
+  app.querySelectorAll('#ocv [data-ov]').forEach(b=>b.onclick=()=>{dtTab.ov=b.dataset.ov;vDT()});
   app.querySelectorAll('#tsgc [data-tc]').forEach(b=>b.onclick=()=>{dtTab.oncourse=b.dataset.tc==='1';vDT()});
   app.querySelectorAll('#dtss [data-s]').forEach(b=>b.onclick=()=>{dtTab.sess=b.dataset.s;vDT()});
   app.querySelectorAll('#dtrt [data-rt]').forEach(b=>b.onclick=()=>{dtTab.r=b.dataset.rt;dtTab.ptLast=null;vDT()});ptBind();plBind(vDT);
   if($('#dtShare'))$('#dtShare').onclick=shareMine;
   app.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const id=b.dataset.del;if(dtTab.del!==id){dtTab.del=id;vDT();return}gone('d',id);DT.sessions=DT.sessions.filter(s=>s.id!==id);dtTab.del=null;if(dtTab.sess===id)dtTab.sess='all';dtSave();vDT()});
 }
+
+/* ---------- on-course dispersion: logged shots turned into range-equivalent ones ---------- */
+// The Sawgrass scale starts from perfect-conditions spread and adds wind, lies and roll itself. A logged shot already has those
+// in it, so each miss is divided by how much wider the same conditions make a tour player's pattern (same simulator as Plan).
+const flatR=c=>({x0:-1e5,y0:-1e5,W:2e5,H:2e5,a:new Proxy({},{get:()=>c})}),FLAT={tee:flatR(4),app:flatR(2)};
+function ocSpread(h,st,aim,cl,ro,tee){const fo={pts:[]};evalAim(tee?FLAT.tee:FLAT.app,h,st,0,aim,cl,150,ro,fo);return[sdv(fo.pts.map(p=>p[1])),sdv(fo.pts.map(p=>p[0]))]}
+const CALM={windOv:{mph:0,rel:0},dOv:0,roughOv:'normal',firmOv:'normal',rollTOv:0,rollOff:0};
+// where shot i finished; for a penalty, where it went in rather than where it was dropped
+function ocEnd(h,i){const s=h.shots[i],n=h.shots[i+1]||(h.holed?h.pin:null);if(!n||!s.pen)return n;return n.hz||(n.circ==='penalty'?n:s.hit||null)}
+const OCC=new WeakMap();
+function ocShot(r,h,i){
+  const s=h.shots[i],e=ocEnd(h,i),k=JSON.stringify([condOf(r,h,i),s.x,s.y,s.lie,s.lieD,s.circ,s.pen,s.tgt,effClub(h,i),h.par,h.pin,e&&[e.x,e.y,e.lie],DT.set.max]),c=OCC.get(s);
+  if(c&&c.k===k)return c.o&&{...c.o};const o=ocShot0(r,h,i);OCC.set(s,{k,o});return o&&{...o}}
+function ocShot0(r,h,i){
+  const s=h.shots[i];if(s.lie==='green')return null;const end=ocEnd(h,i),line=isLineT(h,i);
+  if(!end)return s.pen?{skip:'pen'}:null;
+  const t=s.tgt||(line?null:h.pin);if(!t)return{skip:'tgt'};
+  const L=dist(s,t)||1;if(!line&&L<50)return null;
+  if(isRec(s)||s.circ==='obstructed')return{skip:'rec'};
+  const ux=(t.x-s.x)/L,uy=(t.y-s.y)/L,dx=end.x-s.x,dy=end.y-s.y,right=dx*uy-dy*ux,along=dx*ux+dy*uy,at=d=>({x:s.x+ux*d,y:s.y+uy*d});
+  // a lay-up logged with the target still on the pin says nothing about spread
+  if(!line&&s.lie!=='tee'&&dist(t,h.pin)<3&&(L>Math.max(DT.set.max||0,200)+15||(L>=180&&along-L<-.3*L)))return{skip:'lay'};
+  return withCond(condOf(r,h,i),()=>{
+    if(line){const c=effClub(h,i),c0=TOURB.find(x=>x.c===c)||(c==='5W'?TOURB[1]:null);if(along<50)return{skip:'top'};
+      const ro=rollCtx(h,s,true,along,{c}),el=end===h.pin?'green':end.lie||guess(end,h),roll=el==='sand'||s.pen?0:el==='rough'||el==='recovery'?ro.rf:ro.fw;
+      const D=Math.max(20,along-roll),cy=swingD(h,s,at(D),D),cl=c0||spreadAt(TOURB,cy),a=ocSpread(h,s,at(D),cl,ro,true),b=withCond(CALM,()=>ocSpread(h,s,at(cy),cl,null,true));
+      return{type:'tee',club:c,dist:cy,right:right*b[0]/a[0],kD:b[1]/a[1]}}
+    const a=ocSpread(h,s,t,lieClub(spreadAt(TOURB,swingD(h,s,t,L)),s,false),rollCtx(h,s,false,L),false),b=withCond(CALM,()=>ocSpread(h,s,t,spreadAt(TOURB,L),null,false));
+    const R=right*b[0]/a[0],l=(along-L)*b[1]/a[1],w=L<100;
+    return{type:w?'wedge':'app',target:w?Math.round(L):L,long:w?l*3:l,right:w?R*3:R}})}
+function ocShots(rs){const sh=[],skip={};
+  rs.forEach(r=>r.holes.forEach(h=>h.shots.forEach((s,i)=>{const o=ocShot(r,h,i);if(!o)return;if(o.skip)skip[o.skip]=(skip[o.skip]||0)+1;else sh.push(o)})));
+  // tee shot distance spread, narrowed the same way around each club's average
+  const by={};sh.filter(s=>s.type==='tee').forEach(s=>(by[s.club]=by[s.club]||[]).push(s));
+  Object.values(by).forEach(a=>{const m=avg(a.map(s=>s.dist));a.forEach(s=>{s.dist=m+(s.dist-m)*s.kD})});
+  return{sh,skip}}
+const ocRounds=()=>rounds.filter(r=>r.id!=='demo-dunes-72');
+const OCSKIP={pen:'penalty shots with no landing spot saved',tgt:'tee shots with no target',rec:'recovery or obstructed shots',lay:'lay-ups with the target left on the pin',top:'topped tee shots'};
+// how much wider the course spread is than the range spread, over the parts with 8+ shots in both
+function ocWider(a,b){let w=0,t=0;a.parts.forEach((p,i)=>{const q=b.parts[i];if(p.k==='dd'||!p.r||!q||!q.r||p.n<8||q.n<8)return;w+=p.n;t+=p.n*Math.log(p.r/q.r)});return w?Math.exp(t/w)-1:null}
+function ocResults(){
+  const all=ocRounds(),pick=rounds.find(r=>r.id===dtTab.ocr),use=pick?[pick]:all,{sh,skip}=ocShots(use),V=dtTab.ov||'true';
+  let o=`<div class="chips bins" id="ocr"><button data-or="all" class="${pick?'':'on'}">All rounds</button>${rounds.map(r=>`<button data-or="${esc(r.id)}" class="${pick===r?'on':''}">${esc(r.date)} · ${esc(r.id==='demo-dunes-72'?'Demo round':r.course||'Round')}</button>`).join('')}</div>
+    <div class="tabs" id="ocv">${[['true','True SG'],['wedge','Wedges'],['app','Approach'],['tee','Driver']].map(([k,l])=>`<button data-ov="${k}" class="${V===k?'on':''}">${l}</button>`).join('')}</div>`;
+  const sk=Object.entries(skip).map(([k,n])=>`${n} ${OCSKIP[k]}`).join(', ');
+  const foot=`<p class="note">Built from ${sh.length} full shot${sh.length===1?'':'s'} you logged, measured from the target you set. Drag the target to where you're really aiming before each shot, or the miss is measured from the wrong place.${sk?` Left out: ${sk}.`:''}</p>`;
+  if(!sh.length)return o+'<p class="note">No full shots logged yet. Play a round and every tee shot, approach and wedge from 50 yards or more collects here by itself.</p>'+(sk?foot:'');
+  if(V!=='true')return o+dtViews(V,sh,true)+foot;
+  const c=trueSGCalc(sh),rs=DT.sessions.filter(s=>plOf(s)===plOf(null)).flatMap(s=>s.shots),g=trueSGCalc(rs),wd=ocWider(c,g);
+  // total only what both sides have, so the two numbers cover the same shots
+  const both=c.parts.filter(p=>p.n>=3&&g.parts.some(q=>q.k===p.k&&q.n>=3)).map(p=>p.k),tb=x=>x.parts.filter(p=>both.includes(p.k)).reduce((a,p)=>a+p.sg,0);
+  const cell=p=>p&&p.you!=null&&p.n>=3?`${p.you}<br><small>${p.n} shots</small>`:`–<br><small>${p&&p.n?p.n+' shot'+(p.n===1?'':'s'):'none'}</small>`,sg=p=>`<td class="${p&&p.n>=3?cls(p.sg):''}">${p&&p.n>=3?f2(p.sg):'–'}</td>`;
+  o+=`<h3>True Strokes Gained, on course</h3><p class="note">Your on-course spread on the same scale as the range test: <b>THE PLAYERS final-round field</b> (TPC Sawgrass, 2017). Short game and putting count as even with the field.</p>${tsgTiles(c)}
+    <h3>Range vs on course</h3>${wd==null?'':`<p class="occ">Your spread is <b>${Math.abs(wd*100).toFixed(0)}% ${wd>=0?'wider':'tighter'}</b> on the course than on the range, over the parts with 8 or more shots in both.</p>`}
+    <div class="scroll occt"><table><thead><tr><th>Part of the bag</th><th>Range</th><th>Course</th><th>Range SG</th><th>Course SG</th></tr></thead><tbody>${c.parts.map(p=>{const q=g.parts.find(x=>x.k===p.k);return`<tr><td>${p.label}<br><small>Field ${p.field}</small></td><td>${cell(q)}</td><td>${cell(p)}</td>${sg(q)}${sg(p)}</tr>`}).join('')}
+    ${both.length?`<tr><td colspan="3"><b>Parts with 3+ shots in both</b></td>${[tb(g),tb(c)].map(v=>`<td class="${cls(v)}"><b>${f2(v)}</b></td>`).join('')}</tr>`:''}</tbody></table></div>
+    <p class="note">Wind, rough, sand and roll are taken out of each logged shot first, because the Sawgrass scale adds its own. That uses the wind, firmness and rough you set for the round, so set them. Small samples are pulled toward the field (half-way at ${TSG.n0} shots), so compare the spreads, not the strokes gained, until you have a few rounds.</p>${foot}`;
+  return o}
+function ocCard(r){const{sh}=ocShots([r]);if(!sh.length)return'';const c=trueSGCalc(sh);
+  return`<h2>True strokes gained from your spread</h2>${tsgTiles(c)}<p class="note">What this round's dispersion would gain or lose against the tour field at TPC Sawgrass, from ${sh.length} full shot${sh.length===1?'':'s'}. One round is a small sample, so it's pulled toward the field.</p><div class="row"><button id="ocgo">Compare with the range</button></div>`}
 
 /* ---------- putting test ---------- */
 const PTK='sgtracker.pt.v1';let PTD={sessions:[]};try{const x=JSON.parse(localStorage.getItem(PTK)||'null');if(x&&Array.isArray(x.sessions))PTD=x}catch(e){}
@@ -2172,7 +2242,7 @@ function dOther(h,st){if(HP.dOv!=null)return HP.dOv;const r=R();if(!r)return 0;c
 const softK=(d,dP)=>d>dP-60?[1,.95,.9]:[1];
 function evalAim(R,h,st,eSt,aim,cl,n,ro,fo){
   // the swing: a 200-yard shot into a 10% wind is a 220-yard swing, so it carries a 220-yard spread (and 220 yards of time in the air)
-  const dx=aim.x-st.x,dy=aim.y-st.y,D=Math.hypot(dx,dy)||1,ux=dx/D,uy=dy/D,rx=uy,ry=-ux,Ds=swingD(h,st,aim,D),sl=cl.lat*Ds,sd=cl.lon*Ds,bl=(cl.bl||0)*Ds,bd=(cl.bd||0)*Ds,rho=cl.rho||0,rc=Math.sqrt(1-rho*rho),sf=surfOf(h,st);let tot=0;n=Math.min(n||NS,NS);
+  const dx=aim.x-st.x,dy=aim.y-st.y,D=Math.hypot(dx,dy)||1,ux=dx/D,uy=dy/D,rx=uy,ry=-ux,Ds=swingD(h,st,aim,D),sl=cl.lat*Ds,sd=cl.lon*Ds,bl=(cl.bl||0)*Ds,bd=(cl.bd||0)*Ds,rho=cl.rho||0,rc=Math.sqrt(1-rho*rho),sf=fo&&fo.pts?null:surfOf(h,st);let tot=0;n=Math.min(n||NS,NS);
   // shot shape: along the tilt (long-left for a right-hander = low hook) the ball runs out more, the other way (high slice) less
   const sgn=rho<0?-1:1,den=Math.sqrt(2+2*sgn*rho);
   // wind: each simulated shot meets its own wind (speed varies 0.5% per mph, direction ±10°); you allow for the expected wind, not the surprise
@@ -2193,6 +2263,7 @@ function evalAim(R,h,st,eSt,aim,cl,n,ro,fo){
       // so it keeps moving away from the line as it rolls or spins back; side spin grips more on approaches landing on the green
       if(d){const q=la/D,f=Math.min(.75,.25+2.5*Math.abs(q)),k=q*(1+(c===2&&!ro.tee?1.25:1)*f),sg=d<0?-1:1,kw=k+.008*cw,hx=sg*ux+rx*kw,hy=sg*uy+ry*kw,L=Math.hypot(hx,hy);
         [x,y]=rollOut(R,x,y,hx/L,hy/L,Math.abs(d)*L,ro.keep,c)}}
+    if(fo&&fo.pts){fo.pts.push([(x-st.x)*ux+(y-st.y)*uy,(x-st.x)*rx+(y-st.y)*ry]);continue} // spread only, no scoring
     if(fo){fo.x+=x;fo.y+=y;if(rAt(R,x,y)===0)fo.ob=(fo.ob||0)+1}
     tot+=outcome(R,h,st,eSt,x,y,sf)}
   if(fo){fo.x/=n;fo.y/=n}
