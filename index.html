@@ -757,7 +757,7 @@ function vHole(){
       <div class="row"><button id="rsum" class="pri">Round summary</button><button id="exit">Exit to rounds</button></div>
       ${h.cid?`<div class="row"><button id="edit">Edit course hazards</button><button id="teesv">Save tee box</button>${teeSaved(h)?'<button id="teers">Reset tee box</button>':''}</div>
       <p class="help">Tee box in the wrong place? Drag the tee ball to where it really is, then tap Save tee box. Every future round${h.tee?` from the ${esc((getCard(h.cid)||{tees:[]}).tees.find(t=>t.k===h.tee)?.name||'same')} tees`:''} and Plan will start there.</p>`:''}
-      <p class="help">Drag the target to where you want the ball to finish, or tap Auto lock for the best one. Then drag the ball to where the shot finished. Hold the ball still over the green to zoom in close. Drop an icon back on the tray to cancel. Tap a ball, target or the flag to zoom in, and tap again to zoom out.</p>
+      <p class="help">Drag the target to where you want the ball to finish, or tap Auto lock for the best one. Then drag the ball to where the shot finished. Within 50 yards of the hole there is no target: just drag the ball. Hold the ball still over the green to zoom in close. Drop an icon back on the tray to cancel. Tap a ball, target or the flag to zoom in, and tap again to zoom out.</p>
     </div>
   </div>
   <div class="bar" id="bar"></div>
@@ -779,7 +779,7 @@ function vHole(){
   if($('#teers'))$('#teers').onclick=()=>{const e=ceOf(h.cid);if(e.tees)delete e.tees[teeKey(h)];ceSave();
     const fresh=courseHole(h.cid,h.ci,h.tee||null);h.shots[0]={...h.shots[0],x:fresh.shots[0].x,y:fresh.shots[0].y};if(!h.tee)h.yds=fresh.yds;h.len=fresh.len;persist(r);
     S.note=`Hole ${h.num} is back to the mapped tee box.`;$('#sheet').hidden=true;drawMap();renderNote()};
-  $('#pbtn').onclick=()=>{PS.open=true;renderPutt();drawMap()};
+  $('#pbtn').onclick=()=>{PS.open=true;renderPutt();fitShot(H());drawMap()};
   if(useG(h)){const sl=$('#gslot');if(GM){sl.replaceWith(GM.div);GM.fit=true}else{const d=document.createElement('div');d.id='gmap';sl.replaceWith(d)}}
   bindMap();
   drawMap();hinfo();
@@ -793,11 +793,11 @@ function renderBar(){
     <div class="bh"><b>Hole ${h.num||n}</b><small>Par ${h.par} · ${yds} yds${h.cid?` · tee to pin <span id="t2p">${Math.round(dist(h.shots[0],h.pin))}</span>`:''}</small></div>
     <button id="nx" aria-label="Next hole">›</button><button id="more" aria-label="Hole summary" class="more">⋯</button></div>
     <div class="br2"><div class="bs">${h.holed?`<b>Holed · ${c.strokes} (${sc>0?'+':''}${sc===0?'E':sc})</b><small>SG ${f2(c.tot)}</small>`:`<b>Shot ${h.shots.length}${h.shots.length===1?' · tee':''}</b><small>${fmtD(last.lie,dist(last,h.pin))} to the pin</small>`}</div>
-    <button id="un" ${h.shots.length<2&&!h.holed&&!last.tgt?'disabled':''}>Undo</button>
+    <button id="un" ${h.shots.length<2&&!h.holed&&!(last.tgt&&aims(h,h.shots.length-1))?'disabled':''}>Undo</button>
     <button id="ho" class="${h.holed?'holed':'hol'}">${h.holed?'Holed ✓':'Holed out'}</button></div>`;
   $('#pv').onclick=()=>goHole(-1);$('#nx').onclick=()=>goHole(1);
   $('#more').onclick=()=>{S.sheet=!S.sheet;$('#sheet').hidden=!S.sheet};
-  $('#un').onclick=()=>{if(h.holed)h.holed=false;else if(last.tgt&&last.lie!=='green'){last.tgt=null;HP.lock=null}else if(h.shots.length>1){h.shots.pop();const p=h.shots.at(-1);delete p.hit;if(p.miss){p.miss=null;p.leave=null}}S.sel=null;S.zoomOn=null;persist(r);drawMap();hinfo()};
+  $('#un').onclick=()=>{if(h.holed)h.holed=false;else if(last.tgt&&aims(h,h.shots.length-1)){last.tgt=null;HP.lock=null}else if(h.shots.length>1){h.shots.pop();const p=h.shots.at(-1);delete p.hit;if(p.miss){p.miss=null;p.leave=null}S.sel=null;fitShot(h)}S.sel=null;S.zoomOn=null;persist(r);drawMap();hinfo()};
   $('#ho').onclick=()=>{h.holed=!h.holed;if(h.holed)PS.open=false;persist(r);drawMap();hinfo()};
 }
 function renderNote(){const el=$('#note');if(!el)return;el.hidden=!S.note;if(S.note){el.innerHTML=`<span>${S.note}</span><button aria-label="Dismiss">✕</button>`;el.querySelector('button').onclick=()=>{S.note='';renderNote()}}}
@@ -825,29 +825,45 @@ function hinfo(){
 let VB=null,drag=null;
 function fieldPts(h){
   const n=h.shots.length,ai=activeT(h)!=null?activeT(h):(S.sel!=null&&S.sel<n?S.sel:n-1),b=h.shots[ai];
-  const P=[b,h.pin];const t=ai!=null&&h.shots[ai].lie!=='green'?h.shots[ai].tgt||defT(h,ai):null;if(t)P.push(t);
+  const P=[b,h.pin];const t=aims(h,ai)?h.shots[ai].tgt||defT(h,ai):null;if(t)P.push(t);
   if(h.cid)geo(h).line.forEach(([x,y])=>{if(y>b.y+5)P.push({x,y})});
   return P;
 }
+// room to leave at the sides, in yards: less for shorter shots, so the ball and the hole fill the screen
+const sidePad=h=>Math.max(8,Math.min(32,dist(fieldPts(h)[0],h.pin)*.12));
+// a ball on the green: frame it with the hole, clear of the buttons and the putting panel
+const puttFit=h=>!h.holed&&h.shots.at(-1).lie==='green';
+function puttPad(h){const e=$('#putt');return puttingOn(h)?{t:62,b:(e&&e.offsetHeight||310)+30}:{t:110,b:100}}
+// show the next shot: the ball, its way to the hole and the hole
+function fitShot(h){S.mode=puttFit(h)?'green':'hole';S.zoomV=null;S.zoomOn=null;if(GM)GM.fit=true;$('#vh').classList.toggle('on',S.mode==='hole');$('#vg').classList.toggle('on',S.mode==='green')}
+// drawn map: glide from the old view to the new one
+function glide(from){
+  if(!from||useG(H())||matchMedia('(prefers-reduced-motion:reduce)').matches)return;const h=H(),to=VB,t0=performance.now();if(!to||to===from)return;
+  const step=()=>{if(drag||S.zoomV!==glide.v||H()!==h||S.view!=='hole'){if(S.zoomV===glide.v)S.zoomV=null;return}
+    const q=Math.min(1,(performance.now()-t0)/320),e=1-(1-q)**3,m=k=>from[k]+(to[k]-from[k])*e;
+    S.zoomV=glide.v=q<1?{x:m('x'),y:m('y'),w:m('w'),h:m('h'),k:m('k')}:null;drawMap();if(q<1)requestAnimationFrame(step)};
+  S.zoomV=glide.v=from;drawMap();requestAnimationFrame(step)}
 function puttingOn(h){return!h.holed&&h.shots.at(-1).lie==='green'&&PS.open}
 function vbox(h,cw,ch){
   let cx,cy,w,hh;
+  if(S.mode==='green'&&puttFit(h)){const b=h.shots.at(-1),p=h.pin,d=puttPad(h);
+    const s=Math.min(cw/20,(cw-110)/Math.max(1,Math.abs(b.x-p.x)),Math.max(120,ch-d.t-d.b)/Math.max(1,Math.abs(b.y-p.y)));
+    w=cw/s;hh=ch/s;return{x:(b.x+p.x)/2-w/2,y:-(b.y+p.y)/2-(d.t+(ch-d.t-d.b)/2)/s,w,h:hh,k:1/s}}
   if(S.mode==='green'){const W=44,s=Math.min(cw/W,ch/W);w=cw/s;hh=ch/s;cx=h.cid?h.pin.x:h.pin.x*.5;cy=h.cid?h.pin.y:(h.len+h.pin.y)/2}
   else if(h.cid){
     const P=fieldPts(h);
     const xs=P.map(p=>p.x),ys=P.map(p=>p.y);
-    let x0=Math.min(...xs)-32,x1=Math.max(...xs)+32;if(x1-x0<70){const m=(x0+x1)/2;x0=m-35;x1=m+35}const y0=Math.min(...ys)-14,y1=Math.max(...ys)+26;
+    const sp=sidePad(h),x0=Math.min(...xs)-sp,x1=Math.max(...xs)+sp,y0=Math.min(...ys)-1,y1=Math.max(...ys)+1;
     // clear pixels for the buttons at the top, and the tray (and Plan's club buttons) at the bottom
-    const bp=S.plan?238:96,tp=70,s=Math.min(Math.max(ch*.35,ch-bp-tp)/(y1-y0),cw/(x1-x0)),Y0=y0-bp/s,Y1=y1+tp/s;
+    const bp=planOn(h)?250:110,tp=105,s=Math.min(Math.max(ch*.35,ch-bp-tp)/(y1-y0),cw/(x1-x0)),Y0=y0-bp/s,Y1=y1+tp/s;
     w=cw/s;hh=ch/s;cx=(x0+x1)/2;cy=(Y0+Y1)/2;
   }
   else{
     const P=fieldPts(h),ys=[h.len+GRY+10,h.pin.y+12,...P.map(p=>p.y)];
     const y0=Math.min(...ys)-14,y1=Math.max(...ys)+4;
-    const xm=Math.max(54,...P.map(p=>Math.abs(p.x)+10));
+    const xm=Math.max(Math.min(54,18+dist(P[0],h.pin)*.2),...P.map(p=>Math.abs(p.x)+10));
     const bp=80,s=Math.min((ch-bp)/(y1-y0),cw/(2*xm));w=cw/s;hh=ch/s;cx=0;cy=(y0+y1-bp/s)/2;
   }
-  if(puttingOn(h))cy-=hh*.22;
   return{x:cx-w/2,y:-(cy+hh/2),w,h:hh,k:w/cw};
 }
 function drawMap(){
@@ -1003,7 +1019,7 @@ function zoomBall(d){
     gScale(Math.max(1,Math.min(6,rc.width/HOVW/v)),c);done({x:rc.left+c.x,y:rc.top+c.y})};
   requestAnimationFrame(wait)}
 /* the tray at the bottom of the map: target, auto lock, ball */
-const canBall=h=>{const l=h.shots.at(-1);return!h.holed&&(l.lie==='green'||!!l.tgt)};
+const canBall=h=>{const l=h.shots.at(-1);return!h.holed&&(!aims(h,h.shots.length-1)||!!l.tgt)};
 function dockUI(){
   const el=$('#dock'),h=H();if(!el||!h)return;const ti=activeT(h),lk=HP.lock&&HP.lock===lockKey(h),r=HP.res,busy=lk&&(!r||r.busy);
   el.hidden=ti==null&&h.holed;$('#dtgt').hidden=$('#dauto').hidden=ti==null;$('#dball').hidden=h.holed;
@@ -1052,9 +1068,10 @@ function afterDrop(i,close){
   if(hz==='ob'){p.pen=Math.max(1,p.pen||0);s.x=p.x;s.y=p.y;s.lie=p.lie;
     S.note=`Shot ${i} went out of bounds: 1 penalty stroke added (stroke and distance). Ball ${i+1} is back where shot ${i} was played.`}
 
-  // placed while zoomed in close: show the whole green, or the hole if it ended up off the green
-  if(close){setMode(s.lie==='green'?'green':'hole');S.zoomOn='b'+i}
-  persist(r);drawMap();hinfo();
+  // the newest ball: fit the screen to the next shot
+  const from=VB,next=i>0&&i===h.shots.length-1;
+  if(next){fitShot(h);if(S.mode==='green')S.zoomOn='b'+i}else if(close){setMode(s.lie==='green'?'green':'hole');S.zoomOn='b'+i}
+  persist(r);drawMap();hinfo();if(next)glide(from);
 }
 function zoomOut(h){S.zoomOn=null;S.zoomV=null;if(S.mode==='green'){S.mode='hole';$('#vh').classList.add('on');$('#vg').classList.remove('on')}if(GM)GM.fit=true}
 function endDrag(e){
@@ -1274,22 +1291,24 @@ function zoomGAt(W,pt){
   GM.map.setZoom(z);GM.map.setCenter({lat:ll.lat-dy/110574,lng:ll.lng+dx/(111320*cl)});
 }
 function gRot(){return!!(GM&&GM.map.getRenderingType&&google.maps.RenderingType&&GM.map.getRenderingType()===google.maps.RenderingType.VECTOR)}
+function holePts(h){const P=fieldPts(h),sp=sidePad(h),xs=P.map(p=>p.x);return[...P,{x:Math.min(...xs)-sp,y:P[0].y},{x:Math.max(...xs)+sp,y:P[0].y}]}
+function greenPts(h){const p=h.pin,b=h.shots.at(-1);if(!puttFit(h))return[{x:p.x-22,y:p.y-22},{x:p.x+22,y:p.y+22}];
+  const mx=(b.x+p.x)/2;return[b,p,{x:mx-8,y:p.y},{x:mx+8,y:p.y}]}
 function fitG(){
   const h=H();
   if(gRot()){
     // vector map: turn the map so the tee is at the bottom and the green at the top, then frame the hole in its own frame
     const div=$('#gmap'),cw=div.clientWidth,ch=div.clientHeight;let P;
-    if(S.mode==='green'){P=[{x:h.pin.x-22,y:h.pin.y-22},{x:h.pin.x+22,y:h.pin.y+22}];if(puttingOn(h))P.push({x:h.pin.x,y:h.pin.y-40})}
-    else{P=fieldPts(h).slice();P.push({x:P[0].x,y:P[0].y-14})}
+    if(S.mode==='green')P=greenPts(h);else P=holePts(h);
     const xs=P.map(p=>p.x),ys=P.map(p=>p.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
-    const cl=Math.cos(toLL(h,h.pin).lat*Math.PI/180),TP=100,BP=S.plan&&S.mode!=='green'?246:100;
-    const zw=Math.log2(156543.03*cl*(cw-48)/Math.max(1,(x1-x0)*0.9144)),zh=Math.log2(156543.03*cl*(ch-TP-BP)/Math.max(1,(y1-y0)*0.9144)),z=Math.max(14,Math.min(21,Math.min(zw,zh)));
+    const cl=Math.cos(toLL(h,h.pin).lat*Math.PI/180),pp=S.mode==='green'&&puttFit(h)?puttPad(h):{t:110,b:planOn(h)&&S.mode!=='green'?250:110},TP=pp.t,BP=pp.b;
+    const zw=Math.log2(156543.03*cl*(cw-48)/Math.max(1,(x1-x0)*0.9144)),zh=Math.log2(156543.03*cl*Math.max(120,ch-TP-BP)/Math.max(1,(y1-y0)*0.9144)),z=Math.max(14,Math.min(21,Math.min(zw,zh)));
     const ypx=156543.03*cl/2**z/0.9144,c=toLL(h,{x:(x0+x1)/2,y:(y0+y1)/2+(TP-BP)/2*ypx});
     GM.map.moveCamera({center:c,zoom:z,heading:holeBrg(h),tilt:0});return}
   const b=new google.maps.LatLngBounds();
-  if(S.mode==='green'){[[-22,-22],[22,22]].forEach(([dx,dy])=>b.extend(toLL(h,{x:h.pin.x+dx,y:h.pin.y+dy})));if(puttingOn(h))b.extend(toLL(h,{x:h.pin.x,y:h.pin.y-40}))}
-  else{const P=fieldPts(h),bl=P[0];P.forEach(p=>b.extend(toLL(h,p)));b.extend(toLL(h,{x:bl.x,y:bl.y-14}))}
-  GM.map.fitBounds(b,{top:60,bottom:S.plan&&S.mode!=='green'?246:110,left:24,right:24});
+  (S.mode==='green'?greenPts(h):holePts(h)).forEach(p=>b.extend(toLL(h,p)));
+  const pp=S.mode==='green'&&puttFit(h)?puttPad(h):{t:100,b:planOn(h)&&S.mode!=='green'?250:110};
+  GM.map.fitBounds(b,{top:pp.t,bottom:pp.b,left:24,right:24});
 }
 const XH='<circle cx="18" cy="18" r="10.5" fill="none" stroke="#ff3b30" stroke-width="2.5"/><path d="M2.5 18h8M25.5 18h8M18 2.5v8M18 25.5v8" stroke="#ff3b30" stroke-width="2.5" stroke-linecap="round"/><circle cx="18" cy="18" r="3" fill="#ff3b30"/>';
 const XHAIR=`<svg width="30" height="30" viewBox="0 0 36 36" aria-hidden="true">${XH}</svg>`;
@@ -1354,7 +1373,11 @@ function bindMapG(){
 }
 
 /* ---------- targets ---------- */
-function activeT(h){const n=h.shots.length;if(drag&&drag.moved&&drag.dock&&drag.dock.kind==='ball')return h.shots[n-2].lie==='green'?null:n-2;if(S.sel!=null&&S.sel<n&&h.shots[S.sel].lie!=='green')return S.sel;if(!h.holed&&h.shots[n-1].lie!=='green')return n-1;return null}
+// a chip or pitch (off the green, 50 yards or closer) needs no target and no Plan: just place the ball
+const shortG=(h,i)=>isSG(h.shots[i],dist(h.shots[i],h.pin));
+const aims=(h,i)=>h.shots[i].lie!=='green'&&!shortG(h,i);
+function activeT(h){const n=h.shots.length;if(drag&&drag.moved&&drag.dock&&drag.dock.kind==='ball')return aims(h,n-2)?n-2:null;if(S.sel!=null&&S.sel<n&&h.shots[S.sel].lie!=='green')return aims(h,S.sel)?S.sel:null;if(!h.holed&&aims(h,n-1))return n-1;return null}
+const planOn=h=>S.plan&&activeT(h)!=null;
 function tLabel(h,i){const s=h.shots[i],t=s.tgt;if(isLineT(h,i))return Math.round(dist(s,t))+' yds';const d=dist(t,h.pin);return d*3<1?'At the pin':guess(t,h)==='green'?Math.round(d*3)+' ft':Math.round(d)+' yds'}
 function isLineT(h,i){return(i===0||h.shots[i].lie==='tee')&&h.par>=4}
 function defT(h,i){const s=h.shots[i];
@@ -1418,7 +1441,7 @@ function renderPutt(){
   if(q('#pmk'))q('#pmk').onclick=()=>{last.miss=null;last.leave=null;h.holed=true;persist(r);
     S.note='';goHole(1)};
   if(q('#pms'))q('#pms').onclick=()=>{PS.stage='miss';renderPutt()};
-  if(q('#pcl'))q('#pcl').onclick=()=>{PS.open=false;renderPutt();drawMap()};
+  if(q('#pcl'))q('#pcl').onclick=()=>{PS.open=false;renderPutt();fitShot(h);drawMap()};
   if(q('#pun'))q('#pun').onclick=()=>{if(h.shots.length<2)return;h.shots.pop();const p=h.shots.at(-1);if(p.miss){p.miss=null;p.leave=null}
     if(p.lie!=='green'){S.mode='hole';S.zoomV=null;$('#vh').classList.add('on');$('#vg').classList.remove('on');if(GM)GM.fit=true}
     S.sel=null;PS.key='';persist(r);drawMap();hinfo()};
@@ -1430,7 +1453,7 @@ function renderPutt(){
     const V={u:[1,0],d:[-1,0],l:[0,1],r:[0,-1],ul:[1,1],ur:[1,-1],dl:[-1,1],dr:[-1,-1]}[PS.dir],n=Math.hypot(V[0],V[1]);
     const ax=(V[0]*ux+V[1]*lx)/n,ay=(V[0]*uy+V[1]*ly)/n;
     last.miss=PS.dir;last.leave=f;h.shots.push({x:h.pin.x+ax*yd,y:h.pin.y+ay*yd,lie:'green',pen:0});
-    persist(r);drawMap();hinfo()});
+    fitShot(h);persist(r);drawMap();hinfo()});
 }
 function firstPutt(h){const k=h.shots.findIndex(s=>s.lie==='green');return k<0?h.shots.length-1:k}
 /* ---------- shot details: club, wind, lie, situation ---------- */
@@ -2733,11 +2756,11 @@ function planFit(h){const r=HP.res;if(!r||!r.best)return;const st=h.shots[r.ti],
 function hpInfo(h){
   dockUI();
   let el=$('#plinfo');const mw=$('#mw');if(!mw)return;
-  if(!S.plan){if(el)el.remove();hpSliders(h,null);return}
+  {const vp=$('#vp');if(vp)vp.hidden=activeT(h)==null}
+  if(!planOn(h)){if(el)el.remove();hpSliders(h,null);return}
   if(!el){el=document.createElement('div');el.id='plinfo';el.className='plinfo';mw.appendChild(el)}
   const r=HP.res,ti=activeT(h);let html='';
-  if(ti==null)html=`<div class="pli"><span>Plan works from a ball off the green.</span></div>`;
-  else if(!r||r.busy||r.ti!==ti||!h.shots[r.ti])html=`<div class="pli"><span>${HP.info||'Calculating…'}</span></div>`;
+  if(!r||r.busy||r.ti!==ti||!h.shots[r.ti])html=`<div class="pli"><span>${HP.info||'Calculating…'}</span></div>`;
   else if(!r.best)html=`<div class="pli"><span>No clear chip-out found from here. Check the lie, or move the ball.</span></div>`;
   else{const a=hpAim(h),best=r.tee?(r.clubs[HP.club]||r.best):r.best,lm=r.tee||r.rec?null:LIEM[lieKey(h.shots[r.ti])],B=bag();
     const more=`<button class="plsm" id="plopen" aria-label="Show plan details" aria-expanded="${!!HP.open}">${HP.open?'✕':'⋯'}</button>`;
