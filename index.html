@@ -169,6 +169,9 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .wmph{display:flex;align-items:center;gap:12px;margin-top:6px}.wmph input{flex:1;accent-color:var(--deep)}.wmph b{min-width:64px;text-align:right}
 .plrg{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.plrg small{margin-right:4px}.plrg button{min-height:30px;padding:2px 10px;font-size:12px;border-radius:15px}.plrg button.on{background:var(--deep);color:#fff}
 .plrw{width:44px;height:150px;position:relative}
+.pladj.pm{width:100px;column-gap:0;grid-template-columns:52px 44px;justify-content:start}.pladj.pm>:not(.plpm){grid-column:1}
+.plpm{grid-column:2;grid-row:1/4;align-self:stretch;display:flex;flex-direction:column;justify-content:center;gap:12px}
+.plpm button{width:44px;height:44px;min-height:0;padding:0;border-radius:14px;font-size:22px;font-weight:600;background:var(--card);color:var(--deep)}
 .plsm{position:relative}.plbtns{display:flex;gap:8px;pointer-events:auto}.plsm.plw{width:auto;padding:0 12px;font-size:14px}.pldot{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:#ff9f0a}
 .plrw input{position:absolute;left:50%;top:50%;width:150px;height:44px;margin:0;transform:translate(-50%,-50%) rotate(-90deg);accent-color:var(--deep);touch-action:none}
 .plbest i{font-style:normal;color:var(--deep);font-weight:600;margin-left:6px}
@@ -2271,12 +2274,21 @@ const roughKey=()=>HP.roughOv||(R()&&R().rough)||'normal',rgh=()=>ROUGH[roughKey
 const baseFt=D=>D<=80?-3:D<=150?-3+(D-80)*8/70:D<=200?5+(D-150)*10/50:15+(D-200)*.2;
 const noSpinFt=D=>D<=80?Math.max(1,6*D/80):D<=150?6+(D-80)*6/70:D<=200?12+(D-150)*8/50:20+(D-200)*.16;
 const fromRough=s=>s&&s.lie==='rough';
-const appRange=s=>fromRough(s)?[0,60]:[-30,30];
+// roll limits for shots into the green: [yards to the pin, most spin-back, most release], feet, sliding smoothly between rows.
+// Sand and par-3 tees use the fairway rows. Owen set 60/250 rough, 100 fairway and "a foot or two" of spin past 140; the rest are estimates.
+const ROLL_LIM={fairway:[[60,-10,15],[100,-15,15],[120,-8,18],[140,-2,19],[150,-2,20],[200,0,30],[250,0,40]],
+  rough:[[60,0,30],[100,0,35],[120,0,37],[150,0,40],[200,0,45],[250,0,50]]};
+function rollLim(s,D){const T=ROLL_LIM[fromRough(s)?'rough':'fairway'];if(D<=T[0][0])return T[0].slice(1);
+  for(let i=1;i<T.length;i++)if(D<=T[i][0]){const p=T[i-1],q=T[i],f=(D-p[0])/(q[0]-p[0]);return[p[1]+(q[1]-p[1])*f,p[2]+(q[2]-p[2])*f]}
+  return T[T.length-1].slice(1)}
+// the same limits in whole feet, for the slider
+const appRange=(s,D)=>{const[a,b]=rollLim(s,D);return[Math.ceil(a)||0,Math.round(b)]};
 // course firmness for the round: default driver roll (yards), approach release (feet), and roll kept after landing in rough
 const FIRM={soft:{tee:4,app:-8,rf:.5,n:'Soft'},normal:{tee:10,app:0,rf:1,n:'Normal'},firm:{tee:25,app:10,rf:1.5,n:'Firm'}};
 const firmKey=()=>HP.firmOv||(R()&&R().firm)||'normal',fm=()=>FIRM[firmKey()]||FIRM.normal;
-const appRollDef=(s,D)=>(fromRough(s)?noSpinFt(D)*rgh().mul:baseFt(D))+fm().app;
-const appRollFt=(s,D)=>{const[a,b]=appRange(s);return Math.max(a,Math.min(b,appRollDef(s,D)+(HP.rollOff||0)))};
+const appRollDef=(s,D)=>{const[a,b]=rollLim(s,D);return Math.max(a,Math.min(b,(fromRough(s)?noSpinFt(D)*rgh().mul:baseFt(D))+fm().app))};
+// your own setting is added on top: it can go past the forward limit (the plus button), never past the spin-back limit
+const appRollFt=(s,D)=>Math.max(rollLim(s,D)[0],appRollDef(s,D)+(HP.rollOff||0));
 // tee roll (driver, yards): set on a hole, carries on to later holes, 10 by default; other tee clubs land steeper
 const TEE_RS={D:1,'3':.8,'5W':.75,H:.6};
 function teeRoll(){if(HP.rollTOv!=null)return HP.rollTOv;const r=R();if(!r)return fm().tee;for(let j=r.cur||0;j>=0;j--){const v=r.holes[j]&&r.holes[j].rollT;if(v!=null)return v}return fm().tee}
@@ -2343,7 +2355,7 @@ const OVK=['windOv','dOv','roughOv','firmOv','rollTOv','rollOff'];
 function withCond(c,fn){const o=OVK.map(k=>HP[k]);OVK.forEach(k=>{HP[k]=c[k]});try{return fn()}finally{OVK.forEach((k,i)=>{HP[k]=o[i]})}}
 function condNow(h,st){const w=windCtx(h,st);return{windOv:w?{mph:w.mph,rel:w.rel}:{mph:0,rel:0},dOv:dOther(h,st),roughOv:roughKey(),firmOv:firmKey(),rollTOv:teeRoll(),rollOff:0}}
 const condKey=c=>c.windOv.mph?[c.windOv.mph,c.windOv.rel.toFixed(1),c.dOv,c.roughOv,c.firmOv,c.rollTOv].join('|'):['-',c.dOv,c.roughOv,c.firmOv,c.rollTOv].join('|');
-const BVER='t3',CEH={};
+const BVER='t4',CEH={};
 // a short fingerprint of the hole's marked areas, so saved shot values survive a reload but not a course edit
 function ceHash(cid){const o=CEH[cid];if(o&&o.v===CEV)return o.h;let t='';try{const c=CE[cid]||{};t=JSON.stringify([c.areas,c.hide,c.retype])}catch(e){}let x=5381;for(let i=0;i<t.length;i++)x=(x*33^t.charCodeAt(i))>>>0;CEH[cid]={v:CEV,h:x.toString(36)};return CEH[cid].h}
 const WARM={};
@@ -2737,21 +2749,6 @@ function hpInfo(h){
   const g=$('#plgo');if(g)g.onclick=()=>{const c=r.tee?(r.clubs[HP.club]||r.best):r.best,s=h.shots[r.ti];s.tgt={x:c.x,y:c.y};persist(R());drawMap()};
   hpSliders(h,r&&r.ti===ti&&ti!=null&&!r.rec?r:null);
 }
-// roll-out slider: tee shots on par 4s and 5s in yards (carries on to later holes), approaches in feet (this shot only)
-function hpRollOld(h,r){
-  let el=$('#plroll');const mw=$('#mw');if(!mw)return;
-  if(!r||!S.plan){if(el)el.remove();return}
-  const st=h.shots[r.ti],tee=r.tee,[a,b]=tee?[0,40]:appRange(st),dPin=dist(st,h.pin);
-  const val=()=>tee?teeRoll():Math.round(appRollFt(st,dPin)),lab=v=>tee?v+'y':(v>0?'+':v<0?'−':'')+Math.abs(v)+'ft';
-  const mode=tee?'t':'a'+a;
-  if(!el||el.dataset.m!==mode){if(el)el.remove();el=document.createElement('div');el.id='plroll';el.className='pladj';el.dataset.m=mode;
-    el.innerHTML=`<b id="plrollv"></b><div class="plrw"><input type="range" min="${a}" max="${b}" step="1" aria-label="${tee?'Roll-out in yards':'Roll-out in feet, minus spins back'}"></div><small>Roll</small>`;mw.appendChild(el);
-    const inp=el.querySelector('input'),set=v=>{if(tee){const hh=H();hh.rollT=v;persist(R())}else HP.rollOff=v-Math.round(appRollDef(st,dPin))};
-    let raf=0;inp.oninput=()=>{el.querySelector('b').textContent=lab(+inp.value);if(!tee)return;set(+inp.value);if(raf)return;raf=requestAnimationFrame(()=>{raf=0;HP.fast=true;HP.key=null;drawMap()})};
-    inp.onchange=()=>{set(+inp.value);HP.fast=false;HP.key=null;drawMap()};
-    el.querySelector('b').onclick=()=>{if(tee){delete H().rollT;persist(R())}else HP.rollOff=0;HP.key=null;drawMap()}}
-  el.classList.toggle('sh',tee);const inp=el.querySelector('input'),v=val();if(document.activeElement!==inp&&+inp.value!==v)inp.value=v;el.querySelector('b').textContent=lab(v);
-}
 function hpSlider(h,show){hpSliders(h,show?HP.res:null)}
 // three vertical sliders, left to right: wind, distance (other), roll-out. Double-tap one to set it to neutral.
 function vSlider(id,mw,mode,a,b,step,aria,name){let el=$('#'+id);if(el&&el.dataset.m!==mode){el.remove();el=null}
@@ -2784,17 +2781,21 @@ function hpSliders(h,r){
   di.onchange=()=>{if(Date.now()-(HP.dblT||0)<300)return;setDadj(rd,hi,si,+di.value);persist(rd);redo(false)};
   dbl(ed,()=>{setDadj(rd,hi,si,0);persist(rd);redo(false)});
   // roll-out
-  const[a,b]=tee?[0,40]:appRange(st),er=vSlider('plroll',mw,tee?'t':'a'+a,a,b,1,tee?'Roll-out in yards':'Roll-out in feet, minus spins back','Roll');
-  const ri=er.querySelector('input'),rv=()=>tee?teeRoll():Math.round(appRollFt(st,dPin)),rl=v=>tee?v+'y':(v>0?'+':v<0?'−':'')+Math.abs(v)+'ft';
+  // tee shots on par 4s and 5s in yards (carries on to later holes), everything else in feet (this shot only, limits by lie and distance)
+  const[a,b]=tee?[0,40]:appRange(st,dPin),er=vSlider('plroll',mw,tee?'t':'a',a,b,1,tee?'Roll-out in yards':'Roll-out in feet, minus spins back','Roll');
+  const ri=er.querySelector('input');ri.min=a;ri.max=b;const rv=()=>tee?teeRoll():Math.round(appRollFt(st,dPin)),rl=v=>tee?v+'y':(v>0?'+':v<0?'−':'')+Math.abs(v)+'ft';
   const rset=v=>{if(tee){h.rollT=v;persist(rd)}else HP.rollOff=v-Math.round(appRollDef(st,dPin))};
   ri.oninput=()=>{er.querySelector('b').textContent=rl(+ri.value);if(!tee)return;rset(+ri.value);if(raf)return;raf=requestAnimationFrame(()=>{raf=0;redo(true)})};
   ri.onchange=()=>{if(Date.now()-(HP.dblT||0)<300)return;rset(+ri.value);redo(false)};
   dbl(er,()=>{if(tee){h.rollT=fm().tee;persist(rd)}else HP.rollOff=0;redo(false)});
+  // plus and minus: one unit a tap. Plus can go past the top of the slider, minus stops at the most spin-back (0 from the rough and off the tee)
+  if(!er.querySelector('.plpm')){er.classList.add('pm');er.insertAdjacentHTML('beforeend',`<div class="plpm"><button data-rs="1" aria-label="One ${tee?'yard':'foot'} more roll">+</button><button data-rs="-1" aria-label="One ${tee?'yard':'foot'} less roll">−</button></div>`)}
+  er.querySelectorAll('[data-rs]').forEach(q=>q.onclick=()=>{rset(Math.max(a,Math.min(99,rv()+ +q.dataset.rs)));ri.blur();redo(false)});
   // show current values (leave a slider alone while it is being dragged)
   const sync=(el,inp,v,txt)=>{if(document.activeElement!==inp&&+inp.value!==v)inp.value=v;el.querySelector('b').textContent=txt};
   const v1=wv();sync(ew,wi,v1,wl(v1));const v2=dadjAt(rd,hi,si);sync(ed,di,v2,dl(v2));const v3=rv();sync(er,ri,v3,rl(v3));
   const mr=mw.getBoundingClientRect(),pi=$('#plinfo'),bt=pi?Math.max(60,mr.bottom-pi.getBoundingClientRect().top+8):60,pa=$('#pane');
-  const topLim=(pa&&!pa.hidden&&pa.offsetHeight?pa.getBoundingClientRect().bottom-mr.top:64)+8,room=mr.height-bt-topLim,trk=Math.max(56,Math.min(150,room-86));
+  const topLim=(pa&&!pa.hidden&&pa.offsetHeight?pa.getBoundingClientRect().bottom-mr.top:64)+8,room=mr.height-bt-topLim,trk=Math.max(56,Math.min(230,room-86));
   const tight=room-86<56;[ew,ed,er].forEach((e,k)=>{e.style.display=tight?'none':'';e.style.left=(10+58*k)+'px';e.style.top='auto';e.style.bottom=bt+'px';const w=e.querySelector('.plrw'),i=e.querySelector('input');w.style.height=trk+'px';i.style.width=trk+'px'});
 }
 // auto lock: puts this shot's target on the best aim and keeps it there if the wind, club or lie changes; dragging the target releases it
@@ -2808,7 +2809,7 @@ function autoLock(h){
   requestAnimationFrame(()=>{if(S.view==='hole'&&!drag){drawMap();hinfo()}})}
 function planSync(h){
   const hk=R().id+':'+(R().cur||0);if(HP.hole!==hk){HP.hole=hk;HP.picked=false}
-  const rk=hk+':'+activeT(h);if(HP.rollFor!==rk){HP.rollFor=rk;HP.rollOff=0}
+  const rk=hk+':'+activeT(h)+(fromRough(h.shots[activeT(h)])?'r':'');if(HP.rollFor!==rk){HP.rollFor=rk;HP.rollOff=0}
   if(HP.lock&&HP.lock!==lockKey(h))HP.lock=null;
   if(!S.plan&&!HP.lock){HP.key=null;HP.job++;hpInfo(h);hpG(h);return}
   const ti=activeT(h);
