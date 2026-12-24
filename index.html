@@ -99,8 +99,11 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .mtop{position:absolute;top:10px;left:10px;display:flex;gap:6px}
 .mtop button{background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);color:var(--ink);border:0;min-height:38px;border-radius:19px;box-shadow:0 1px 6px #0002}
 .mtop button.on{background:var(--deep);color:#fff}
-#dock{position:absolute;right:10px;bottom:10px;display:flex;align-items:center;gap:8px;background:#0c3b2ee6;color:#fff;border:0;touch-action:none;min-height:52px;padding:0 16px}
-#dock i{width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px #0003}
+#dock{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:2px;padding:4px;border-radius:20px;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 8px #0003;transition:opacity .15s}
+#dock.drag{opacity:.4}
+#dock>button:not(.pbtn){width:76px;min-height:56px;padding:5px 0 4px;background:none;color:var(--ink);border-radius:16px;display:grid;justify-items:center;align-content:center;gap:2px;line-height:1.1;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#dock small{font-size:11px;font-weight:600}#dock svg{display:block;pointer-events:none}
+#dock .grab{touch-action:none;cursor:grab}#dock>button.off{opacity:.3}#dock>#dauto.on{background:var(--deep);color:#fff}
 #tip{position:absolute;pointer-events:none;color:#fff;transform:translate(-50%,-100%);white-space:nowrap;line-height:1.2;z-index:2;text-align:center;text-shadow:0 1px 2px #0009}
 #tip b{font-size:17px;font-weight:700;display:block}
 #tip span{font-size:12px;font-weight:600}
@@ -142,7 +145,7 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .edtop{display:flex;justify-content:space-between;align-items:center;margin:10px;padding:8px 8px 8px 14px;border-radius:16px;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 8px #0002}
 .edp{margin:10px;padding:12px;border-radius:16px;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 8px #0003;display:grid;gap:8px}
 .edp small{color:var(--mute)}.edc{flex-wrap:nowrap;overflow-x:auto}.edc button{flex:none;min-height:38px;font-size:14px;padding:0 12px}.edp .row button{min-height:40px}.edc button i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;border:1px solid #0004}
-.sug{position:absolute;left:10px;right:10px;bottom:12px;z-index:7;padding:12px;border-radius:16px;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 8px #0003;display:grid;gap:8px;font-size:15px}
+.sug{position:absolute;left:10px;right:10px;bottom:calc(12px + var(--dk,0px));z-index:7;padding:12px;border-radius:16px;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 8px #0003;display:grid;gap:8px;font-size:15px}
 .dtcup{fill:#1d1d1f;stroke:#fff;stroke-width:1.5}
 .wtres{display:grid;gap:2px;text-align:center;padding:18px}.wtres b{font-size:44px;letter-spacing:-.03em}.wtres small,.wtres span{color:var(--mute)}
 .plinfo{position:absolute;left:10px;right:76px;top:58px;z-index:5;display:grid;gap:6px;pointer-events:none}
@@ -168,7 +171,7 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .plsm{position:relative}.plbtns{display:flex;gap:8px;pointer-events:auto}.plsm.plw{width:auto;padding:0 12px;font-size:14px}.pldot{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:#ff9f0a}
 .plrw input{position:absolute;left:50%;top:50%;width:150px;height:44px;margin:0;transform:translate(-50%,-50%) rotate(-90deg);accent-color:var(--deep);touch-action:none}
 .plbest i{font-style:normal;color:var(--deep);font-weight:600;margin-left:6px}
-#mw .plinfo{top:auto;bottom:10px;left:10px;right:10px}
+#mw .plinfo{top:auto;bottom:calc(10px + var(--dk,0px));left:10px;right:10px}
 .plc{display:flex;gap:6px;overflow-x:auto}
 .plc button{min-height:44px;padding:2px 10px;display:grid;line-height:1.1;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 6px #0002;flex:none}
 .plc button small{font-size:11px;font-weight:600;color:var(--mute)}.plc button.on{background:var(--deep);color:#fff}.plc button.on small{color:#fff}
@@ -237,8 +240,9 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .hm.ball.sel b{border-color:var(--acc);width:30px;height:30px;left:-15px;top:-15px}
 .hm span{position:absolute;left:17px;top:-9px;white-space:nowrap;color:#fff;font:700 12px -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;text-shadow:0 1px 2px #000a;pointer-events:none}
 .hm.pin svg{position:absolute;left:-3px;top:-37px}.hm.pin::before{top:-40px;height:50px}
-.hm.t svg{position:absolute;left:-18px;top:-18px}.hm.t span{left:21px}
-.hm.t .dia{position:absolute;left:-8px;top:-8px;width:16px;height:16px;background:#ff4fd8;border:2px solid #fff;transform:rotate(45deg);box-sizing:border-box}
+.hm.t span{left:12px}.hm.t.drag span{left:24px}
+.hm.t i{position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:#ff3b30;border:1.5px solid #fff;box-sizing:border-box}
+.hm.t svg{position:absolute;left:-18px;top:-18px;display:none}.hm.t.drag svg{display:block}
 .rail{position:absolute;right:10px;top:10px;display:grid;gap:6px;z-index:3}
 .rail button{width:58px;min-height:52px;padding:4px 2px;border:0;border-radius:14px;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);color:var(--ink);box-shadow:0 1px 6px #0002;display:grid;place-items:center;line-height:1.1}
 .rail button small{font-size:11px;font-weight:600;opacity:.85}.rail button b{font-size:15px}.rail button.on{background:var(--deep);color:#fff}
@@ -266,7 +270,7 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .mm .mk{background:var(--pos);border-color:var(--pos);color:#fff}.mm .ms{background:var(--neg);border-color:var(--neg);color:#fff}
 .lv{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 .lv button{min-width:40px;min-height:40px;padding:0 6px}.lv button:disabled{opacity:.4;cursor:default}
-body.putting #dock{display:none}
+body.putting #dock,.editing #dock{display:none}
 body.playing .top,body.playing #sync{display:none}body.playing main{padding:0}
 .play{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg);z-index:10}
 .play .mw{flex:1;height:auto;min-height:0;border-radius:0}
@@ -281,7 +285,7 @@ body.playing .top,body.playing #sync{display:none}body.playing main{padding:0}
 .shh{display:flex;align-items:center;gap:8px;margin-bottom:8px}.shh b{margin-right:auto;font-size:17px}.shh button{width:40px;min-height:40px;padding:0}
 .note2{position:absolute;left:10px;right:76px;top:60px;z-index:5;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);color:var(--ink);border-radius:12px;padding:8px 10px;font-size:14px;display:flex;gap:8px;align-items:flex-start;box-shadow:0 4px 14px #0003}
 .note2 button{min-height:28px;width:28px;padding:0;background:none;border:0}
-.pbtn{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:6;background:var(--deep);color:#fff;border:0;border-radius:999px;padding:0 28px;min-height:48px;font-size:18px;font-weight:800;box-shadow:0 6px 18px #0006}
+.pbtn{background:var(--deep);color:#fff;border:0;border-radius:999px;padding:0 28px;min-height:48px;font-size:18px;font-weight:800}
 #putt{position:absolute;left:8px;right:auto;bottom:8px;width:min(374px,calc(100% - 16px));padding:8px 10px;max-height:calc(100% - 70px)}
 #putt .ps{gap:4px}#putt .ph{flex-wrap:nowrap;gap:6px}#putt .ph b{font-size:15px;margin-right:auto}#putt .ph .pu{margin-left:0;min-height:48px;padding:0 16px;font-size:16px}
 #putt .bl{font-size:11px;color:var(--mute);line-height:1.2}
@@ -729,6 +733,8 @@ function vHole(){
   S.zoomV=null;S.zoomOn=null;PS.open=false;S.sheet=false;
   const r=R();if(!r)return go('rounds');
   const h=H();
+  // older versions put a default target on every shot: clear an untouched one from the shot still to be played
+  if(h&&h.cid&&COURSES[h.cid]&&!h.holed){const i=h.shots.length-1,t=h.shots[i].tgt;if(t&&h.shots[i].lie!=='green'&&dist(t,defT(h,i))<.05)h.shots[i].tgt=null}
   // a tee that an older version put in water: move it to its real box if the hole hasn't been started
   if(h&&h.cid&&COURSES[h.cid]&&h.tee&&h.shots.length===1&&!h.holed&&!h.teeOv&&clsAt(geo(h),h.shots[0])<2){const n=courseHole(h.cid,h.ci,h.tee),t=h.shots[0],q=n.shots[0];if(dist(t,q)>1){t.x=q.x;t.y=q.y;t.tgt=null;h.len=n.len;persist(r)}}
   app.innerHTML=`<div class="play">
@@ -736,7 +742,7 @@ function vHole(){
     <div class="mtop">${useG(h)&&navigator.geolocation?'<button id="gps">GPS</button>':''}<button id="vh" class="${S.mode==='hole'?'on':''}">Hole</button><button id="vg" class="${S.mode==='green'?'on':''}">Green</button>${h.cid?`<button id="vp" class="${S.plan?'on':''}">Plan</button>`:''}${h.cid&&COURSES[h.cid]&&COURSES[h.cid].sat&&!useG(h)?`<button id="vs" class="${S.sat?'on':''}">Aerial</button>`:''}</div>
     <div class="rail" id="rail"></div><div class="pane" id="pane" hidden></div>
     <div id="note" class="note2" hidden></div>
-    <button id="pbtn" class="pbtn" hidden>Putt</button>
+    <div id="dock" hidden><button id="dtgt" class="grab" aria-label="Target: drag it onto the map">${XHAIR}<small>Target</small></button><button id="dauto" aria-label="Auto lock: put the target on the best aim">${AUTOI}<small>Auto lock</small></button><button id="pbtn" class="pbtn" hidden>Putt</button><button id="dball" class="grab" aria-label="Ball: drag it to where the shot finished">${BALLI}<small>Ball</small></button></div>
     <div id="putt" hidden></div>
     <div class="sheet" id="sheet" hidden>
       <div class="shh"><b>Hole ${h.num||(r.cur||0)+1} · ${esc(r.course)}</b><button id="shx" aria-label="Close">✕</button></div>
@@ -747,7 +753,7 @@ function vHole(){
       <div class="row"><button id="rsum" class="pri">Round summary</button><button id="exit">Exit to rounds</button></div>
       ${h.cid?`<div class="row"><button id="edit">Edit course hazards</button><button id="teesv">Save tee box</button>${teeSaved(h)?'<button id="teers">Reset tee box</button>':''}</div>
       <p class="help">Tee box in the wrong place? Drag the tee ball to where it really is, then tap Save tee box. Every future round${h.tee?` from the ${esc((getCard(h.cid)||{tees:[]}).tees.find(t=>t.k===h.tee)?.name||'same')} tees`:''} and Plan will start there.</p>`:''}
-      <p class="help">Tap the map where the ball came to rest to add a shot, or press and drag to place it exactly. Tap a ball, target or the flag to zoom in, and tap again to zoom out.</p>
+      <p class="help">Drag the target onto the map, or tap Auto lock for the best aim. Then drag the ball to where the shot finished. Drop an icon back on the tray to cancel. Tap a ball, target or the flag to zoom in, and tap again to zoom out.</p>
     </div>
   </div>
   <div class="bar" id="bar"></div>
@@ -783,11 +789,11 @@ function renderBar(){
     <div class="bh"><b>Hole ${h.num||n}</b><small>Par ${h.par} · ${yds} yds${h.cid?` · tee to pin <span id="t2p">${Math.round(dist(h.shots[0],h.pin))}</span>`:''}</small></div>
     <button id="nx" aria-label="Next hole">›</button><button id="more" aria-label="Hole summary" class="more">⋯</button></div>
     <div class="br2"><div class="bs">${h.holed?`<b>Holed · ${c.strokes} (${sc>0?'+':''}${sc===0?'E':sc})</b><small>SG ${f2(c.tot)}</small>`:`<b>Shot ${h.shots.length}${h.shots.length===1?' · tee':''}</b><small>${fmtD(last.lie,dist(last,h.pin))} to the pin</small>`}</div>
-    <button id="un" ${h.shots.length<2&&!h.holed?'disabled':''}>Undo</button>
+    <button id="un" ${h.shots.length<2&&!h.holed&&!last.tgt?'disabled':''}>Undo</button>
     <button id="ho" class="${h.holed?'holed':'hol'}">${h.holed?'Holed ✓':'Holed out'}</button></div>`;
   $('#pv').onclick=()=>goHole(-1);$('#nx').onclick=()=>goHole(1);
   $('#more').onclick=()=>{S.sheet=!S.sheet;$('#sheet').hidden=!S.sheet};
-  $('#un').onclick=()=>{if(h.holed)h.holed=false;else if(h.shots.length>1){h.shots.pop();const p=h.shots.at(-1);delete p.hit;if(p.miss){p.miss=null;p.leave=null}}S.sel=null;S.zoomOn=null;persist(r);drawMap();hinfo()};
+  $('#un').onclick=()=>{if(h.holed)h.holed=false;else if(last.tgt&&last.lie!=='green'){last.tgt=null;HP.lock=null}else if(h.shots.length>1){h.shots.pop();const p=h.shots.at(-1);delete p.hit;if(p.miss){p.miss=null;p.leave=null}}S.sel=null;S.zoomOn=null;persist(r);drawMap();hinfo()};
   $('#ho').onclick=()=>{h.holed=!h.holed;if(h.holed)PS.open=false;persist(r);drawMap();hinfo()};
 }
 function renderNote(){const el=$('#note');if(!el)return;el.hidden=!S.note;if(S.note){el.innerHTML=`<span>${S.note}</span><button aria-label="Dismiss">✕</button>`;el.querySelector('button').onclick=()=>{S.note='';renderNote()}}}
@@ -815,7 +821,7 @@ function hinfo(){
 let VB=null,drag=null;
 function fieldPts(h){
   const n=h.shots.length,ai=activeT(h)!=null?activeT(h):(S.sel!=null&&S.sel<n?S.sel:n-1),b=h.shots[ai];
-  const P=[b,h.pin];const t=ai!=null&&h.shots[ai].lie!=='green'?tgt(h,ai):null;if(t)P.push(t);
+  const P=[b,h.pin];const t=ai!=null&&h.shots[ai].lie!=='green'?h.shots[ai].tgt||defT(h,ai):null;if(t)P.push(t);
   if(h.cid)geo(h).line.forEach(([x,y])=>{if(y>b.y+5)P.push({x,y})});
   return P;
 }
@@ -827,14 +833,15 @@ function vbox(h,cw,ch){
     const P=fieldPts(h);
     const xs=P.map(p=>p.x),ys=P.map(p=>p.y);
     let x0=Math.min(...xs)-32,x1=Math.max(...xs)+32;if(x1-x0<70){const m=(x0+x1)/2;x0=m-35;x1=m+35}const y0=Math.min(...ys)-14,y1=Math.max(...ys)+26;
-    const bp=S.plan?190:80,s0=Math.min(ch/(y1-y0),cw/(x1-x0)),Y0=y0-bp/s0,Y1=y1+75/s0;
-    const s=Math.min(ch/(Y1-Y0),cw/(x1-x0));w=cw/s;hh=ch/s;cx=(x0+x1)/2;cy=(Y0+Y1)/2;
+    // clear pixels for the buttons at the top, and the tray (and Plan's club buttons) at the bottom
+    const bp=S.plan?238:96,tp=70,s=Math.min(Math.max(ch*.35,ch-bp-tp)/(y1-y0),cw/(x1-x0)),Y0=y0-bp/s,Y1=y1+tp/s;
+    w=cw/s;hh=ch/s;cx=(x0+x1)/2;cy=(Y0+Y1)/2;
   }
   else{
     const P=fieldPts(h),ys=[h.len+GRY+10,h.pin.y+12,...P.map(p=>p.y)];
     const y0=Math.min(...ys)-14,y1=Math.max(...ys)+4;
     const xm=Math.max(54,...P.map(p=>Math.abs(p.x)+10));
-    const s=Math.min(ch/(y1-y0),cw/(2*xm));w=cw/s;hh=ch/s;cx=0;cy=(y0+y1)/2;
+    const bp=80,s=Math.min((ch-bp)/(y1-y0),cw/(2*xm));w=cw/s;hh=ch/s;cx=0;cy=(y0+y1-bp/s)/2;
   }
   if(puttingOn(h))cy-=hh*.22;
   return{x:cx-w/2,y:-(cy+hh/2),w,h:hh,k:w/cw};
@@ -881,12 +888,9 @@ function drawMap(){
   h.shots.forEach(s=>{if(s.hz&&s.pmode)o+=`<path d="M${s.hz.x-4*k} ${-s.hz.y-4*k}l${8*k} ${8*k}M${s.hz.x+4*k} ${-s.hz.y-4*k}l${-8*k} ${8*k}" stroke="#ff5a5a" stroke-width="${2.5*k}"/>`});
   // target
   const ti=activeT(h);
-  if(ti!=null){const s=h.shots[ti],t=tgt(h,ti),M='#ff4fd8';
-    if(isLineT(h,ti)){const d=dist(s,t)||1,D=Math.max(d+60,330),ex=s.x+(t.x-s.x)/d*D,ey=s.y+(t.y-s.y)/d*D;
-      o+=`<line x1="${s.x}" y1="${-s.y}" x2="${ex}" y2="${-ey}" stroke="${M}" stroke-width="${2.5*k}"/><g data-k="t" style="cursor:grab"><circle cx="${t.x}" cy="${-t.y}" r="${22*k}" fill="transparent"/><rect x="${t.x-7*k}" y="${-t.y-7*k}" width="${14*k}" height="${14*k}" fill="${M}" stroke="#fff" stroke-width="${2*k}" transform="rotate(45 ${t.x} ${-t.y})"/></g>`}
-    else o+=`<line x1="${s.x}" y1="${-s.y}" x2="${t.x}" y2="${-t.y}" stroke="${M}" stroke-width="${1.5*k}" stroke-dasharray="${4*k} ${4*k}"/><g data-k="t" style="cursor:grab"><circle cx="${t.x}" cy="${-t.y}" r="${22*k}" fill="transparent"/><circle cx="${t.x}" cy="${-t.y}" r="${10*k}" fill="none" stroke="${M}" stroke-width="${3*k}"/><path d="M${t.x-15*k} ${-t.y}h${10*k}M${t.x+5*k} ${-t.y}h${10*k}M${t.x} ${-t.y-15*k}v${10*k}M${t.x} ${-t.y+5*k}v${10*k}" stroke="${M}" stroke-width="${2.5*k}"/></g>`;
-  }
-  if(ti!=null){const t=tgt(h,ti);o+=`<text x="${t.x+14*k}" y="${-t.y+4*k}" font-size="${11*k}" fill="#fff">${tLabel(h,ti)}</text>`}
+  if(ti!=null&&h.shots[ti].tgt){const s=h.shots[ti],t=s.tgt,M='#ff3b30',on=drag&&drag.k==='t';
+    o+=`<line x1="${s.x}" y1="${-s.y}" x2="${t.x}" y2="${-t.y}" stroke="${M}" stroke-width="${3*k}" stroke-linecap="round" stroke-dasharray="0 ${7*k}"/><g data-k="t" style="cursor:grab"><circle cx="${t.x}" cy="${-t.y}" r="${22*k}" fill="transparent"/><circle cx="${t.x}" cy="${-t.y}" r="${5.25*k}" fill="${M}" stroke="#fff" stroke-width="${1.5*k}"/>${on?`<g transform="translate(${t.x-18*k} ${-t.y-18*k}) scale(${k})">${XH}</g>`:''}</g>
+    <text x="${t.x+(on?24:12)*k}" y="${-t.y+4*k}" font-size="${11*k}" fill="#fff">${tLabel(h,ti)}</text>`}
   // balls
   h.shots.forEach((s,i)=>{
     const sel=S.sel===i,d=dist(s,h.pin),x=s.x,y=-s.y,r=(sel?10:8.5)*k;
@@ -915,7 +919,7 @@ function tip(e){
   const x=Math.max(90,Math.min(mw.width-90,e.clientX-mw.left)),y=Math.max(70,e.clientY-mw.top-46);
   t.style.left=x+'px';t.style.top=y+'px';
 }
-function startDrag(e,k,isNew){if(k==='t')HP.lock=false;
+function startDrag(e,k,isNew){if(k==='t')HP.lock=null;
   drag={k,id:e.pointerId,x:e.clientX,y:e.clientY,moved:isNew,isNew,ti:k==='t'?activeT(H()):null,touch:e.pointerType==='touch'};S.note='';
   e.preventDefault();
 }
@@ -939,24 +943,52 @@ function relKeep(){const rc=mapRect(),m=drag.m,M=44;let dx=0,dy=0;
   if(m.y<rc.top+M+40)dy=m.y-(rc.top+M+40);else if(m.y>rc.bottom-M)dy=m.y-(rc.bottom-M);
   if(dx||dy){panView(dx,dy);m.x-=dx;m.y-=dy}}
 function relSet(){const h=H(),p=toYd({clientX:drag.m.x,clientY:drag.m.y});
-  if(drag.k==='t')h.shots[drag.ti].tgt=p;else{h.pin=p;const t2=$('#t2p');if(t2)t2.textContent=Math.round(dist(h.shots[0],h.pin))}
+  if(drag.k==='t')h.shots[drag.ti].tgt=p;
+  else{if(drag.k==='pin')h.pin=p;else{const i=+drag.k,s=h.shots[i];s.x=p.x;s.y=p.y;if(i>0)s.lie=guess(p,h)}
+    const t2=$('#t2p');if(t2)t2.textContent=Math.round(dist(h.shots[0],h.pin))}
   drawMap();tip({clientX:drag.m.x,clientY:drag.m.y})}
 function edgeLoop(){if(!drag||!drag.edge){if(drag)drag.loop=false;return}panView(drag.edge[0]*6,drag.edge[1]*6);drag.panned=true;relSet();requestAnimationFrame(edgeLoop)}
-function moveTo(e0){
-  const h=H(),e=e0; // finger offset disabled for now
-  if(drag.k==='pin'||drag.k==='t'){
-    const rc=mapRect(),E=30;drag.m={x:e0.clientX,y:e0.clientY};
-    drag.edge=[e0.clientX<rc.left+E?-1:e0.clientX>rc.right-E?1:0,e0.clientY<rc.top+E?-1:e0.clientY>rc.bottom-E?1:0];if(!drag.edge[0]&&!drag.edge[1])drag.edge=null;
-    if(drag.edge&&!drag.loop){drag.loop=true;requestAnimationFrame(edgeLoop)}
-    relSet();return}
-  let p=toYd(e);
-  if(drag.k==='pin')h.pin=p;
-  else{const i=+drag.k,s=h.shots[i];s.x=p.x;s.y=p.y;if(i>0)s.lie=guess(p,h);
-  }
-  drawMap();tip(e);
-  const t2=$('#t2p');if(t2)t2.textContent=Math.round(dist(h.shots[0],h.pin));
+// on a touch screen the icon pops up above the thumb, so you can see where it is going
+const LIFT=68,LIFTMS=140;
+const liftT=()=>drag.t0==null?1:Math.min(1,(performance.now()-drag.t0)/LIFTMS);
+function moveTo(e){
+  drag.f={x:e.clientX,y:e.clientY};
+  if(drag.touch&&drag.t0==null){drag.t0=performance.now();requestAnimationFrame(liftLoop)}
+  dragPlace()}
+function liftLoop(){if(!drag||!drag.f)return;dragPlace();if(liftT()<1)requestAnimationFrame(liftLoop)}
+function dragPlace(){
+  const q=liftT(),rc=mapRect(),E=30,m=drag.m={x:drag.f.x,y:drag.f.y-(drag.touch?LIFT*(1-(1-q)**3):0)};
+  // near an edge the map scrolls along, but not while an icon is still leaving the tray
+  if(!drag.dock||m.y<rc.bottom-90)drag.out=true;
+  drag.edge=q<1||!drag.out?null:[m.x<rc.left+E?-1:m.x>rc.right-E?1:0,m.y<rc.top+E?-1:m.y>rc.bottom-E?1:0];if(drag.edge&&!drag.edge[0]&&!drag.edge[1])drag.edge=null;
+  if(drag.edge&&!drag.loop){drag.loop=true;requestAnimationFrame(edgeLoop)}
+  relSet();
+}
+/* the tray at the bottom of the map: target, auto lock, ball */
+const canBall=h=>{const l=h.shots.at(-1);return!h.holed&&(l.lie==='green'||!!l.tgt)};
+function dockUI(){
+  const el=$('#dock'),h=H();if(!el||!h)return;const ti=activeT(h),lk=HP.lock&&HP.lock===lockKey(h),r=HP.res,busy=lk&&(!r||r.busy);
+  el.hidden=ti==null&&h.holed;$('#dtgt').hidden=$('#dauto').hidden=ti==null;$('#dball').hidden=h.holed;
+  $('#dball').classList.toggle('off',!canBall(h));$('#dball').setAttribute('aria-disabled',!canBall(h));
+  el.classList.toggle('drag',!!(drag&&drag.moved));
+  const a=$('#dauto');a.classList.toggle('on',!!lk);a.querySelector('small').textContent=busy?((HP.info||'').match(/\d+%/)||['Finding…'])[0]:'Auto lock';
+  $('#mw').style.setProperty('--dk',el.hidden?'0px':'72px');
+}
+function bindDock(){
+  const grab=(b,kind)=>{b.oncontextmenu=e=>e.preventDefault();b.onpointerdown=e=>{
+    const h=H();if(drag||(useG(h)&&!(GM&&GM.ov&&GM.ov.getProjection())))return;
+    if(kind==='ball'&&!canBall(h)){e.preventDefault();S.note='Set your target first: drag it onto the map, or tap Auto lock.';renderNote();return}
+    const ti=activeT(h);if(kind==='t'&&ti==null)return;
+    try{b.setPointerCapture(e.pointerId)}catch(_){}
+    const lock=HP.lock;startDrag(e,kind==='t'?'t':String(h.shots.length),false);HP.lock=lock;
+    drag.dock={kind,tgt:kind==='t'?h.shots[ti].tgt:null};renderNote()}};
+  grab($('#dtgt'),'t');grab($('#dball'),'ball');
+  $('#dauto').onclick=()=>{const h=H(),ti=activeT(h);if(ti==null)return;S.note='';
+    if(!h.cid||!COURSES[h.cid]){h.shots[ti].tgt=defT(h,ti);persist(R())}else HP.lock=lockKey(h);
+    drawMap();hinfo()};
 }
 function bindMap(){
+  bindDock();
   if(useG(H()))return bindMapG();
   const svg=$('#map');
   svg.onpointerdown=e=>{
@@ -964,26 +996,18 @@ function bindMap(){
     const h=H(),t=e.target.closest('[data-k]');
     try{svg.setPointerCapture(e.pointerId)}catch(_){}
     if(t){startDrag(e,t.dataset.k,false);return}
-    if(h.holed)return;
-    const p=toYd(e);h.shots.push({x:p.x,y:p.y,lie:guess(p,h),pen:0});
-    startDrag(e,String(h.shots.length-1),true);moveTo(e);
-  };
-  if($('#dock'))$('#dock').onpointerdown=e=>{
-    const h=H();if(h.holed){h.holed=false}
-    const p=toYd(e);h.shots.push({x:p.x,y:p.y,lie:guess(p,h),pen:0});
-    startDrag(e,String(h.shots.length-1),true);drag.live=true;moveTo(e);
   };
   new ResizeObserver(()=>{if(!drag)drawMap()}).observe(svg);
 }
 window.addEventListener('pointermove',e=>{
   if(!drag||e.pointerId!==drag.id)return;
   if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5)return;
-  drag.moved=true;drag.live=true;e.preventDefault();moveTo(e);
+  if(!drag.moved&&drag.dock){const h=H();if(drag.dock.kind==='t')HP.lock=null;else h.shots.push({x:0,y:0,lie:'fairway',pen:0})}
+  drag.moved=true;e.preventDefault();moveTo(e);
 },{passive:false});
 function afterDrop(i){
   S.zoomV=useG(H())||!VB?null:VB;S.zoomOn='b'+i;
   const h=H(),r=R();S.sel=null;const s=h.shots[i],hz=i>0&&hazAt(s,h),p=h.shots[i-1];
-  if(p&&!p.tgt&&p.lie!=='green')p.tgt=defT(h,i-1);
   if(hz==='water'||hz==='ob')p.hit={x:s.x,y:s.y}; // where it really finished, before the drop
   if(hz==='water'){p.pen=Math.max(1,p.pen||0);const D=dist(p,s),ux=(p.x-s.x)/(D||1),uy=(p.y-s.y)/(D||1);let t=0;while(t<D&&hazAt({x:s.x+ux*t,y:s.y+uy*t},h)==='water')t+=1;t=Math.min(D,t+2);s.x+=ux*t;s.y+=uy*t;s.lie=guess(s,h);
     S.note=`Shot ${i} went in the water: 1 penalty stroke added. Ball ${i+1} is at a drop spot just outside where it crossed into the hazard. Drag it if you dropped somewhere else.`}
@@ -996,10 +1020,13 @@ function zoomOut(h){S.zoomOn=null;S.zoomV=null;if(S.mode==='green'){S.mode='hole
 function endDrag(e){
   if(!drag||e.pointerId!==drag.id)return;
   const d=drag,r=R(),h=H();drag=null;$('#tip').hidden=true;if(GM)GM.map.setOptions({gestureHandling:'greedy'});
+  if(d.dock){const b=$('#dock').getBoundingClientRect(),back=e.type==='pointercancel'||(e.clientX>b.left&&e.clientX<b.right&&e.clientY>b.top&&e.clientY<b.bottom);
+    if(!d.moved){S.note=d.dock.kind==='t'?'Drag the target onto the map.':'Drag the ball to where the shot finished.';renderNote();return}
+    if(back){if(d.dock.kind==='t')h.shots[d.ti].tgt=d.dock.tgt;else h.shots.pop();drawMap();hinfo();return}}
   if(d.k==='t'||d.k==='pin'){
     if(!d.moved){const ti=activeT(h);
       if(S.zoomOn===d.k)zoomOut(h);
-      else if(d.k==='pin'||ti!=null){zoomCenter(d.k==='pin'?44:(isLineT(h,ti)?70:44),d.k==='pin'?h.pin:tgt(h,ti));S.zoomV=useG(h)?null:VB;S.zoomOn=d.k}}
+      else if(d.k==='pin'||ti!=null){zoomCenter(d.k==='pin'?44:(isLineT(h,ti)?70:44),d.k==='pin'?h.pin:h.shots[ti].tgt);S.zoomV=useG(h)?null:VB;S.zoomOn=d.k}}
     else if(!useG(h))S.zoomV=VB;
     persist(r);drawMap();hinfo()}
   else if(!d.moved){const i=+d.k,key='b'+i;S.sel=S.sel===i?null:i;
@@ -1215,28 +1242,31 @@ function fitG(){
     if(S.mode==='green'){P=[{x:h.pin.x-22,y:h.pin.y-22},{x:h.pin.x+22,y:h.pin.y+22}];if(puttingOn(h))P.push({x:h.pin.x,y:h.pin.y-40})}
     else{P=fieldPts(h).slice();P.push({x:P[0].x,y:P[0].y-14})}
     const xs=P.map(p=>p.x),ys=P.map(p=>p.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
-    const cl=Math.cos(toLL(h,h.pin).lat*Math.PI/180),TP=100,BP=S.plan&&S.mode!=='green'?180:50;
+    const cl=Math.cos(toLL(h,h.pin).lat*Math.PI/180),TP=100,BP=S.plan&&S.mode!=='green'?246:100;
     const zw=Math.log2(156543.03*cl*(cw-48)/Math.max(1,(x1-x0)*0.9144)),zh=Math.log2(156543.03*cl*(ch-TP-BP)/Math.max(1,(y1-y0)*0.9144)),z=Math.max(14,Math.min(21,Math.min(zw,zh)));
     const ypx=156543.03*cl/2**z/0.9144,c=toLL(h,{x:(x0+x1)/2,y:(y0+y1)/2+(TP-BP)/2*ypx});
     GM.map.moveCamera({center:c,zoom:z,heading:holeBrg(h),tilt:0});return}
   const b=new google.maps.LatLngBounds();
   if(S.mode==='green'){[[-22,-22],[22,22]].forEach(([dx,dy])=>b.extend(toLL(h,{x:h.pin.x+dx,y:h.pin.y+dy})));if(puttingOn(h))b.extend(toLL(h,{x:h.pin.x,y:h.pin.y-40}))}
   else{const P=fieldPts(h),bl=P[0];P.forEach(p=>b.extend(toLL(h,p)));b.extend(toLL(h,{x:bl.x,y:bl.y-14}))}
-  GM.map.fitBounds(b,{top:60,bottom:S.plan&&S.mode!=='green'?180:70,left:24,right:24});
+  GM.map.fitBounds(b,{top:60,bottom:S.plan&&S.mode!=='green'?246:110,left:24,right:24});
 }
-const XHAIR='<svg width="36" height="36" viewBox="0 0 36 36"><circle cx="18" cy="18" r="9" fill="none" stroke="#ff4fd8" stroke-width="3"/><path d="M3 18h10M23 18h10M18 3v10M18 23v10" stroke="#ff4fd8" stroke-width="2.5"/></svg>';
+const XH='<circle cx="18" cy="18" r="10.5" fill="none" stroke="#ff3b30" stroke-width="2.5"/><path d="M2.5 18h8M25.5 18h8M18 2.5v8M18 25.5v8" stroke="#ff3b30" stroke-width="2.5" stroke-linecap="round"/><circle cx="18" cy="18" r="3" fill="#ff3b30"/>';
+const XHAIR=`<svg width="30" height="30" viewBox="0 0 36 36" aria-hidden="true">${XH}</svg>`;
+const AUTOI='<svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H6a2 2 0 0 0-2 2v3M21 4h3a2 2 0 0 1 2 2v3M9 26H6a2 2 0 0 1-2-2v-3M21 26h3a2 2 0 0 0 2-2v-3"/><circle cx="15" cy="15" r="5"/><circle cx="15" cy="15" r="1.4" fill="currentColor"/></svg>';
+const BALLI='<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="11" fill="#fff" stroke="#1d1d1f" stroke-width="1.5"/><g fill="#b9b9c0"><circle cx="11" cy="11" r="1.2"/><circle cx="15.5" cy="9.5" r="1.2"/><circle cx="19.5" cy="12" r="1.2"/><circle cx="10" cy="15.5" r="1.2"/><circle cx="14.7" cy="14.3" r="1.2"/><circle cx="19" cy="16.7" r="1.2"/><circle cx="13" cy="19" r="1.2"/><circle cx="17" cy="20.3" r="1.2"/></g></svg>';
 const FLAG='<svg width="26" height="40" viewBox="0 0 26 40"><line x1="3" y1="4" x2="3" y2="37" stroke="#fff" stroke-width="2.5"/><path d="M3 4l18 6-18 6z" fill="#e4002b"/><circle cx="3" cy="37" r="3" fill="#0e1a13"/></svg>';
 function hmHTML(h,ti){
   let o=`<div class="hm pin" data-k="pin">${FLAG}</div>`;
-  if(ti!=null)o+=`<div class="hm t" data-k="t">${isLineT(h,ti)?'<i class="dia"></i>':XHAIR}<span></span></div>`;
+  if(ti!=null&&h.shots[ti].tgt)o+=`<div class="hm t" data-k="t"><i></i><svg width="36" height="36" viewBox="0 0 36 36">${XH}</svg><span></span></div>`;
   h.shots.forEach((s,i)=>{o+=`<div class="hm ball ${S.sel===i?'sel':''}" data-k="${i}"><b>${i+1}</b>${(i===h.shots.length-1||S.sel===i||S.mode==='green')?'<span></span>':''}</div>`});
   return o;
 }
 function syncHM(h){
-  const el=GM.ov.el,ti=activeT(h),key=[h.shots.length,ti,S.sel,S.mode,h.holed,ti!=null&&isLineT(h,ti)].join('|');
+  const el=GM.ov.el,ti=activeT(h),key=[h.shots.length,ti,S.sel,S.mode,h.holed,ti!=null&&!!h.shots[ti].tgt].join('|');
   if(el.dataset.key!==key){el.dataset.key=key;el.innerHTML=hmHTML(h,ti)}
   el.querySelectorAll('.hm').forEach(d=>{const k=d.dataset.k,sp=d.querySelector('span');
-    if(k==='pin')d._p=h.pin;else if(k==='t'){d._p=tgt(h,ti);if(sp)sp.textContent=tLabel(h,ti)}else{const s=h.shots[+k];d._p=s;if(sp)sp.textContent=fmtD(s.lie,dist(s,h.pin))}});
+    if(k==='pin')d._p=h.pin;else if(k==='t'){d._p=h.shots[ti].tgt;d.classList.toggle('drag',!!drag&&drag.k==='t');if(sp)sp.textContent=tLabel(h,ti)}else{const s=h.shots[+k];d._p=s;if(sp)sp.textContent=fmtD(s.lie,dist(s,h.pin))}});
   posHM();
 }
 function posHM(){if(!GM||!GM.ov.getProjection())return;const pr=GM.ov.getProjection(),h=H();
@@ -1253,7 +1283,7 @@ function drawMapG(){
     map.addListener('renderingtype_changed',()=>{if(!drag){fitG();if(S.pane==='wind')renderRail()}});
     GM.path=new google.maps.Polyline({map,strokeOpacity:0,icons:[{icon:{path:'M 0,-1 0,1',strokeOpacity:1,strokeColor:'#fff',scale:2},offset:'0',repeat:'9px'}]});
     GM.aim=new google.maps.Polyline({map,strokeColor:'#ffe066',strokeOpacity:.9,strokeWeight:2});
-    GM.tl=new google.maps.Polyline({map,strokeColor:'#ff4fd8',strokeOpacity:1,strokeWeight:3});
+    GM.tl=new google.maps.Polyline({map,strokeOpacity:0,icons:[{icon:{path:google.maps.SymbolPath.CIRCLE,scale:1.6,fillColor:'#ff3b30',fillOpacity:1,strokeColor:'#ff3b30',strokeOpacity:1,strokeWeight:1},offset:'0',repeat:'8px'}]});
     class HM extends google.maps.OverlayView{
       constructor(){super();this.el=document.createElement('div');this.el.className='hml'}
       onAdd(){this.getPanes().overlayMouseTarget.appendChild(this.el);if(google.maps.OverlayView.preventMapHitsAndGesturesFrom)google.maps.OverlayView.preventMapHitsAndGesturesFrom(this.el);
@@ -1261,7 +1291,7 @@ function drawMapG(){
       draw(){posHM()}
       onRemove(){this.el.remove()}}
     GM.ov=new HM();GM.ov.setMap(map);
-    map.addListener('click',e=>{const h=H();if(S.edit){edTap(fromLL(h,e.latLng));return}if(h.holed||drag)return;const p=fromLL(h,e.latLng);h.shots.push({x:p.x,y:p.y,lie:guess(p,h),pen:0});afterDrop(h.shots.length-1)});
+    map.addListener('click',e=>{const h=H();if(S.edit)edTap(fromLL(h,e.latLng))});
   }
   syncHM(h);updLinesG();
   if(GM.fit&&!drag){GM.fit=false;fitG();requestAnimationFrame(()=>{if(gRot()&&!drag)fitG()})}
@@ -1270,16 +1300,13 @@ function drawMapG(){
 }
 function updLinesG(){const h=H(),pts=h.shots.map(s=>toLL(h,s));
   const ti=activeT(h);
-  if(ti==null)GM.tl.setPath([]);
-  else{const s=h.shots[ti],t=tgt(h,ti),ln=isLineT(h,ti);let e=t;if(ln){const d=dist(s,t)||1,D=Math.max(d+60,330);e={x:s.x+(t.x-s.x)/d*D,y:s.y+(t.y-s.y)/d*D}}
-    GM.tl.setOptions({strokeWeight:ln?3:1.5});GM.tl.setPath([toLL(h,s),toLL(h,e)])}
+  GM.tl.setPath(ti!=null&&h.shots[ti].tgt?[toLL(h,h.shots[ti]),toLL(h,h.shots[ti].tgt)]:[]);
   if(h.holed)pts.push(toLL(h,h.pin));GM.path.setPath(pts);
   GM.aim.setPath([]);
 }
 function bindMapG(){
-  if($('#dock'))$('#dock').onpointerdown=e=>{const h=H();if(!GM||!GM.ov.getProjection())return;if(h.holed)h.holed=false;
-    const p=gPx(e);h.shots.push({x:p.x,y:p.y,lie:guess(p,h),pen:0});startDrag(e,String(h.shots.length-1),true);drag.live=true;moveTo(e)};
-  const g=$('#gps');if(g)g.onclick=()=>{g.textContent='Locating…';
+  bindDock();
+  const g=$('#gps');if(g)g.onclick=()=>{if(!H().holed&&!canBall(H())){S.note='Set your target first, then GPS can mark where the ball finished.';renderNote();return}g.textContent='Locating…';
     navigator.geolocation.getCurrentPosition(pos=>{g.textContent='GPS';const h=H();const p=fromLL(h,{lat:pos.coords.latitude,lng:pos.coords.longitude});
       if(dist(p,h.pin)>1500){S.note='Your location is more than 1,500 yards from this hole, so no shot was added.';hinfo();return}
       if(h.holed)h.holed=false;h.shots.push({x:p.x,y:p.y,lie:guess(p,h),pen:0});afterDrop(h.shots.length-1);GM.fit=true;drawMap()},
@@ -1287,14 +1314,13 @@ function bindMapG(){
 }
 
 /* ---------- targets ---------- */
-function activeT(h){const n=h.shots.length;if(S.sel!=null&&S.sel<n&&h.shots[S.sel].lie!=='green')return S.sel;if(!h.holed&&h.shots[n-1].lie!=='green')return n-1;return null}
-function tLabel(h,i){const s=h.shots[i],t=tgt(h,i);if(isLineT(h,i))return Math.round(dist(s,t))+' yds';const d=dist(t,h.pin);return d*3<1?'At the pin':guess(t,h)==='green'?Math.round(d*3)+' ft':Math.round(d)+' yds'}
+function activeT(h){const n=h.shots.length;if(drag&&drag.moved&&drag.dock&&drag.dock.kind==='ball')return h.shots[n-2].lie==='green'?null:n-2;if(S.sel!=null&&S.sel<n&&h.shots[S.sel].lie!=='green')return S.sel;if(!h.holed&&h.shots[n-1].lie!=='green')return n-1;return null}
+function tLabel(h,i){const s=h.shots[i],t=s.tgt;if(isLineT(h,i))return Math.round(dist(s,t))+' yds';const d=dist(t,h.pin);return d*3<1?'At the pin':guess(t,h)==='green'?Math.round(d*3)+' ft':Math.round(d)+' yds'}
 function isLineT(h,i){return(i===0||h.shots[i].lie==='tee')&&h.par>=4}
 function defT(h,i){const s=h.shots[i];
   if(isLineT(h,i)){if(h.cid){const d=Math.min(260,dist(s,h.pin)*.65),an=fwAng(raster(h),h,s,d);return{x:s.x+Math.sin(an)*d,y:s.y+Math.cos(an)*d}}
     const d=dist(s,h.pin)||1,D=Math.min(270,d*.65);return{x:s.x+(h.pin.x-s.x)/d*D,y:s.y+(h.pin.y-s.y)/d*D}}
   return{x:h.pin.x,y:h.pin.y}}
-function tgt(h,i){const s=h.shots[i];if(!s.tgt)s.tgt=defT(h,i);return s.tgt}
 function missOf(h,i){const s=h.shots[i],end=h.shots[i+1]||(h.holed?h.pin:null);
   if(!end||s.lie==='green'||s.pen||!s.tgt)return null;
   const t=s.tgt,L=dist(s,t)||1,ax=(t.x-s.x)/L,ay=(t.y-s.y)/L,dx=end.x-s.x,dy=end.y-s.y,right=dx*ay-dy*ax;
@@ -2594,7 +2620,7 @@ function chipRel(h,st,p){const d=dist(st,h.pin)||1,ux=(h.pin.x-st.x)/d,uy=(h.pin
   return`${Math.round(dist(st,p))} yds, ${Math.abs(a)}° ${a>0?'right':'left'} of the line to the pin, leaving ${Math.round(dist(p,h.pin))} yds`}
 const aimTxt=(h,r,p)=>r.tee?teeRel(h,h.shots[r.ti],p):r.rec?chipRel(h,h.shots[r.ti],p):pinRel(h,h.shots[r.ti],p);
 const cutOf=(r,c)=>r.cut&&r.cut[c]||1;
-function hpAim(h){const r=HP.res;if(!r||r.busy||!r.best||!h.shots[r.ti]||r.ti!==activeT(h))return null;const st=h.shots[r.ti],t=tgt(h,r.ti),B=bag(),Dt=dist(st,t)||1,mx=offTee(B,st);
+function hpAim(h){const r=HP.res;if(!r||r.busy||!r.best||!h.shots[r.ti]||r.ti!==activeT(h)||!h.shots[r.ti].tgt)return null;const st=h.shots[r.ti],t=st.tgt,B=bag(),Dt=dist(st,t)||1,mx=offTee(B,st);
   if(r.tee){const c0=teeClubs(B).find(c=>c.c===HP.club);if(!c0)return null;const c={...c0,d:c0.d*(1+r.adj/100)*cutOf(r,c0.c)},p={x:st.x+(t.x-st.x)/Dt*c.d,y:st.y+(t.y-st.y)/Dt*c.d};
     return{sg:evalAim(raster(h),h,st,r.eSt,p,c,NS,rollCtx(h,st,true,c.d,c)),c,t:p,st}}
   if(r.rec){const cl=chipSpread(Dt);return{sg:evalAim(raster(h),h,st,r.eSt,t,cl),c:cl,t,st,bad:!chipOK(st,h.pin,t)?'not a chip-out (it heads at the pin and goes too far)':!chipClear(raster(h),st,t)?'blocked by trees':''}}
@@ -2638,6 +2664,7 @@ function planFit(h){const r=HP.res;if(!r||!r.best)return;const st=h.shots[r.ti],
   const svg=$('#map'),cw=svg.clientWidth,ch=svg.clientHeight,sc=Math.min((cw-2*SP)/Math.max(10,x1-x0),(ch-TP-BP)/Math.max(10,y1-y0)),w=cw/sc,hh=ch/sc,cy=(y0+y1)/2+(TP-BP)/2/sc;
   VB={x:(x0+x1)/2-w/2,y:-(cy+hh/2),w,h:hh,k:w/cw};S.zoomV=VB;S.zoomOn=null;drawMap()}
 function hpInfo(h){
+  dockUI();
   let el=$('#plinfo');const mw=$('#mw');if(!mw)return;
   if(!S.plan){if(el)el.remove();hpSliders(h,null);return}
   if(!el){el=document.createElement('div');el.id='plinfo';el.className='plinfo';mw.appendChild(el)}
@@ -2647,12 +2674,10 @@ function hpInfo(h){
   else if(!r.best)html=`<div class="pli"><span>No clear chip-out found from here. Check the lie, or move the ball.</span></div>`;
   else{const a=hpAim(h),best=r.tee?(r.clubs[HP.club]||r.best):r.best,lm=r.tee||r.rec?null:LIEM[lieKey(h.shots[r.ti])],B=bag();
     const more=`<button class="plsm" id="plopen" aria-label="Show plan details" aria-expanded="${!!HP.open}">${HP.open?'✕':'⋯'}</button>`;
-    html+=`<div class="plbtns"><button class="plsm ${HP.lock?'on':''}" id="pllock" aria-pressed="${!!HP.lock}" aria-label="Lock your target to the best aim"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="6"/><circle cx="10" cy="10" r="1.6" fill="currentColor"/><path d="M10 1v3M10 16v3M1 10h3M16 10h3"/></svg></button>`;
+    html+=`<div class="plbtns">`;
     // wind / distance / roll sliders live behind one button so they don't cover the map or the wind picker
     {const rd=R(),ti0=r.ti,wv=windAt(rd,rd.cur||0,ti0),set=(wv&&wv.mph)||dadjAt(rd,rd.cur||0,ti0)||HP.rollOff||(r.tee&&teeRoll()!==fm().tee);
       html+=`<button class="plsm ${HP.sl?'on':''}" id="plsl" aria-pressed="${!!HP.sl}" aria-label="Wind, distance and roll sliders"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 2v16M10 2v16M15 2v16"/><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="13" r="2" fill="currentColor"/></svg>${set&&!HP.sl?'<i class="pldot"></i>':''}</button>${PL.src==='mine'?`<button class="plsm plw ${HP.bias?'on':''}" id="plbias" aria-pressed="${!!HP.bias}" aria-label="Include your usual miss and aim to allow for it">Bias</button><button class="plsm plw" id="plrng" aria-label="Spread: on-course (your testing plus 15%) or range">${HP.range?'Range':'Course'}</button>`:''}</div>`}
-    // auto-target: keep the target on the best aim as the plan changes
-    if(HP.lock){const c=best,s0=h.shots[r.ti];if(!s0.tgt||Math.hypot(s0.tgt.x-c.x,s0.tgt.y-c.y)>0.5){s0.tgt={x:c.x,y:c.y};persist(R());requestAnimationFrame(()=>drawMap())}}
     html+=`<div class="plrow">${r.tee?`<div class="plc">${teeClubs(B).filter(c=>r.clubs[c.c]).map(c=>`<button data-pc="${c.c}" class="${HP.club===c.c?'on':''}"><b>${esc(c.c)}</b><small>${f2(r.clubs[c.c].sg)}</small></button>`).join('')}</div>`:''}</div>${more}`;
     // the best spot is a smoothed value; a target scored a hair above it is the same aim
     if(a&&!a.bad){const bs=(r.tee?(r.clubs[HP.club]||r.best):r.best).sg;if(a.sg>bs&&a.sg-bs<0.03)a.sg=bs}
@@ -2665,7 +2690,6 @@ function hpInfo(h){
       ${a&&a.bad?`<span>Your target: <small>${a.bad}. Tap Aim here or drag it to a chip-out.</small></span>`:a?`<span>Your target: <b class="${cls(a.sg)}">${f2(a.sg)}</b>${Math.abs(a.sg-best.sg)>0.005?` <small>(${f2(a.sg-best.sg)} vs best${r.tee?' with this club':''})</small>`:' <small>(best)</small>'}<br><small>${aimTxt(h,r,a.t)}${a.capped?' (beyond your longest shot)':''}</small></span>`:''}</div>`}
   el.innerHTML=html;
   const po=$('#plopen');if(po)po.onclick=()=>{HP.open=!HP.open;if(HP.open&&S.pane){S.pane=null;renderRail()}hpInfo(h)};
-  const pk=$('#pllock');if(pk)pk.onclick=()=>{HP.lock=!HP.lock;hpInfo(h)};
   const psl=$('#plsl');if(psl)psl.onclick=()=>{HP.sl=!HP.sl;hpInfo(h)};
   const pbi=$('#plbias');if(pbi)pbi.onclick=()=>{HP.bias=!HP.bias;HP.key=null;drawMap()};
   const prg=$('#plrng');if(prg)prg.onclick=()=>{HP.range=!HP.range;HP.key=null;drawMap()};
@@ -2736,15 +2760,25 @@ function hpSliders(h,r){
   const topLim=(pa&&!pa.hidden&&pa.offsetHeight?pa.getBoundingClientRect().bottom-mr.top:64)+8,room=mr.height-bt-topLim,trk=Math.max(56,Math.min(150,room-86));
   const tight=room-86<56;[ew,ed,er].forEach((e,k)=>{e.style.display=tight?'none':'';e.style.left=(10+58*k)+'px';e.style.top='auto';e.style.bottom=bt+'px';const w=e.querySelector('.plrw'),i=e.querySelector('input');w.style.height=trk+'px';i.style.width=trk+'px'});
 }
+// auto lock: puts this shot's target on the best aim and keeps it there if the wind, club or lie changes; dragging the target releases it
+const lockKey=h=>R().id+':'+(R().cur||0)+':'+activeT(h);
+function autoLock(h){
+  const r=HP.res;if(!HP.lock||drag||!r||r.busy||r.ti!==activeT(h))return;const s=h.shots[r.ti];
+  if(!r.best){HP.lock=null;S.note='No clear chip-out found from here, so there is no best aim. Drag the target yourself.';dockUI();renderNote();return}
+  const c=r.tee?(S.plan&&r.clubs[HP.club])||(s.club&&r.clubs[s.club])||r.best:r.best;
+  if(s.tgt&&Math.hypot(s.tgt.x-c.x,s.tgt.y-c.y)<=.5)return;
+  s.tgt={x:c.x,y:c.y};persist(R());if(c.c&&c.c!==effClub(h,r.ti))S.note=`Best aim is with ${teeName(c.c)}, ${Math.round(dist(s,c))} yds.`;
+  requestAnimationFrame(()=>{if(S.view==='hole'&&!drag){drawMap();hinfo()}})}
 function planSync(h){
   const hk=R().id+':'+(R().cur||0);if(HP.hole!==hk){HP.hole=hk;HP.picked=false}
   const rk=hk+':'+activeT(h);if(HP.rollFor!==rk){HP.rollFor=rk;HP.rollOff=0}
-  if(!S.plan){HP.key=null;HP.job++;hpInfo(h);hpG(h);return}
+  if(HP.lock&&HP.lock!==lockKey(h))HP.lock=null;
+  if(!S.plan&&!HP.lock){HP.key=null;HP.job++;hpInfo(h);hpG(h);return}
   const ti=activeT(h);
   if(ti==null){HP.res=null;HP.key=null;HP.job++}
   else if(!drag||drag.k==='t'){const s=h.shots[ti],key=[h.cid,h.ci,ti,s.x.toFixed(1),s.y.toFixed(1),s.lie,s.lieD,s.circ,h.pin.x.toFixed(1),h.pin.y.toFixed(1),PL.src,HP.bias?1:0,HP.range?1:0,HP.rollOff||0,teeRoll(),roughKey(),firmKey(),JSON.stringify(windAt(R(),R().cur||0,ti)),dadjAt(R(),R().cur||0,ti)].join('|');
     if(key!==HP.key){HP.key=key;const f=HP.fast;HP.fast=false;hpCompute(h,ti,f);if(f&&HP.res&&!HP.res.busy){drawMap();return}}}
-  hpInfo(h);hpG(h);
+  hpInfo(h);hpG(h);autoLock(h);
 }
 function hpG(h){
   if(!useG(h)||!GM)return;
