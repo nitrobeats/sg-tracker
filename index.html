@@ -2483,6 +2483,9 @@ function dtFit(){
   if(zx.length>=8){const r=corr(zx,zy);out.tilt={r,n:zx.length,rho:shrinkRho(r,zx.length)};if(out.app)out.app.rho=out.tilt.rho}
   return out}
 const ON_COURSE=1.15;
+// The simulator adds big misses itself (TAIL_P of shots at TAIL_M times the spread). Your measured spread already has yours in it,
+// so it is narrowed by what they add on average (1.10), and each one counts once.
+const BIGM=Math.sqrt(1+TAIL_P*(TAIL_M**2-1));
 function bag(){
   const b=DEMO_BAG.map(([c,d,lat,lon])=>({c,d,lat,lon,bl:0,bd:0,rho:DEMO_RHO}));
   if(PL.src!=='mine')return b;const f=dtFit();
@@ -2490,7 +2493,7 @@ function bag(){
   if(f.wedge)o.wedge=f.wedge;
   if(!HP.bias){o.forEach(x=>{x.bl=0;x.bd=0});if(o.wedge)o.wedge={...o.wedge,bl:0,bd:0}}
   // your testing is range spread; on the course it's wider (lies, pressure, conditions): +15% unless Range is picked
-  if(!HP.range){const k=ON_COURSE;o.forEach(x=>{if(x.mine){x.lat*=k;x.lon*=k}});if(o.wedge){const w=o.wedge;o.wedge={...w,lat:d=>w.lat(d)*k,lon:d=>w.lon(d)*k}}}
+  {const k=(HP.range?1:ON_COURSE)/BIGM;o.forEach(x=>{if(x.mine){x.lat*=k;x.lon*=k}});if(o.wedge){const w=o.wedge;o.wedge={...w,lat:d=>w.lat(d)*k,lon:d=>w.lon(d)*k}}}
   return o;
 }
 const hasMine=()=>{const f=dtFit();return!!(f.app||f.wedge||Object.keys(f.tee).length)};
