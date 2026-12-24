@@ -101,6 +101,7 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .mtop button.on{background:var(--deep);color:#fff}
 #dock{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:2px;padding:4px;border-radius:20px;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 8px #0003;transition:opacity .15s}
 #dock.drag{opacity:.4}
+.mtop,.rail{transition:opacity .15s}.close .mtop,.close .rail{opacity:0}.close .hm.t{display:none}.close #tip b{font-size:30px}
 #dock>button:not(.pbtn){width:76px;min-height:56px;padding:5px 0 4px;background:none;color:var(--ink);border-radius:16px;display:grid;justify-items:center;align-content:center;gap:2px;line-height:1.1;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 #dock small{font-size:11px;font-weight:600}#dock svg{display:block;pointer-events:none}
 #dock .grab{touch-action:none;cursor:grab}#dock>button.off{opacity:.3}#dock>#dauto.on{background:var(--deep);color:#fff}
@@ -753,7 +754,7 @@ function vHole(){
       <div class="row"><button id="rsum" class="pri">Round summary</button><button id="exit">Exit to rounds</button></div>
       ${h.cid?`<div class="row"><button id="edit">Edit course hazards</button><button id="teesv">Save tee box</button>${teeSaved(h)?'<button id="teers">Reset tee box</button>':''}</div>
       <p class="help">Tee box in the wrong place? Drag the tee ball to where it really is, then tap Save tee box. Every future round${h.tee?` from the ${esc((getCard(h.cid)||{tees:[]}).tees.find(t=>t.k===h.tee)?.name||'same')} tees`:''} and Plan will start there.</p>`:''}
-      <p class="help">Drag the target onto the map, or tap Auto lock for the best aim. Then drag the ball to where the shot finished. Drop an icon back on the tray to cancel. Tap a ball, target or the flag to zoom in, and tap again to zoom out.</p>
+      <p class="help">Drag the target onto the map, or tap Auto lock for the best aim. Then drag the ball to where the shot finished. Hold the ball still over the green to zoom in close. Drop an icon back on the tray to cancel. Tap a ball, target or the flag to zoom in, and tap again to zoom out.</p>
     </div>
   </div>
   <div class="bar" id="bar"></div>
@@ -851,7 +852,7 @@ function drawMap(){
   const svg=$('#map');if(!svg)return;
   const h=H(),cw=svg.clientWidth||360,ch=svg.clientHeight||480;
   if(!drag||!VB)VB=S.zoomV||vbox(h,cw,ch);
-  const k=VB.k,g=S.mode==='green';
+  const k=VB.k,g=S.mode==='green'||!!(drag&&drag.zoomed);
   svg.setAttribute('viewBox',`${VB.x} ${VB.y} ${VB.w} ${VB.h}`);
   let o=`<rect x="${VB.x}" y="${VB.y}" width="${VB.w}" height="${VB.h}" fill="var(--rough)"/>`;
   const G=h.cid&&geo(h);
@@ -860,10 +861,10 @@ function drawMap(){
     if(sat){const t=sat,ex=t.gx0-G.ox,ey=t.gy0-G.oy;
       o=`<rect x="${VB.x}" y="${VB.y}" width="${VB.w}" height="${VB.h}" fill="#1d3a22"/><image href="${esc(t.src)}" x="0" y="0" width="${t.w}" height="${t.h}" preserveAspectRatio="none" transform="matrix(${t.sx*G.cs} ${-t.sx*G.sn} ${t.sy*G.sn} ${t.sy*G.cs} ${ex*G.cs-ey*G.sn} ${-(ex*G.sn+ey*G.cs)})"/>`
        +`<path d="${G.bpath}" fill="none" stroke="#fff" stroke-width="${3*k}" stroke-dasharray="${3*k} ${9*k}"/><path d="${P.water}${P.uwater||''}" fill="none" stroke="#ff5a5a" stroke-width="${2*k}"/><path d="${P.ob||''}" fill="none" stroke="#fff" stroke-width="${2*k}" stroke-dasharray="${3*k} ${6*k}"/>`
-       +(S.edit?'':`<polyline points="${G.line.map(([x,y])=>x+','+(-y)).join(' ')}" fill="none" stroke="#fff" stroke-width="${1.2*k}" opacity=".35"/>`)}
+       +(S.edit||(drag&&drag.zoomed)?'':`<polyline points="${G.line.map(([x,y])=>x+','+(-y)).join(' ')}" fill="none" stroke="#fff" stroke-width="${1.2*k}" opacity=".35"/>`)}
     else o=`<rect x="${VB.x}" y="${VB.y}" width="${VB.w}" height="${VB.h}" fill="#355f30"/><path d="${G.bpath}" fill="var(--rough)" stroke="#fff" stroke-width="${3*k}" stroke-dasharray="${3*k} ${9*k}"/>`
      +`<path d="${P.wood}" fill="#2c6331"/><path d="${P.water}" fill="#2f86c9" stroke="#d93a3a" stroke-width="${1.5*k}"/><path d="${P.fairway}" fill="var(--fw)"/><path d="${P.cut||''}" fill="var(--rough)"/><path d="${P.uwood||''}" fill="#2c6331"/><path d="${P.uwater||''}" fill="#2f86c9" stroke="#d93a3a" stroke-width="${1.5*k}"/><path d="${P.waste||''}" fill="var(--sand)" opacity=".7"/><path d="${P.ob||''}" fill="#ffffff22" stroke="#fff" stroke-width="${2*k}" stroke-dasharray="${3*k} ${6*k}"/><path d="${P.tee}" fill="var(--fw)" stroke="#ffffff66" stroke-width="${k}"/><path d="${P.green}" fill="var(--gr)" stroke="var(--fw)" stroke-width="${4*k}"/><path d="${P.bunker}" fill="var(--sand)"/><path d="${P.cartpath}" fill="none" stroke="#c9c2b0" stroke-width="${2*k}" opacity=".8"/>`
-     +(S.edit?'':`<polyline points="${G.line.map(([x,y])=>x+','+(-y)).join(' ')}" fill="none" stroke="#fff" stroke-width="${1.2*k}" opacity=".35"/>`);
+     +(S.edit||(drag&&drag.zoomed)?'':`<polyline points="${G.line.map(([x,y])=>x+','+(-y)).join(' ')}" fill="none" stroke="#fff" stroke-width="${1.2*k}" opacity=".35"/>`);
     if(g){[3,6,10,20,30].forEach(ft=>{o+=`<circle cx="${h.pin.x}" cy="${-h.pin.y}" r="${ft/3}" fill="none" stroke="#0e1a1333" stroke-width="${k}"/><text x="${h.pin.x+ft/3+2*k}" y="${-h.pin.y-2*k}" font-size="${10*k}" fill="#0e1a1388">${ft}ft</text>`})}
     else if(!S.edit){const ln=G.line;[100,150,200,250].forEach(D=>{for(let i=ln.length-1;i>0;i--){const[a,b]=[ln[i],ln[i-1]];const da=Math.hypot(a[0]-h.pin.x,a[1]-h.pin.y),db=Math.hypot(b[0]-h.pin.x,b[1]-h.pin.y);if(da<=D&&db>=D){const t=(D-da)/((db-da)||1),x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;o+=`<circle cx="${x}" cy="${-y}" r="${2.2*k}" fill="#fff"/><text x="${x+5*k}" y="${-y+3.5*k}" font-size="${10*k}" fill="#fff">${D}</text>`;break}}})}
   }
@@ -879,7 +880,7 @@ function drawMap(){
   }
   if(S.edit){svg.innerHTML=o;edDraw();return}
   const pts=h.shots.map(s=>`${s.x},${-s.y}`);if(h.holed)pts.push(`${h.pin.x},${-h.pin.y}`);
-  o+=`<polyline points="${pts.join(' ')}" fill="none" stroke="#fff" stroke-width="${2*k}" stroke-dasharray="${5*k} ${4*k}" opacity=".9"/>`;
+  if(!(drag&&drag.zoomed))o+=`<polyline points="${pts.join(' ')}" fill="none" stroke="#fff" stroke-width="${2*k}" stroke-dasharray="${5*k} ${4*k}" opacity=".9"/>`;
   const last=h.shots.at(-1);
   o+=hpLayer(h,k);
   // pin
@@ -888,7 +889,7 @@ function drawMap(){
   h.shots.forEach(s=>{if(s.hz&&s.pmode)o+=`<path d="M${s.hz.x-4*k} ${-s.hz.y-4*k}l${8*k} ${8*k}M${s.hz.x+4*k} ${-s.hz.y-4*k}l${-8*k} ${8*k}" stroke="#ff5a5a" stroke-width="${2.5*k}"/>`});
   // target
   const ti=activeT(h);
-  if(ti!=null&&h.shots[ti].tgt){const s=h.shots[ti],t=s.tgt,M='#ff3b30',on=drag&&drag.k==='t';
+  if(ti!=null&&h.shots[ti].tgt&&!(drag&&drag.zoomed)){const s=h.shots[ti],t=s.tgt,M='#ff3b30',on=drag&&drag.k==='t';
     o+=`<line x1="${s.x}" y1="${-s.y}" x2="${t.x}" y2="${-t.y}" stroke="${M}" stroke-width="${3*k}" stroke-linecap="round" stroke-dasharray="0 ${7*k}"/><g data-k="t" style="cursor:grab"><circle cx="${t.x}" cy="${-t.y}" r="${22*k}" fill="transparent"/><circle cx="${t.x}" cy="${-t.y}" r="${5.25*k}" fill="${M}" stroke="#fff" stroke-width="${1.5*k}"/>${on?`<g transform="translate(${t.x-18*k} ${-t.y-18*k}) scale(${k})">${XH}</g>`:''}</g>
     <text x="${t.x+(on?24:12)*k}" y="${-t.y+4*k}" font-size="${11*k}" fill="#fff">${tLabel(h,ti)}</text>`}
   // balls
@@ -916,7 +917,8 @@ function tip(e){
     if(i>0){const p=h.shots[i-1],e0=Ev(h,p,dist(p,h.pin)),e1=Eq(h,s,d),sg=e0==null?null:e0-e1-1-(p.pen||0);sub+=` · shot ${i} went ${fmtD(p.lie==='green'&&s.lie==='green'?'green':'x',dist(p,s))} · SG ${f2(sg)}`}
   }
   t.innerHTML=`<b>${main}</b><span>${sub}</span>`;t.hidden=false;
-  const x=Math.max(90,Math.min(mw.width-90,e.clientX-mw.left)),y=Math.max(70,e.clientY-mw.top-46);
+  // zoomed in close, the distance sits in the other half of the map so it never covers the ball or the flag
+  const cl=drag.zoomed,top=e.clientY-mw.top,x=cl?mw.width/2:Math.max(90,Math.min(mw.width-90,e.clientX-mw.left)),y=cl?(top<mw.height/2?mw.height-100:70):Math.max(70,top-46);
   t.style.left=x+'px';t.style.top=y+'px';
 }
 function startDrag(e,k,isNew){if(k==='t')HP.lock=null;
@@ -929,7 +931,7 @@ function zoomAtFinger(e,W,pt){
   const svg=$('#map'),rc=svg.getBoundingClientRect(),k=W/rc.width;
   VB={x:pt.x-(e.clientX-rc.left)*k,y:-pt.y-(e.clientY-rc.top)*k,w:W,h:rc.height*k,k};drawMap();
 }
-function mapRect(){return(useG(H())?$('#gmap'):$('#map')).getBoundingClientRect()}
+function mapRect(){return $('#mw').getBoundingClientRect()}
 function zoomCenter(W,pt){
   if(useG(H())){if(!GM)return;const ll=toLL(H(),pt),cw=$('#gmap').clientWidth,cl=Math.cos(ll.lat*Math.PI/180);
     const z=Math.max(15,Math.min(21,Math.round(Math.log2(156543.03*cl*cw/(W*0.9144)))));
@@ -937,7 +939,7 @@ function zoomCenter(W,pt){
     GM.map.setZoom(z);GM.map.setCenter(ll);return}
   const rc=mapRect(),k=W/rc.width;VB={x:pt.x-W/2,y:-pt.y-rc.height*k/2,w:W,h:rc.height*k,k};if(!drag)S.zoomV=VB;drawMap();
 }
-function panView(dx,dy){if(useG(H())){GM&&GM.map.panBy(dx,dy);return}VB={...VB,x:VB.x+dx*VB.k,y:VB.y+dy*VB.k};drawMap()}
+function panView(dx,dy){if(useG(H())){GM&&GM.map.panBy(dx/GSC,dy/GSC);return}VB={...VB,x:VB.x+dx*VB.k,y:VB.y+dy*VB.k};drawMap()}
 function relKeep(){const rc=mapRect(),m=drag.m,M=44;let dx=0,dy=0;
   if(m.x<rc.left+M)dx=m.x-(rc.left+M);else if(m.x>rc.right-M)dx=m.x-(rc.right-M);
   if(m.y<rc.top+M+40)dy=m.y-(rc.top+M+40);else if(m.y>rc.bottom-M)dy=m.y-(rc.bottom-M);
@@ -947,7 +949,7 @@ function relSet(){const h=H(),p=toYd({clientX:drag.m.x,clientY:drag.m.y});
   else{if(drag.k==='pin')h.pin=p;else{const i=+drag.k,s=h.shots[i];s.x=p.x;s.y=p.y;if(i>0)s.lie=guess(p,h)}
     const t2=$('#t2p');if(t2)t2.textContent=Math.round(dist(h.shots[0],h.pin))}
   drawMap();tip({clientX:drag.m.x,clientY:drag.m.y})}
-function edgeLoop(){if(!drag||!drag.edge){if(drag)drag.loop=false;return}panView(drag.edge[0]*6,drag.edge[1]*6);drag.panned=true;relSet();requestAnimationFrame(edgeLoop)}
+function edgeLoop(){if(!drag||!drag.edge){if(drag)drag.loop=false;return}{const v=drag.zoomed?3:6;panView(drag.edge[0]*v,drag.edge[1]*v)};drag.panned=true;relSet();requestAnimationFrame(edgeLoop)}
 // on a touch screen the icon pops up above the thumb, so you can see where it is going
 const LIFT=68,LIFTMS=140;
 const liftT=()=>drag.t0==null?1:Math.min(1,(performance.now()-drag.t0)/LIFTMS);
@@ -957,20 +959,53 @@ function moveTo(e){
   dragPlace()}
 function liftLoop(){if(!drag||!drag.f)return;dragPlace();if(liftT()<1)requestAnimationFrame(liftLoop)}
 function dragPlace(){
-  const q=liftT(),rc=mapRect(),E=30,m=drag.m={x:drag.f.x,y:drag.f.y-(drag.touch?LIFT*(1-(1-q)**3):0)};
+  if(drag.zooming)return;
+  const q=liftT(),rc=mapRect(),E=30,o=drag.off||{x:0,y:0},m=drag.m={x:drag.f.x+o.x,y:drag.f.y-(drag.touch?LIFT*(1-(1-q)**3):0)+o.y};
   // near an edge the map scrolls along, but not while an icon is still leaving the tray
   if(!drag.dock||m.y<rc.bottom-90)drag.out=true;
   drag.edge=q<1||!drag.out?null:[m.x<rc.left+E?-1:m.x>rc.right-E?1:0,m.y<rc.top+E?-1:m.y>rc.bottom-E?1:0];if(drag.edge&&!drag.edge[0]&&!drag.edge[1])drag.edge=null;
   if(drag.edge&&!drag.loop){drag.loop=true;requestAnimationFrame(edgeLoop)}
-  relSet();
+  relSet();hoverZoom();
 }
+/* hold a ball still over the green for half a second and the map zooms in close around it */
+const HOVMS=500,HOVW=15; // yards across the screen when zoomed in
+let GSC=1; // extra magnification on Google Maps, past its own closest zoom
+function gScale(f,at){GSC=f;const d=GM&&GM.div;if(!d)return;d.style.transformOrigin=at?`${at.x}px ${at.y}px`:'';d.style.transform=f===1?'':`scale(${f})`;
+  [GM.path,GM.tl].forEach(l=>l.setVisible(f===1&&!S.edit));posHM()}
+const overGreen=()=>{const s=H().shots[+drag.k];return!!s&&guess(s,H())==='green'};
+function hoverZoom(){
+  const d=drag,m=d.m;if(d.k==='t'||d.k==='pin'||d.k==='0'||d.zoomed)return;
+  if(d.hov&&Math.hypot(m.x-d.hov.x,m.y-d.hov.y)<8)return;
+  clearTimeout(d.hovT);d.hov={x:m.x,y:m.y};
+  d.hovT=setTimeout(()=>{if(drag!==d||d.zoomed)return;if(d.edge||!overGreen()){d.hov=null;return}zoomBall(d)},HOVMS)}
+// the ball stays put on the screen while the map grows around it; what is left over goes into drag.off so it never jumps
+function zoomBall(d){
+  const h=H(),s=h.shots[+d.k];d.zoomed=d.zooming=true;
+  const done=pos=>{if(drag!==d)return;d.zooming=false;const l=d.touch?LIFT:0;d.off={x:pos.x-d.f.x,y:pos.y-(d.f.y-l)};dragPlace()};
+  if(!useG(h)){const rc=mapRect(),k0=VB.k,k1=Math.min(k0,HOVW/rc.width),ax=d.m.x-rc.left,ay=d.m.y-rc.top,t0=performance.now();
+    const step=()=>{if(drag!==d)return;const q=Math.min(1,(performance.now()-t0)/220),k=k0*(k1/k0)**(1-(1-q)**2);
+      VB={x:s.x-ax*k,y:-s.y-ay*k,w:rc.width*k,h:rc.height*k,k};drawMap();q<1?requestAnimationFrame(step):done(d.m)};step();return}
+  const px=p=>{const l=toLL(h,p);return GM.ov.getProjection().fromLatLngToContainerPixel(new google.maps.LatLng(l.lat,l.lng))};
+  const den=()=>{const a=px(s),b=px({x:s.x,y:s.y+10});return Math.hypot(a.x-b.x,a.y-b.y)/10};
+  const at={x:d.m.x-mapRect().left,y:d.m.y-mapRect().top};
+  zoomGAt(HOVW,s);let last=0,same=0,t0=performance.now(),fixed=false;
+  // Google zooms in its own time and may stop short: wait until it settles, then magnify the rest
+  const wait=()=>{if(drag!==d)return;const v=den(),t=performance.now()-t0;c=px(s),g=v+c.x+c.y;same=Math.abs(g-last)<.5?same+1:0;last=g;
+    if((t<200||same<4)&&t<1200){requestAnimationFrame(wait);return}
+    const rc=mapRect();
+    // if the zoom stopped short the ball has slid off its spot: bring it back once
+    if(!fixed&&Math.hypot(c.x-at.x,c.y-at.y)>2){fixed=true;same=0;t0=performance.now();
+      const q=GM.ov.getProjection().fromContainerPixelToLatLng(new google.maps.Point(rc.width/2+c.x-at.x,rc.height/2+c.y-at.y));
+      if(gRot())GM.map.moveCamera({center:q});else GM.map.setCenter(q);requestAnimationFrame(wait);return}
+    gScale(Math.max(1,Math.min(6,rc.width/HOVW/v)),c);done({x:rc.left+c.x,y:rc.top+c.y})};
+  requestAnimationFrame(wait)}
 /* the tray at the bottom of the map: target, auto lock, ball */
 const canBall=h=>{const l=h.shots.at(-1);return!h.holed&&(l.lie==='green'||!!l.tgt)};
 function dockUI(){
   const el=$('#dock'),h=H();if(!el||!h)return;const ti=activeT(h),lk=HP.lock&&HP.lock===lockKey(h),r=HP.res,busy=lk&&(!r||r.busy);
   el.hidden=ti==null&&h.holed;$('#dtgt').hidden=$('#dauto').hidden=ti==null;$('#dball').hidden=h.holed;
   $('#dball').classList.toggle('off',!canBall(h));$('#dball').setAttribute('aria-disabled',!canBall(h));
-  el.classList.toggle('drag',!!(drag&&drag.moved));
+  el.classList.toggle('drag',!!(drag&&drag.moved));$('#mw').classList.toggle('close',!!(drag&&drag.zoomed));
   const a=$('#dauto');a.classList.toggle('on',!!lk);a.querySelector('small').textContent=busy?((HP.info||'').match(/\d+%/)||['Finding…'])[0]:'Auto lock';
   $('#mw').style.setProperty('--dk',el.hidden?'0px':'72px');
 }
@@ -1005,7 +1040,7 @@ window.addEventListener('pointermove',e=>{
   if(!drag.moved&&drag.dock){const h=H();if(drag.dock.kind==='t')HP.lock=null;else h.shots.push({x:0,y:0,lie:'fairway',pen:0})}
   drag.moved=true;e.preventDefault();moveTo(e);
 },{passive:false});
-function afterDrop(i){
+function afterDrop(i,close){
   S.zoomV=useG(H())||!VB?null:VB;S.zoomOn='b'+i;
   const h=H(),r=R();S.sel=null;const s=h.shots[i],hz=i>0&&hazAt(s,h),p=h.shots[i-1];
   if(hz==='water'||hz==='ob')p.hit={x:s.x,y:s.y}; // where it really finished, before the drop
@@ -1014,15 +1049,17 @@ function afterDrop(i){
   if(hz==='ob'){p.pen=Math.max(1,p.pen||0);s.x=p.x;s.y=p.y;s.lie=p.lie;
     S.note=`Shot ${i} went out of bounds: 1 penalty stroke added (stroke and distance). Ball ${i+1} is back where shot ${i} was played.`}
 
+  // placed while zoomed in close: show the whole green, or the hole if it ended up off the green
+  if(close){setMode(s.lie==='green'?'green':'hole');S.zoomOn='b'+i}
   persist(r);drawMap();hinfo();
 }
 function zoomOut(h){S.zoomOn=null;S.zoomV=null;if(S.mode==='green'){S.mode='hole';$('#vh').classList.add('on');$('#vg').classList.remove('on')}if(GM)GM.fit=true}
 function endDrag(e){
   if(!drag||e.pointerId!==drag.id)return;
-  const d=drag,r=R(),h=H();drag=null;$('#tip').hidden=true;if(GM)GM.map.setOptions({gestureHandling:'greedy'});
+  const d=drag,r=R(),h=H();drag=null;clearTimeout(d.hovT);if(GSC!==1)gScale(1);$('#tip').hidden=true;if(GM)GM.map.setOptions({gestureHandling:'greedy'});
   if(d.dock){const b=$('#dock').getBoundingClientRect(),back=e.type==='pointercancel'||(e.clientX>b.left&&e.clientX<b.right&&e.clientY>b.top&&e.clientY<b.bottom);
     if(!d.moved){S.note=d.dock.kind==='t'?'Drag the target onto the map.':'Drag the ball to where the shot finished.';renderNote();return}
-    if(back){if(d.dock.kind==='t')h.shots[d.ti].tgt=d.dock.tgt;else h.shots.pop();drawMap();hinfo();return}}
+    if(back){if(d.dock.kind==='t')h.shots[d.ti].tgt=d.dock.tgt;else h.shots.pop();if(d.zoomed&&GM)GM.fit=true;drawMap();hinfo();return}}
   if(d.k==='t'||d.k==='pin'){
     if(!d.moved){const ti=activeT(h);
       if(S.zoomOn===d.k)zoomOut(h);
@@ -1034,7 +1071,7 @@ function endDrag(e){
     else if(h.shots[i]&&h.shots[i].lie==='green'){S.mode='green';S.zoomV=null;$('#vh').classList.remove('on');$('#vg').classList.add('on');if(GM)GM.fit=true;S.zoomOn=key}
     else if(h.shots[i]){zoomCenter(70,h.shots[i]);S.zoomV=useG(h)?null:VB;S.zoomOn=key}
     persist(r);drawMap();hinfo()}
-  else afterDrop(+d.k);
+  else afterDrop(+d.k,d.zoomed);
 }
 window.addEventListener('pointerup',endDrag);window.addEventListener('pointercancel',endDrag);
 
@@ -1224,7 +1261,7 @@ function toLL(h,p){const G=geo(h),C=COURSES[h.cid];const gx=G.ox+p.x*G.cs+p.y*G.
 function fromLL(h,ll){const G=geo(h),C=COURSES[h.cid];const la=typeof ll.lat==='function'?ll.lat():ll.lat,lo=typeof ll.lng==='function'?ll.lng():ll.lng;
   const dx=(lo-C.lon0)*111320*Math.cos(C.lat0*Math.PI/180)/0.9144-G.ox,dy=(la-C.lat0)*110574/0.9144-G.oy;return{x:dx*G.cs-dy*G.sn,y:dx*G.sn+dy*G.cs}}
 function gPx(e){const r=$('#gmap').getBoundingClientRect(),pr=GM&&GM.ov.getProjection();if(!pr)return{x:0,y:0};
-  return fromLL(H(),pr.fromContainerPixelToLatLng(new google.maps.Point(e.clientX-r.left,e.clientY-r.top)))}
+  return fromLL(H(),pr.fromContainerPixelToLatLng(new google.maps.Point((e.clientX-r.left)/GSC,(e.clientY-r.top)/GSC)))}
 function zoomGAt(W,pt){
   if(!GM||!GM.ov.getProjection())return;const h=H(),ll=toLL(h,pt),px=GM.ov.getProjection().fromLatLngToContainerPixel(new google.maps.LatLng(ll.lat,ll.lng));
   const div=$('#gmap'),cw=div.clientWidth,ch=div.clientHeight,cl=Math.cos(ll.lat*Math.PI/180);
@@ -1270,7 +1307,7 @@ function syncHM(h){
   posHM();
 }
 function posHM(){if(!GM||!GM.ov.getProjection())return;const pr=GM.ov.getProjection(),h=H();
-  GM.ov.el.querySelectorAll('.hm').forEach(d=>{if(!d._p)return;const ll=toLL(h,d._p),pt=pr.fromLatLngToDivPixel(new google.maps.LatLng(ll.lat,ll.lng));d.style.transform=`translate(${pt.x}px,${pt.y}px)`})}
+  GM.ov.el.querySelectorAll('.hm').forEach(d=>{if(!d._p)return;const ll=toLL(h,d._p),pt=pr.fromLatLngToDivPixel(new google.maps.LatLng(ll.lat,ll.lng));d.style.transform=`translate(${pt.x}px,${pt.y}px)${GSC===1?'':` scale(${1/GSC})`}`})}
 function drawMapG(){
   const h=H(),div=$('#gmap');if(!div)return;
   if(!GM||GM.div!==div){
@@ -1295,7 +1332,7 @@ function drawMapG(){
   }
   syncHM(h);updLinesG();
   if(GM.fit&&!drag){GM.fit=false;fitG();requestAnimationFrame(()=>{if(gRot()&&!drag)fitG()})}
-  const ed=!!S.edit;GM.ov.el.style.display=ed?'none':'';[GM.path,GM.aim,GM.tl].forEach(l=>l&&l.setVisible&&l.setVisible(!ed));if(GM.plo)GM.plo.el.style.display=ed?'none':'';
+  const ed=!!S.edit;GM.ov.el.style.display=ed?'none':'';[GM.path,GM.aim,GM.tl].forEach(l=>l&&l.setVisible&&l.setVisible(!ed&&GSC===1));if(GM.plo)GM.plo.el.style.display=ed?'none':'';
   planSync(h);edDraw();sugUI();
 }
 function updLinesG(){const h=H(),pts=h.shots.map(s=>toLL(h,s));
