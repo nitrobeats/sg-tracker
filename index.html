@@ -393,6 +393,7 @@ function ssiCalc(h,s){
 // there and the chip-out itself is judged only on execution. The hole total doesn't change.
 function recAdj(h,s){
   if(!h||!h.cid||!COURSES[h.cid]||s.lie==='green'||s.lie==='tee')return 0;
+  if(!HP.surf){const k=surfBase(h)+'|'+condKey(condOf(roundOf(h),h,h.shots.indexOf(s)))+'|'+s.x.toFixed(1)+'|'+s.y.toFixed(1);if(s.rk===k&&typeof s.ra==='number')return s.ra}
   const sf=HP.surf||getSurf(h,condOf(roundOf(h),h,h.shots.indexOf(s)));if(!HP.surf){if(!sf.warm)return s.ra||0;return inSurf(sf,()=>recAdj(h,s))}
   const k=sf.k+'|'+s.x.toFixed(1)+'|'+s.y.toFixed(1);
   if(s.rk===k&&typeof s.ra==='number')return s.ra;
@@ -2293,16 +2294,25 @@ const ZS=(()=>{const hal=(i,b)=>{let f=1,r=0;while(i>0){f/=b;r+=f*(i%b);i=Math.f
   return a})();
 const LIEC=['ob','water','green','sand','fairway','rough','recovery'];
 const RAS={};
+// what's at every square yard of a hole (same classes and order as clsAt), filled in row by row: about 30x faster than
+// asking clsAt for each yard
 function raster(h){
   const key=h.cid+':'+h.ci;if(RAS[key])return RAS[key];const G=geo(h);
   const xs=G.line.map(p=>p[0]),ys=G.line.map(p=>p[1]);const x0=Math.floor(Math.min(...xs)-90),x1=Math.ceil(Math.max(...xs)+90),y0=-40,y1=Math.ceil(Math.max(...ys)+70);
   const W=x1-x0,HH=y1-y0,a=new Uint8Array(W*HH);
-  const bb=pl=>{let a0=1e9,b0=1e9,a1=-1e9,b1=-1e9;for(const[x,y] of pl){if(x<a0)a0=x;if(x>a1)a1=x;if(y<b0)b0=y;if(y>b1)b1=y}return[a0,b0,a1,b1]};
-  const L=k=>G.f[k].map(pl=>({pl,b:bb(pl)})).filter(o=>o.b[2]>=x0&&o.b[0]<=x1&&o.b[3]>=y0&&o.b[1]<=y1);
-  const F={green:L('green'),bunker:L('bunker'),fw:L('fairway').concat(L('tee')),water:L('water'),wood:L('wood')};
-  const inA=(arr,p)=>{for(const o of arr)if(p.x>=o.b[0]&&p.x<=o.b[2]&&p.y>=o.b[1]&&p.y<=o.b[3]&&inPoly(p,o.pl))return true;return false};
-  const p={x:0,y:0};
-  for(let j=0;j<HH;j++)for(let i=0;i<W;i++){p.x=x0+i+.5;p.y=y0+j+.5;a[j*W+i]=clsAt(G,p)}
+  const n=W*HH,mask=ps=>{const m=new Uint8Array(n);let any=false;
+    for(const pl of ps||[]){let b0=1e9,b1=-1e9,a0=1e9,a1=-1e9;for(const[x,y] of pl){if(y<b0)b0=y;if(y>b1)b1=y;if(x<a0)a0=x;if(x>a1)a1=x}
+      if(a1<x0||a0>x1||b1<y0||b0>y1)continue;any=true;
+      for(let j=Math.max(0,Math.floor(b0-y0-.5));j<Math.min(HH,Math.ceil(b1-y0+.5));j++){const y=y0+j+.5,X=[];
+        for(let i=0,k=pl.length-1;i<pl.length;k=i++){const[xi,yi]=pl[i],[xj,yj]=pl[k];if((yi>y)!==(yj>y))X.push((xj-xi)*(y-yi)/(yj-yi)+xi)}
+        X.sort((p,q)=>p-q);
+        // inside where an odd number of crossings lie to the right: [X0,X1), [X2,X3) ...
+        for(let q=0;q+1<X.length;q+=2){const i0=Math.max(0,Math.ceil(X[q]-x0-.5)),i1=Math.min(W,Math.ceil(X[q+1]-x0-.5));if(i1>i0)m.fill(1,j*W+i0,j*W+i1)}}}
+    return any?m:null};
+  const M={bnd:mask([G.bnd])};for(const k of ['green','bunker','fairway','tee','cut','water','wood','uwater','ob','uwood','waste','safe'])M[k]=mask(G.f[k]);
+  const g=(k,q)=>M[k]!==null&&M[k][q]===1;
+  for(let q=0;q<n;q++){const safe=g('safe',q);
+    a[q]=!safe&&(!g('bnd',q)||g('ob',q))?0:!safe&&g('uwater',q)?1:g('green',q)?2:g('bunker',q)||g('waste',q)?3:!safe&&g('uwood',q)?6:(g('fairway',q)||g('tee',q))&&!g('cut',q)?4:!safe&&g('water',q)?1:!safe&&g('wood',q)?6:5}
   return RAS[key]={x0,y0,W,H:HH,a};
 }
 const rAt=(R,x,y)=>{const i=Math.floor(x-R.x0),j=Math.floor(y-R.y0);return i<0||j<0||i>=R.W||j>=R.H?0:R.a[j*R.W+i]};
@@ -2423,7 +2433,8 @@ const BVER='t7',CEH={};
 // a short fingerprint of the hole's marked areas, so saved shot values survive a reload but not a course edit
 function ceHash(cid){const o=CEH[cid];if(o&&o.v===CEV)return o.h;let t='';try{const c=CE[cid]||{};t=JSON.stringify([c.areas,c.hide,c.retype])}catch(e){}let x=5381;for(let i=0;i<t.length;i++)x=(x*33^t.charCodeAt(i))>>>0;CEH[cid]={v:CEV,h:x.toString(36)};return CEH[cid].h}
 const WARM={};
-function getSurf(h,c){const base=[BVER,h.cid,h.ci,ceHash(h.cid),h.pin.x.toFixed(1),h.pin.y.toFixed(1)].join('|'),k=base+'|'+condKey(c);
+const surfBase=h=>[BVER,h.cid,h.ci,ceHash(h.cid),h.pin.x.toFixed(1),h.pin.y.toFixed(1)].join('|');
+function getSurf(h,c){const base=surfBase(h),k=base+'|'+condKey(c);
   let s=SURF.get(k);const R=raster(h);if(s&&s.R!==R)s=null;
   if(!s){if(SURF.size>40)SURF.delete(SURF.keys().next().value);s={k,base,c,R,h:{cid:h.cid,ci:h.ci,par:h.par,len:h.len,pin:{x:h.pin.x,y:h.pin.y},shots:h.shots},n:new Map(),leaf:new Float32Array(R.W*R.H).fill(NaN),warm:false};SURF.set(k,s)}return s}
 // the surface for a shot; while a new wind is still being solved, the last finished one for this hole stands in
@@ -2452,18 +2463,20 @@ function condOf(r,h,i){const hi=r?r.holes.indexOf(h):-1,w=hi>=0?windAt(r,hi,i):n
 const isMapped=h=>!!(h&&h.cid&&COURSES[h.cid]);
 function needV(h,s,d){return isMapped(h)&&s.lie!=='green'&&(d>SGR||isRec(s))}
 function Ev(h,s,d,r){if(!needV(h,s,d))return Es(s,d,h);
-  const c=condOf(r||roundOf(h),h,h.shots.indexOf(s)),sf=getSurf(h,c),k=[sf.k,s.x.toFixed(1),s.y.toFixed(1),s.lie,s.lieD||'',s.circ||''].join('|');
+  const c=condOf(r||roundOf(h),h,h.shots.indexOf(s)),k=[surfBase(h)+'|'+condKey(c),s.x.toFixed(1),s.y.toFixed(1),s.lie,s.lieD||'',s.circ||''].join('|');
   if(s.vk===k&&typeof s.v==='number')return s.v;
-  if(!sf.warm){evQueue(sf);return null}
+  const sk=surfBase(h)+'|'+condKey(c),sf=SURF.get(sk);if(!sf||!sf.warm||sf.R!==RAS[h.cid+':'+h.ci]){if(!EVBAD.has(sk))evQueue(sk,h,c,s,r);return null}
   s.v=+inSurf(sf,()=>spotV(h,s,d)).toFixed(4);s.vk=k;evSave();return s.v}
 function spotV(h,s,d){if(isRec(s))return Es(s,d,h);const v=tourBest(h,s).v,w=Math.min(1,(d-SGR)/25);return w<1?v*w+Es(s,d,h)*(1-w):v}
 // quick estimate, used while a ball is being dragged
 function Eq(h,s,d){if(!needV(h,s,d)||d<=SGR||isRec(s))return isRec(s)?E('recovery',d):Es(s,d,h);const w=WARM[getSurf(h,condOf(roundOf(h),h,h.shots.indexOf(s))).base];
   return Es(s,d,h)+(w?spotD(w,s.x,s.y,s.lie):0)}
-let EVT=0,EVS=0;const EVQ=[];
+let EVT=0,EVS=0;const EVQ=[],EVBAD=new Set(); // holes waiting to be solved: {k,h,c,want: shots to score,sf}, and ones that can't be
 function evSave(){if(EVS)return;EVS=setTimeout(()=>{EVS=0;lsSave0()},800)}
-function evQueue(sf){if(!EVQ.includes(sf))EVQ.push(sf);if(EVT)return;EVT=1;
-  const next=()=>{const q=EVQ[0];if(!q){EVT=0;evShow();return}warmUp(q,()=>{EVQ.shift();if(S.view==='hole')evShow();setTimeout(next,0)})};setTimeout(next,30)}
+function evQueue(k,h,c,s,r){let q=EVQ.find(q=>q.k===k);if(!q)EVQ.push(q={k,h,c,want:[]});if(!q.want.some(w=>w[1]===s))q.want.push([h,s,r]);if(EVT)return;EVT=1;
+  // each finished hole scores the shots that were waiting for it straight away, so nothing is solved twice
+  const next=()=>{const q=EVQ[0];if(!q){EVT=0;evShow();return}try{q.sf=getSurf(q.h,q.c)}catch(e){EVBAD.add(q.k);EVQ.shift();setTimeout(next,0);return}
+    warmUp(q.sf,()=>{SURF.set(q.sf.k,q.sf);EVQ.shift();for(const[h,s,r] of q.want)if(h.shots.includes(s))try{Ev(h,s,dist(s,h.pin),r)}catch(e){}if(S.view==='hole')evShow();setTimeout(next,0)})};setTimeout(next,30)}
 function evShow(){if(S.view==='hole'){if(!drag&&$('#hinfo'))hinfo()}else if(['rounds','summary','stats'].includes(S.view)&&!/^(INPUT|TEXTAREA)$/.test((document.activeElement||{}).tagName||''))render()}
 // how much harder (+) or easier (−) a spot is than the tour average for its distance and lie, on a grid of spots around the hole
 function nodeD(sf,i,j,lie){const k=lie+i+','+j;let v=sf.n.get(k);if(v!==undefined)return v===null?0:v;
@@ -2729,7 +2742,7 @@ function hpCompute(h,ti,fast){
   if(fast&&res.tee){start(true);tick();return}
   HP.info='Calculating…';const sf0=getSurf(h,condNow(h,st)),go=()=>{if(job!==HP.job)return;start();tick()};
   if(sf0.warm){setTimeout(go,20);return}
-  if(HP.sfw&&HP.sfw!==sf0&&HP.sfw.run&&!EVQ.includes(HP.sfw))HP.sfw.dead=true;HP.sfw=sf0;
+  if(HP.sfw&&HP.sfw!==sf0&&HP.sfw.run&&!EVQ.some(q=>q.sf===HP.sfw))HP.sfw.dead=true;HP.sfw=sf0;
   warmUp(sf0,x=>{if(!x)go()},p=>{if(job===HP.job){HP.info=`Working out the tour player's best play… ${Math.round(p*100)}%`;hpInfo(h)}});
 }
 // smooth the map over a few yards: no one can aim more precisely than that, and it removes leftover simulation noise
