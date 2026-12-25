@@ -1768,8 +1768,7 @@ function dtViews(RT,sh,oc){
 // The field's perfect-conditions spread was calibrated so it reproduces the field's real ball striking that day:
 // −2.5 overall, less about 0.46 lost to Sawgrass's harder short game and putting (Data Golf course difficulty), so −2.04.
 // Each part of your bag is a ratio to the field's spread; the curves below are fitted to 32 simulated rounds.
-// Field spreads count every shot, big misses included, because your measured spread does too. The calibration gave the normal
-// pattern (4.29%, 3.75%, 3.44, 4.33, 4.82%, 2.36%); 4% of shots at 2.5x that widen it by sqrt(1+.04*(2.5^2-1)) = 1.10.
+// Field spreads count every shot, big misses included, because your measured spread does too.
 const TSG={field:{appL:.0472,appD:.0412,wL:3.78,wD:4.76,dL:.0530,dD:.0260,dCarry:290,w3L:.0530},
   n0:10,course:1.15,teeShots:14,appShots:18,
   ott:{TL:[-3.543,2.262],TD:[-0.137,-0.026],dd:0.045,W3:[-0.391,0.314]},
@@ -2251,14 +2250,21 @@ function vWT(){
 
 /* ---------- plan round: strokes gained optimizer ---------- */
 // demo player = calibrated average PGA Tour carry spread in perfect conditions (1 SD, fraction of distance):
-// irons 4.2% left/right, 3.7% long/short; driver 4.8% / 2.4%; wedges flatten to about 3.4 / 4.2 yds
-const DEMO_BAG=[['D',290,.048,.024],['3',262,.048,.024],['H',238,.044,.026],['4',222,.040,.028],['5',208,.042,.037],['6',195,.042,.037],['7',182,.042,.037],['8',169,.042,.037],['9',156,.042,.037],['P',143,.042,.037],['G',128,.042,.037],['S',110,.040,.039],['L',90,.038,.047]];
-const TAIL_P=.04,TAIL_M=2.5,NS=300;
+// irons 4.6% left/right, 4.1% long/short; driver 5.3% / 2.6%; wedges flatten to about 3.8 / 4.7 yds (big misses included)
+const DEMO_BAG=[['D',290,.053,.0264],['3',262,.053,.0264],['H',238,.0484,.0286],['4',222,.044,.0308],['5',208,.0462,.0407],['6',195,.0462,.0407],['7',182,.0462,.0407],['8',169,.0462,.0407],['9',156,.0462,.0407],['P',143,.0462,.0407],['G',128,.0462,.0407],['S',110,.044,.0429],['L',90,.0418,.0517]];
+// Shape of the misses: one smooth curve with fatter tails than a bell curve, x = sinh(TAIL z), scaled so its spread (1 SD) is exactly the
+// spread it is given, big misses included. TAIL 0 is a bell curve; .4 puts 1.9% of shots past 2.5 SD (bell curve 1.2%). Fitted so tour drives
+// at Sawgrass match real fairways hit (62%) and tee shots in the water on 7 (3.3%) and 9 (2.5%), 2003 on. Left and right are equal here:
+// tour misses are 14.6% left rough, 16.3% right rough. Wind, curve and roll then widen bigger misses further.
+const TAIL=.4,NS=300;
 const PL={cid:'dunes',ci:0,h:null,ball:null,lie:'auto',aim:null,club:null,res:null,src:null,sheet:false,job:0};
 // evenly spread (low-discrepancy) samples instead of random ones: same average, far less noise between nearby aims
-const ZS=(()=>{const hal=(i,b)=>{let f=1,r=0;while(i>0){f/=b;r+=f*(i%b);i=Math.floor(i/b)}return r};const a=[],every=Math.round(1/TAIL_P);
+const ZS=(()=>{const hal=(i,b)=>{let f=1,r=0;while(i>0){f/=b;r+=f*(i%b);i=Math.floor(i/b)}return r};const a=[],g=z=>Math.sinh(TAIL*z);
   for(let i=0;i<NS;i++){const u1=Math.max(hal(i+21,2),1e-9),u2=hal(i+21,3),m=Math.sqrt(-2*Math.log(u1));const v1=Math.max(hal(i+21,5),1e-9),v2=hal(i+21,7),q=Math.sqrt(-2*Math.log(v1));
-    a.push([m*Math.cos(2*Math.PI*u2),m*Math.sin(2*Math.PI*u2),i%every===7?TAIL_M:1,q*Math.cos(2*Math.PI*v2),q*Math.sin(2*Math.PI*v2)])}return a})();
+    a.push([g(m*Math.cos(2*Math.PI*u2)),g(m*Math.sin(2*Math.PI*u2)),q*Math.cos(2*Math.PI*v2),q*Math.sin(2*Math.PI*v2)])}
+  // centre and scale the shot pattern, so the simulated spread is the spread that was asked for
+  for(const k of[0,1]){const c=a.map(z=>z[k]),u=c.reduce((x,y)=>x+y,0)/NS,s=Math.sqrt(c.reduce((x,y)=>x+(y-u)**2,0)/NS);a.forEach(z=>{z[k]=(z[k]-u)/s})}
+  return a})();
 const LIEC=['ob','water','green','sand','fairway','rough','recovery'];
 const RAS={};
 function raster(h){
@@ -2354,7 +2360,7 @@ function evalAim(R,h,st,eSt,aim,cl,n,ro,fo){
   const sgn=rho<0?-1:1,den=Math.sqrt(2+2*sgn*rho);
   // wind: each simulated shot meets its own wind (speed varies 0.5% per mph, direction ±10°); you allow for the expected wind, not the surprise
   const wo=windCtx(h,st),sa=Math.atan2(ux,uy)*180/Math.PI,t0=windAlong(wo,sa),c0w=wo?wo.mph*Math.sin((wo.rel-sa)*Math.PI/180):0;
-  for(let i=0;i<n;i++){const[z1,z2,m,z3,z4]=ZS[i],w=rho*z1+rc*z2;let la=bl+sl*z1*m,lo=bd+sd*w*m,t=0,cw=0;
+  for(let i=0;i<n;i++){const[z1,z2,z3,z4]=ZS[i],w=rho*z1+rc*z2;let la=bl+sl*z1,lo=bd+sd*w,t=0,cw=0;
     if(wo){const spd=Math.max(0,wo.mph*(1+.005*wo.mph*z3)),an=(wo.rel-sa+10*z4)*Math.PI/180,cr=spd*Math.sin(an);t=spd*Math.cos(an);cw=cr;
       // the curve part of the miss grows (1+mph/25)² into the wind, helping wind straightens it a little (the longer swing already widens long/short)
       const f=Math.min(.75,.25+2.5*Math.abs(la/Ds)),ch=t<0?(1-t/25)**2:Math.max(.85,1-.01*t);
@@ -2363,7 +2369,7 @@ function evalAim(R,h,st,eSt,aim,cl,n,ro,fo){
       la+=.0035*Ds*(cr-c0w);lo+=Ds*(wPct(t)-wPct(t0))/100}
     let x=aim.x+ux*lo+rx*la,y=aim.y+uy*lo+ry*la;
     if(ro){const c=rAt(R,x,y);let d=c===2||c===4?ro.fw:c===5||c===6?ro.rf:0;
-      if(d>0&&rho)d*=Math.max(.3,Math.min(1.8,1+.25*(w+sgn*z1)*m/den));
+      if(d>0&&rho)d*=Math.max(.3,Math.min(1.8,1+.25*(w+sgn*z1)/den));
       // helping wind: more roll, less spin-back; into: less roll, more spin-back (3% per mph)
       if(t)d*=d>0?Math.max(0,1+.03*t):Math.max(0,1-.03*t);
       // a curving ball lands heading further off line than its landing spot: part of every miss is curve (more for bigger misses),
@@ -2387,7 +2393,7 @@ const OVK=['windOv','dOv','roughOv','firmOv','rollTOv','rollOff'];
 function withCond(c,fn){const o=OVK.map(k=>HP[k]);OVK.forEach(k=>{HP[k]=c[k]});try{return fn()}finally{OVK.forEach((k,i)=>{HP[k]=o[i]})}}
 function condNow(h,st){const w=windCtx(h,st);return{windOv:w?{mph:w.mph,rel:w.rel}:{mph:0,rel:0},dOv:dOther(h,st),roughOv:roughKey(),firmOv:firmKey(),rollTOv:teeRoll(),rollOff:0}}
 const condKey=c=>c.windOv.mph?[c.windOv.mph,c.windOv.rel.toFixed(1),c.dOv,c.roughOv,c.firmOv,c.rollTOv].join('|'):['-',c.dOv,c.roughOv,c.firmOv,c.rollTOv].join('|');
-const BVER='t6',CEH={};
+const BVER='t7',CEH={};
 // a short fingerprint of the hole's marked areas, so saved shot values survive a reload but not a course edit
 function ceHash(cid){const o=CEH[cid];if(o&&o.v===CEV)return o.h;let t='';try{const c=CE[cid]||{};t=JSON.stringify([c.areas,c.hide,c.retype])}catch(e){}let x=5381;for(let i=0;i<t.length;i++)x=(x*33^t.charCodeAt(i))>>>0;CEH[cid]={v:CEV,h:x.toString(36)};return CEH[cid].h}
 const WARM={};
@@ -2582,7 +2588,7 @@ function vPlan(){
       ${hm?'':'<p class="note">Play a few rounds of Dispersion testing to use your own pattern.</p>'}
       <div class="pl" style="margin-top:12px">Ball lie</div><div class="chips" id="pllie">${['auto','tee','fairway','rough','sand','recovery'].map(l=>`<button data-l="${l}" class="${PL.lie===l?'on':''}">${l==='auto'?'From map':LN[l]}</button>`).join('')}</div>
       <h3>Bag and spread</h3><div class="scroll"><table><thead><tr><th>Club</th><th>Distance</th><th>Left/right (1 SD)</th><th>Long/short (1 SD)</th></tr></thead><tbody>${bag().map(c=>`<tr><td>${esc(teeName(c.c))}${c.mine?' ·':''}</td><td>${c.d} yds</td><td>±${(c.lat*c.d).toFixed(1)}</td><td>±${(c.lon*c.d).toFixed(1)}</td></tr>`).join('')}</tbody></table></div>
-      <p class="note">The demo player is a tour-average pattern: driver spread matches the tour's roughly 58% fairway rate, and iron spread (about 6% of distance left/right, 4% long/short) is calibrated so an average approach at the pin scores close to zero against the tour baseline. Every club also has a 4% chance of a big miss at 2.5× its normal spread. Each target is tested with ${NS} simulated shots on the real hole. Expected strokes after the shot use the same baseline as your rounds, including penalties, lies and short-sided leaves.</p>
+      <p class="note">The demo player is a tour-average pattern: driver spread matches the tour's roughly 58% fairway rate, and iron spread (about 6% of distance left/right, 4% long/short) is calibrated so an average approach at the pin scores close to zero against the tour baseline. Misses follow one curve with fatter tails than a bell curve, so big misses happen a little more often. Each target is tested with ${NS} simulated shots on the real hole. Expected strokes after the shot use the same baseline as your rounds, including penalties, lies and short-sided leaves.</p>
       <div class="row"><button id="plexit">Exit plan</button></div>
     </div></div>
     <div class="bar" id="plbar"><div class="br1"><button id="plpv" aria-label="Previous hole">‹</button><div class="bh"></div><button id="plnx" aria-label="Next hole">›</button><button id="plmore" class="more" aria-label="Settings">⋯</button></div></div></div>`;
@@ -2611,7 +2617,7 @@ const LIEMN={thick:'Thick rough',obstructed:'Obstructed'};
 function lieKey(s){if(s.circ==='obstructed')return'obstructed';return s.lie==='rough'&&s.lieD==='thick'?'thick':s.lie}
 const isRec=s=>s.lie==='recovery'||s.circ==='recovery'||s.circ==='chipout';
 // a punch-out: about 8% left/right and 10% long/short of its length, never tighter than 4 and 5 yards
-const chipSpread=D=>({c:'',d:D,lat:Math.max(.08,4/D),lon:Math.max(.1,5/D),bl:0,bd:0});
+const chipSpread=D=>({c:'',d:D,lat:Math.max(.088,4.4/D),lon:Math.max(.11,5.5/D),bl:0,bd:0});
 // Broadie: a recovery shot goes more than 15 degrees off the line to the hole, or less than 40% of the way there
 const chipOK=(st,pin,p)=>{const dP=dist(st,pin)||1,d=dist(st,p),a=Math.abs(Math.atan2((pin.x-st.x)*(p.y-st.y)-(pin.y-st.y)*(p.x-st.x),(pin.x-st.x)*(p.x-st.x)+(pin.y-st.y)*(p.y-st.y)))*180/Math.PI;return a>15||d<0.4*dP};
 // the ball has to get out: more than 6 yards of trees along the line after the first 8 yards blocks it
