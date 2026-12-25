@@ -70,6 +70,36 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 </style>
 <main id="app"></main>
 <style>
+.swl{display:grid;gap:10px;margin-top:16px}.swl .rc{grid-template-columns:52px minmax(0,1fr);column-gap:14px;align-items:center}
+.swl .rc img,.swl .rc i{grid-row:span 2;width:52px;height:64px;border-radius:10px;object-fit:cover;background:var(--line)}.swl .rc b{align-self:end;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.swl .rc small{align-self:start}
+.swv .swh{display:flex;align-items:center;gap:8px;padding:6px 8px;padding-top:calc(6px + env(safe-area-inset-top))}
+.swh b{flex:1;text-align:center;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.swh button{background:none;color:var(--deep);min-width:76px;padding:0 10px}.swh #swbk{text-align:left}.swh #swsp{text-align:right}
+.swst{flex:1;min-height:0;position:relative;display:flex;gap:2px;overflow:hidden;background:var(--card)}.swst.col{flex-direction:column}
+.swp{flex:1;position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:var(--card)}
+.swp video{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;max-width:none}.swp canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.swst.two .swp.on::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--deep);pointer-events:none}.swst.two.lk .swp::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--deep);pointer-events:none}
+.swmsg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:var(--mute);font-size:15px;pointer-events:none}
+#swlk{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:3;min-height:44px;border-radius:22px;padding:0 18px;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 8px #0003}#swlk.on{background:var(--deep);color:#fff}
+#swhint{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:3;padding:7px 14px;border-radius:99px;background:rgba(28,28,30,.82);color:#fff;font-size:14px;white-space:nowrap;pointer-events:none}
+#swlp{position:absolute;width:124px;height:124px;border-radius:50%;border:3px solid #fff;box-shadow:0 4px 18px #0006;z-index:4;pointer-events:none;background:#000}
+.swb{background:var(--bg);border-top:.5px solid var(--line);padding:4px 12px calc(8px + env(safe-area-inset-bottom));display:grid;gap:4px}
+.sws{display:flex;align-items:center;gap:12px}.sws small{min-width:44px;text-align:right;color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
+.swt{flex:1;height:46px;position:relative;margin:0 12px;touch-action:none;cursor:pointer;outline-offset:2px}
+.swt::before{content:"";position:absolute;inset:0 -14px}
+.swt i{position:absolute;top:50%;height:4px;margin-top:-2px;border-radius:2px;left:0;right:0;background:light-dark(#d1d1d6,#48484a);pointer-events:none}.swt i.f{right:auto;background:var(--deep)}
+.swt b{position:absolute;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:#fff;box-shadow:0 1px 6px #0005,0 0 0 .5px #0002;pointer-events:none}
+.swt b.h{width:14px;height:34px;margin:-17px 0 0 -7px;border-radius:5px;background:var(--deep)}
+.swc{display:grid;grid-template-columns:1fr 52px 60px 52px 1fr;align-items:center;justify-items:center;gap:4px}
+.swc button{background:none;padding:0;width:52px;height:48px;display:grid;place-items:center}.swc #swpl{width:56px;height:56px;border-radius:50%;background:var(--deep);color:#fff}
+.swc #swr{justify-self:start;width:60px;color:var(--deep)}.swc #swtr{justify-self:end;width:60px;color:var(--deep)}.swc button:disabled{opacity:.3}
+.swo{display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:58px}
+.swo>button{flex:1;min-height:56px;padding:4px 0;background:none;display:grid;justify-items:center;align-content:center;gap:2px;line-height:1.1;border-radius:14px}.swo small{font-size:11px;font-weight:600}.swo>button.on{background:var(--deep);color:#fff}.swo>button:disabled{opacity:.3}
+.swo .seg button{white-space:nowrap;padding:0 9px;font-size:14px;min-height:40px}.swo .dot{width:22px;height:22px;border-radius:50%;box-shadow:0 0 0 1px #0004,inset 0 0 0 2px #fff6}.swo .dot.sel{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--deep)}
+.swo>button.sm{flex:none;min-width:50px}.swo .del{color:var(--neg)}
+@media(max-height:500px) and (orientation:landscape){.play.swv{display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:auto 1fr}.swv .swst{grid-area:1/1/3/2}.swv .swh{grid-area:1/2}.swv .swb{grid-area:2/2;align-content:end;border:0}.swv .sheet{grid-column:2}}
+</style>
+<style>
 .prin{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .prf{background:var(--card);border-radius:16px;padding:12px 8px;display:grid;justify-items:center;gap:4px}.prf label{font-weight:600}.prf small{color:var(--mute);font-size:13px}
 .prf div{display:flex;align-items:center;gap:4px;width:100%}.prf button{flex:none;width:44px;padding:0;font-size:24px;font-weight:400;background:var(--bg)}
@@ -677,8 +707,8 @@ $('#home').addEventListener('click',e=>{e.preventDefault();go('rounds')});
 
 function render(){
   document.querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===S.view));
-  document.body.classList.toggle('playing',S.view==='hole'||S.view==='dtplay'||S.view==='plan'||S.view==='ptplay'||S.view==='trace');if(S.view!=='hole')document.body.classList.remove('putting');
-  ({rounds:vRounds,new:vNew,hole:vHole,summary:vSummary,stats:vStats,dt:vDT,dtplay:vDTPlay,plan:vPlan,backup:vBackup,find:vFind,trace:vTrace,wt:vWT,ptplay:vPTPlay,read:vRead}[S.view]||vRounds)();
+  document.body.classList.toggle('playing',S.view==='hole'||S.view==='dtplay'||S.view==='plan'||S.view==='ptplay'||S.view==='trace'||S.view==='swview');if(S.view!=='hole')document.body.classList.remove('putting');
+  ({rounds:vRounds,new:vNew,hole:vHole,summary:vSummary,stats:vStats,dt:vDT,dtplay:vDTPlay,plan:vPlan,backup:vBackup,find:vFind,trace:vTrace,wt:vWT,ptplay:vPTPlay,read:vRead,swing:vSwing,swview:vSwView}[S.view]||vRounds)();
 }
 
 /* ---------- rounds list ---------- */
@@ -688,9 +718,9 @@ function vRounds(){
   const list=rounds.map(r=>{const c=roundCalc(r);const sc=c.played?c.strokes-c.par:null;
     const m=RM.id===r.id;
     return`<div class="rcw"><button class="rcm" data-rm="${esc(r.id)}" aria-label="Round options" aria-expanded="${m}">⋯</button>${m?`<div class="rcmenu">${RM.ask?`<span>Delete this round and all its shots? This can't be undone.</span><div class="row"><button data-rx>Cancel</button><button class="danger" data-rdel="${esc(r.id)}">Delete</button></div>`:`<button class="danger" data-rask>Delete round</button><button data-rx>Cancel</button>`}</div>`:''}<button class="rc" data-r="${esc(r.id)}"><b>${esc(r.course||'Untitled course')}</b><span class="big ${cls(c.tot)}">${c.played?f2(c.tot):'–'}</span><small>${esc(r.date)} · ${c.played}/${r.holes.length} holes${sc!=null?` · ${c.strokes} (${sc>0?'+':''}${sc===0?'E':sc})`:''}</small></button></div>`}).join('');
-  app.innerHTML=`<section class="hero"><div class="wrap"><h1>Strokes gained, shot by shot</h1><p>Drag each shot onto the hole. The distance to the pin updates as you drag, and every shot is scored against an approximate PGA Tour baseline.</p><div class="row" style="margin-top:0"><button class="pri" id="nb">Start a round</button><button id="dtb" class="ghost">Dispersion testing</button><button id="wtb" class="ghost">Wedge test</button><button id="ptb" class="ghost">Putting test</button><button id="prb" class="ghost">Putt read</button></div></div></section>
+  app.innerHTML=`<section class="hero"><div class="wrap"><h1>Strokes gained, shot by shot</h1><p>Drag each shot onto the hole. The distance to the pin updates as you drag, and every shot is scored against an approximate PGA Tour baseline.</p><div class="row" style="margin-top:0"><button class="pri" id="nb">Start a round</button><button id="dtb" class="ghost">Dispersion testing</button><button id="wtb" class="ghost">Wedge test</button><button id="ptb" class="ghost">Putting test</button><button id="prb" class="ghost">Putt read</button><button id="swb" class="ghost">Swing analysis</button></div></div></section>
   <div class="wrap"><h2>Your rounds</h2>${rounds.length?`<div class="cards">${list}</div>`:`<p class="note">No rounds yet.</p>`}${rounds.some(r=>r.id==='demo-dunes-72')?'':`<div class="row"><button id="smp">Load demo round (72 at the Dunes)</button></div>`}<button class="rc" id="bkcard" style="margin-top:16px;width:100%"><b>Backup &amp; sync ›</b><small>${bkLine()}</small></button></div>`;
-  $('#bkcard').onclick=()=>go('backup');$('#nb').onclick=()=>go('new');$('#dtb').onclick=()=>{dtTab.t='play';go('dt')};$('#wtb').onclick=()=>{wtTab.t='play';go('wt')};$('#prb').onclick=()=>{PRS.msg='';go('read')};$('#ptb').onclick=()=>{dtTab.t='res';dtTab.r='putt';dtTab.ptLast=null;go('dt')};
+  $('#bkcard').onclick=()=>go('backup');$('#nb').onclick=()=>go('new');$('#dtb').onclick=()=>{dtTab.t='play';go('dt')};$('#wtb').onclick=()=>{wtTab.t='play';go('wt')};$('#prb').onclick=()=>{PRS.msg='';go('read')};$('#swb').onclick=()=>{SW.menu=null;go('swing')};$('#ptb').onclick=()=>{dtTab.t='res';dtTab.r='putt';dtTab.ptLast=null;go('dt')};
   if($('#smp'))$('#smp').onclick=()=>{try{const r=JSON.parse($('#demo-round').textContent);r.upd=Date.now();rounds.unshift(r);persist(r);S.rid=r.id;go('summary')}catch(e){}};
   app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{S.rid=b.dataset.r;S.mode='hole';go('hole')});
   app.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{RM.id=RM.id===b.dataset.rm?null:b.dataset.rm;RM.ask=false;vRounds()});
@@ -3073,6 +3103,238 @@ function vBackup(){
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 setTimeout(()=>cloudSync(),1500);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&BK.tok){clearTimeout(syncT);cloudSync()}});
+
+/* ---------- swing analysis: play a video frame by frame, draw lines, angles and circles, compare two side by side ----------
+   Videos stay on the phone in their own database, so they can never touch rounds, courses or tests.
+   A drawing's points are fractions of the picture (0-1), and angles are worked out in the video's own pixels, so zoom and
+   split screen never change a reading. Drawings stay put for the whole video. */
+const SW={db:null,ready:false,list:[],mem:{},menu:null,ask:false,msg:'',panes:[],act:0,link:false,off:0,tool:null,col:'#ffd60a',ref:'level',sel:null,draft:null,hist:[],rate:1,play:false,trim:false,pal:false,raf:0};
+const SWCOL=['#ffd60a','#ff3b30','#32d74b','#32ade6','#ffffff'],SWR=[1,.5,.25,.125],SWRL={1:'1×',.5:'½×',.25:'¼×',.125:'⅛×'};
+const swI=(d,s=24)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const SWIC={line:swI('<path d="M6 18L18 6"/><circle cx="4.5" cy="19.5" r="2"/><circle cx="19.5" cy="4.5" r="2"/>'),angle:swI('<path d="M18 4L4 20h17"/><path d="M12 11a9.500 9.500 0 0 1 3.500 9"/>'),circle:swI('<circle cx="12" cy="12" r="8.500"/>'),
+  undo:swI('<path d="M8 5L4 9l4 4"/><path d="M4 9h10a5.500 5.500 0 0 1 0 11h-3"/>'),clear:swI('<path d="M4 7h16M9 7V4h6v3M6.500 7l1 13h9l1-13"/>'),
+  prev:swI('<path d="M15 5l-7 7 7 7"/>',28),next:swI('<path d="M9 5l7 7-7 7"/>',28),play:'<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.500v15l13-7.500z"/></svg>',pause:'<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4.500h4v15H6zM14 4.500h4v15h-4z"/></svg>'};
+function swTx(mode,fn){return new Promise((res,rej)=>{try{const t=SW.db.transaction(['meta','vid'],mode),r=fn(t.objectStore('meta'),t.objectStore('vid'));t.oncomplete=()=>res(r&&r.result);t.onerror=t.onabort=()=>rej(t.error||new Error('save failed'))}catch(e){rej(e)}})}
+async function swLoad(){
+  try{SW.db=await new Promise((res,rej)=>{const q=indexedDB.open('sgtracker-swings',1);
+      q.onupgradeneeded=()=>{q.result.createObjectStore('meta',{keyPath:'id'});q.result.createObjectStore('vid',{keyPath:'id'})};q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});
+    const have=new Set(SW.list.map(x=>x.id));SW.list=[...SW.list,...((await swTx('readonly',m=>m.getAll()))||[]).filter(x=>!have.has(x.id))].sort((a,b)=>b.at-a.at)}catch(e){SW.db=null}
+  SW.ready=true;if(S.view==='swing')vSwing()}
+const swDirty=new Set();let swT=0;
+function swSave(it){swDirty.add(it);clearTimeout(swT);swT=setTimeout(swFlush,400)}
+function swFlush(){clearTimeout(swT);for(const it of swDirty)if(SW.db&&!it.mem&&SW.list.includes(it))swTx('readwrite',m=>m.put(it)).catch(saveFail);swDirty.clear()}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){swFlush();if(SW.play)swPause()}});
+async function swAdd(f){
+  const it={id:uid(),name:'Swing',at:Date.now(),shot:f.lastModified||Date.now(),size:f.size,shapes:[],pos:0,trim:null,thumb:''};
+  SW.mem[it.id]=f;it.mem=true;SW.list.unshift(it);SW.msg='';
+  return it}
+// saved once it has opened, so a file that can't be played is never kept. Leaves room for rounds and courses
+async function swKeep(it){
+  if(!it.mem||it.saving)return;it.saving=true;
+  try{if(!SW.db)throw 0;const e=navigator.storage&&navigator.storage.estimate?await navigator.storage.estimate():null;if(e&&e.quota&&e.quota-e.usage<it.size+2e8)throw 0;
+    const m={...it};delete m.mem;delete m.saving;await swTx('readwrite',(a,b)=>{b.put({id:it.id,blob:SW.mem[it.id]});a.put(m)});
+    if(!SW.list.includes(it)){swTx('readwrite',(a,b)=>{a.delete(it.id);b.delete(it.id)}).catch(()=>{});return}
+    delete it.mem;delete SW.mem[it.id];swSave(it)}catch(e){SW.msg='There isn\'t room to save the last video on this phone, so it will be gone when you close the app. Deleting old swings frees up space.'}
+  delete it.saving;if(S.view==='swing')vSwing()}
+const swDate=t=>new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})+', '+new Date(t).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+const swCard=(x,a)=>`<button class="rc" ${a}="${esc(x.id)}">${x.thumb?`<img src="${x.thumb}" alt="">`:'<i></i>'}<b>${esc(x.name)}</b><small>${swDate(x.shot)}</small></button>`;
+const SWPICK='<input type="file" id="swf" accept="video/*" hidden>';
+function vSwing(){
+  if(!SW.ready&&!SW.loading){SW.loading=true;swLoad()}
+  const tot=SW.list.reduce((a,x)=>a+x.size,0);
+  app.innerHTML=`<div class="wrap"><h2>Swing analysis</h2><button class="pri dtgo" id="swadd">Add a video</button>${SWPICK}${SW.msg?`<p class="note" role="alert">${esc(SW.msg)}</p>`:''}
+  <div class="swl">${SW.list.map(x=>{const m=SW.menu===x.id;return`<div class="rcw"><button class="rcm" data-sm="${esc(x.id)}" aria-label="Swing options" aria-expanded="${m}">⋯</button>${m?`<div class="rcmenu">${SW.ask?`<span>Delete this video and its drawings? This can't be undone.</span><div class="row"><button data-sx>Cancel</button><button class="danger" data-sdel>Delete</button></div>`:`<button data-sren>Rename</button><button class="danger" data-sask>Delete video</button><button data-sx>Cancel</button>`}</div>`:''}${swCard(x,'data-sw')}</div>`}).join('')}</div>
+  <p class="note">${SW.list.length?`${fmtMB(tot)} of video. `:''}Videos and drawings stay on this phone. They aren't part of Backup &amp; sync, so keep the originals in your photos.</p></div>`;
+  const q=(s,f)=>app.querySelectorAll(s).forEach(b=>b.onclick=()=>f(b));
+  $('#swadd').onclick=()=>$('#swf').click();$('#swf').onchange=async e=>{const f=e.target.files[0];if(f)swOpen(await swAdd(f))};
+  q('[data-sw]',b=>swOpen(SW.list.find(x=>x.id===b.dataset.sw)));
+  q('[data-sm]',b=>{SW.menu=SW.menu===b.dataset.sm?null:b.dataset.sm;SW.ask=false;vSwing()});q('[data-sx]',()=>{SW.menu=null;SW.ask=false;vSwing()});q('[data-sask]',()=>{SW.ask=true;vSwing()});
+  q('[data-sren]',()=>{const x=SW.list.find(y=>y.id===SW.menu),n=prompt('Name this swing',x.name);if(n&&n.trim()){x.name=n.trim().slice(0,60);swSave(x)}SW.menu=null;vSwing()});
+  q('[data-sdel]',()=>{const id=SW.menu;SW.list=SW.list.filter(x=>x.id!==id);delete SW.mem[id];SW.menu=null;SW.ask=false;SW.msg='';if(SW.db)swTx('readwrite',(a,b)=>{a.delete(id);b.delete(id)}).catch(saveFail);vSwing()});
+}
+
+/* ---- frame times, read from the MP4/MOV file itself so one tap is exactly one frame at 30, 60 or 240 fps ---- */
+async function swFrames(blob){
+  try{let o=0,moov=null;
+    while(o+8<=blob.size){const h=new DataView(await blob.slice(o,o+16).arrayBuffer());let n=h.getUint32(0);const t=h.getUint32(4);if(n===1)n=h.getUint32(8)*2**32+h.getUint32(12);if(n===0)n=blob.size-o;if(n<8)break;
+      if(t===0x6d6f6f76){if(n>4e7)return null;moov=new DataView(await blob.slice(o,o+n).arrayBuffer());break}o+=n}
+    if(!moov)return null;
+    const kids=(a,b)=>{const r={};while(a+8<=b){const n=moov.getUint32(a),k=String.fromCharCode(moov.getUint8(a+4),moov.getUint8(a+5),moov.getUint8(a+6),moov.getUint8(a+7));if(n<8||a+n>b)break;(r[k]=r[k]||[]).push([a+8,a+n]);a+=n}return r};
+    const u=p=>moov.getUint32(p),top=kids(8,moov.byteLength);
+    const mv=top.mvhd[0][0],mts=u(mv+(moov.getUint8(mv)?20:12));
+    for(const tr of top.trak||[]){const k=kids(...tr),md=kids(...k.mdia[0]);if(u(md.hdlr[0][0]+8)!==0x76696465)continue;
+      const mh=md.mdhd[0][0],ts=u(mh+(moov.getUint8(mh)?20:12)),st=kids(...kids(...md.minf[0]).stbl[0]);
+      const pts=[];let p=st.stts[0][0],t=0;for(let i=0,n=u(p+4);i<n;i++){const c=u(p+8+i*8),d=u(p+12+i*8);if(pts.length+c>2e5)return null;for(let j=0;j<c;j++){pts.push(t);t+=d}}
+      if(st.ctts){p=st.ctts[0][0];let q=0;for(let i=0,n=u(p+4);i<n;i++){const c=u(p+8+i*8),d=moov.getInt32(p+12+i*8);for(let j=0;j<c&&q<pts.length;j++)pts[q++]+=d}}
+      let sh=0;if(k.edts){const e=kids(...k.edts[0]).elst;if(e){p=e[0][0];const v=moov.getUint8(p),w=v?20:12;let wait=0;for(let i=0,n=u(p+4);i<n;i++){const a=p+8+i*w,d=v?u(a)*2**32+u(a+4):u(a),m=v?moov.getInt32(a+8)*2**32+u(a+12):moov.getInt32(a+4);if(m<0)wait+=d/mts;else{sh=wait-m/ts;break}}}}
+      const f=pts.map(x=>x/ts+sh).sort((a,b)=>a-b).filter(x=>x>-1e-4);return f.length>1?f:null}
+  }catch(e){}return null}
+function swIdx(P,t){const f=P.fr;let a=0,b=f.length-1;while(a<b){const m=(a+b+1)>>1;f[m]<=t+1e-5?a=m:b=m-1}return a}
+// aim at the middle of a frame: a seek to its exact edge can land on the one before
+function swMid(P,i){const f=P.fr;i=Math.max(0,Math.min(f.length-1,i));return i<f.length-1?(f[i]+f[i+1])/2:f[i]+(f[i]-f[i-1])/2}
+
+/* ---- the player ---- */
+const swA=()=>SW.panes[SW.act],swO=()=>SW.panes[1-SW.act];
+function swOpen(it){if(!it)return;SW.panes=[swPane(it)];Object.assign(SW,{act:0,link:false,off:0,tool:null,sel:null,draft:null,hist:[],play:false,trim:false,pal:false,menu:null,rate:1});go('swview')}
+function swPane(it){return{it,z:1,tx:0,ty:0,t:it.pos||0,dur:0,vw:0,vh:0,W:0,H:0,fr:null,want:null,el:null,ptr:new Map()}}
+function swDrop(P){if(!P)return;P.dead=true;try{P.v.pause();P.v.removeAttribute('src');P.v.load()}catch(e){}if(P.url)URL.revokeObjectURL(P.url)}
+function swClose(){swPause();for(const P of SW.panes){P.it.pos=P.t;swSave(P.it);swDrop(P)}SW.panes=[];swFlush();if(SW.ro){SW.ro.disconnect();SW.ro=null}go('swing')}
+function vSwView(){
+  if($('#swst'))return;if(!SW.panes.length)return go('swing');
+  app.innerHTML=`<div class="play swv"><div class="swh"><button id="swbk">‹ Swings</button><b id="swn"></b><button id="swsp">Split</button></div>
+  <div class="swst" id="swst"><div id="swhint" role="status" hidden></div><button id="swlk" hidden></button><canvas id="swlp" width="248" height="248" hidden></canvas></div>
+  <div class="swb"><div class="sws"><div class="swt" id="swt" role="slider" tabindex="0" aria-label="Position in the video"><i></i><i class="f"></i><b></b><b class="h" hidden></b><b class="h" hidden></b></div><small id="swtm"></small></div>
+  <div class="swc"><button id="swr" aria-label="Playback speed"></button><button id="swpv" aria-label="Back one frame">${SWIC.prev}</button><button id="swpl" aria-label="Play">${SWIC.play}</button><button id="swnx" aria-label="Forward one frame">${SWIC.next}</button><button id="swtr">Trim</button></div>
+  <div class="swo" id="swo"></div></div><div class="sheet" id="swsh" hidden></div></div>`;
+  $('#swbk').onclick=swClose;
+  $('#swsp').onclick=()=>{if(SW.panes.length>1){const P=swO();P.it.pos=P.t;swSave(P.it);swDrop(P);P.el.remove();SW.panes=[swA()];SW.act=0;SW.link=false;swLayout();swUI()}else swPick()};
+  $('#swlk').onclick=()=>{swPause();SW.link=!SW.link;SW.trim=false;if(SW.link)SW.off=swO().t-swA().t;swUI()};
+  $('#swr').onclick=()=>{SW.rate=SWR[(SWR.indexOf(SW.rate)+1)%SWR.length];for(const P of SW.panes)P.v.playbackRate=SW.rate;swUI()};
+  $('#swpl').onclick=()=>SW.play?swPause():swPlay();
+  $('#swtr').onclick=()=>{swPause();SW.trim=!SW.trim;swUI()};
+  for(const[id,d]of[['#swpv',-1],['#swnx',1]]){const b=$(id);let a=0,c=0;const end=()=>{clearTimeout(a);clearInterval(c)};
+    b.onpointerdown=()=>{end();swStep(d);a=setTimeout(()=>{c=setInterval(()=>b.isConnected?swStep(d):end(),90)},380)};b.onpointerup=b.onpointercancel=b.onpointerleave=end;b.oncontextmenu=e=>e.preventDefault();b.onclick=e=>{if(e.detail===0)swStep(d)}}
+  swSlider();for(const P of SW.panes)swMount(P);
+  SW.ro=new ResizeObserver(()=>swLayout());SW.ro.observe($('#swst'));swLayout();swUI()}
+async function swMount(P){
+  const el=P.el=document.createElement('div');el.className='swp';el.innerHTML='<video muted playsinline preload="auto" disablepictureinpicture></video><canvas role="img" aria-label="Swing video with drawings"></canvas><div class="swmsg">Opening…</div>';
+  $('#swst').insertBefore(el,$('#swhint'));const v=P.v=el.querySelector('video'),msg=el.querySelector('.swmsg');P.cv=el.querySelector('canvas');v.muted=true;swTouch(P);
+  let blob=SW.mem[P.it.id];if(!blob)try{const r=await swTx('readonly',(m,b)=>b.get(P.it.id));blob=r&&r.blob}catch(e){}
+  if(P.dead)return;if(!blob){msg.textContent='This video is no longer on the phone.';return}
+  const fr=swFrames(blob).then(f=>{P.fr=f});
+  v.onerror=()=>{if(P.dead)return;msg.hidden=false;msg.textContent='This browser can\'t play that video. On iPhone, use Safari. On other devices, an MP4 (H.264) works everywhere.';if(P.it.mem&&!P.it.thumb)SW.list=SW.list.filter(x=>x!==P.it)};
+  v.onloadedmetadata=async()=>{await fr;if(P.dead)return;P.vw=v.videoWidth;P.vh=v.videoHeight;P.dur=isFinite(v.duration)?v.duration:P.fr?P.fr[P.fr.length-1]:0;
+    if(!P.vw){v.onerror();return}
+    // iPhone paints nothing until a video has played once
+    try{await v.play();v.pause()}catch(e){}if(P.dead)return;
+    msg.hidden=true;swLayout();P.t=Math.max(swLo(P),Math.min(swHi(P),P.t));P.ok=true;swSeek(P,P.t);swUI()};
+  v.onseeked=()=>{if(P.want!=null){const t=P.want;P.want=null;v.currentTime=t}else if(P.ok&&!P.it.thumb)swThumb(P);swLoupe()};
+  P.url=URL.createObjectURL(blob);v.src=P.url;v.load()}
+function swThumb(P){try{const c=document.createElement('canvas'),s=Math.max(156/P.vw,192/P.vh);c.width=156;c.height=192;c.getContext('2d').drawImage(P.v,(156-P.vw*s)/2,(192-P.vh*s)/2,P.vw*s,P.vh*s);P.it.thumb=c.toDataURL('image/jpeg',.7)}catch(e){}
+  if(P.it.mem)swKeep(P.it);else swSave(P.it)}
+const swLo=P=>P.it.trim?P.it.trim[0]:0,swHi=P=>P.it.trim?Math.min(P.it.trim[1],P.dur):P.dur;
+// the slider covers the trimmed part, or the part both videos share when they are linked
+function swRange(){const P=swA(),Q=swO();if(SW.trim)return[0,P.dur];let a=swLo(P),b=swHi(P);if(SW.link&&Q){a=Math.max(a,swLo(Q)-SW.off);b=Math.min(b,swHi(Q)-SW.off)}return[a,Math.max(a,b)]}
+function swSeek(P,t){P.t=t;if(!P.ok)return;const c=P.fr?swMid(P,swIdx(P,t)):t;if(P.v.seeking)P.want=c;else if(Math.abs(P.v.currentTime-c)>1e-4)P.v.currentTime=c;else if(!P.it.thumb)swThumb(P)}
+function swTo(t){const[a,b]=swRange(),P=swA();t=Math.max(a,Math.min(b,t));swSeek(P,t);if(SW.link)swSeek(swO(),t+SW.off);swBar()}
+function swStep(d){swPause();const P=swA();if(!P.ok)return;swTo(P.fr?swMid(P,swIdx(P,P.t)+d):P.t+d/30)}
+function swPlay(){const P=swA();if(!P.ok)return;if(SW.trim){SW.trim=false}const[a,b]=swRange();if(P.t>=b-.03)swTo(a);SW.play=true;SW.sel=null;
+  for(const Q of SW.link?SW.panes:[P]){Q.want=null;Q.v.playbackRate=SW.rate;const r=Q.v.play();if(r)r.catch(()=>{if(SW.play)swPause()})}
+  const tick=()=>{if(!SW.play)return;const P=swA(),e=swRange()[1];if(!P.v.seeking)P.t=P.v.currentTime;
+    if(SW.link){const Q=swO(),w=P.t+SW.off;Q.t=Q.v.currentTime;if(!P.v.seeking&&!Q.v.seeking&&Math.abs(Q.t-w)>Math.max(.03,.12*SW.rate))Q.v.currentTime=w}
+    if(P.t>=e-.005||P.v.ended){swPause();swTo(e);return}
+    swBar();SW.raf=requestAnimationFrame(tick)};
+  cancelAnimationFrame(SW.raf);SW.raf=requestAnimationFrame(tick);swUI()}
+function swPause(){if(!SW.play)return;SW.play=false;cancelAnimationFrame(SW.raf);for(const P of SW.panes)P.v.pause();const P=swA();P.t=P.v.currentTime;if(SW.link)swSeek(swO(),P.t+SW.off);swUI()}
+function swSlider(){const el=$('#swt');let h=null;
+  const at=e=>{const r=el.getBoundingClientRect(),[a,b]=swRange();return a+Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*(b-a)};
+  const mv=e=>{const P=swA(),t=at(e);if(h==='t')return swTo(t);const T=P.it.trim=[swLo(P),swHi(P)],g=Math.min(.2,P.dur/2);T[h]=h?Math.max(T[0]+g,t):Math.min(T[1]-g,t);if(T[0]<=.001&&T[1]>=P.dur-.001)P.it.trim=null;swSave(P.it);swTo(t)};
+  el.onpointerdown=e=>{const P=swA();if(!P.ok||!e.isPrimary)return;swPause();el.setPointerCapture(e.pointerId);h='t';if(SW.trim){const t=at(e);h=Math.abs(t-swLo(P))<Math.abs(t-swHi(P))?0:1}mv(e)};
+  el.onpointermove=e=>{if(h!=null&&e.isPrimary)mv(e)};el.onpointerup=el.onpointercancel=()=>{h=null};
+  el.onkeydown=e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();swStep(d)}}}
+function swBar(){const el=$('#swt'),P=swA();if(!el||!P)return;const[a,b]=swRange(),f=t=>(b>a?Math.max(0,Math.min(1,(t-a)/(b-a))):0)*100,k=el.children,x=f(P.t);
+  if(SW.trim){k[1].style.left=f(swLo(P))+'%';k[1].style.width=f(swHi(P))-f(swLo(P))+'%';k[3].style.left=f(swLo(P))+'%';k[4].style.left=f(swHi(P))+'%'}else{k[1].style.left=0;k[1].style.width=x+'%'}
+  k[2].style.left=x+'%';k[2].hidden=SW.trim;k[3].hidden=k[4].hidden=!SW.trim;
+  const s=(SW.trim?swHi(P)-swLo(P):Math.max(0,P.t-a)).toFixed(2)+' s';$('#swtm').textContent=s;el.setAttribute('aria-valuemin',0);el.setAttribute('aria-valuemax',(b-a).toFixed(2));el.setAttribute('aria-valuenow',Math.max(0,P.t-a).toFixed(2));el.setAttribute('aria-valuetext',s)}
+function swUI(){
+  if(!$('#swst'))return;const two=SW.panes.length>1,P=swA(),st=$('#swst'),sel=SW.sel&&SW.sel.s;
+  st.classList.toggle('two',two);st.classList.toggle('lk',two&&SW.link);SW.panes.forEach((p,i)=>p.el&&p.el.classList.toggle('on',i===SW.act));
+  $('#swn').textContent=P.it.name;$('#swsp').textContent=two?'Single':'Split';
+  const lk=$('#swlk');lk.hidden=!two;lk.classList.toggle('on',SW.link);lk.textContent=SW.link?'Linked':'Link';lk.setAttribute('aria-pressed',SW.link);
+  $('#swr').textContent=SWRL[SW.rate];$('#swpl').innerHTML=SW.play?SWIC.pause:SWIC.play;$('#swpl').setAttribute('aria-label',SW.play?'Pause':'Play');
+  $('#swtr').textContent=SW.trim?'Done':'Trim';$('#swtr').disabled=SW.link||!P.ok;
+  const hint=SW.trim?'Drag the ends to keep just the swing':SW.tool==='line'?'Drag to draw a line':SW.tool==='angle'?(SW.draft?'Now drag the second side':'Drag the first side, starting at the corner'):SW.tool==='circle'?'Drag out from the center':'';
+  $('#swhint').hidden=!hint;$('#swhint').textContent=hint;
+  const o=$('#swo'),dot=(c,x='')=>`<span class="dot ${x}" style="background:${c}"></span>`;
+  if(SW.pal){const cur=sel?sel.c:SW.col;o.innerHTML=SWCOL.map((c,i)=>`<button data-c="${c}" aria-label="${['Yellow','Red','Green','Blue','White'][i]}">${dot(c,c===cur?'sel':'')}</button>`).join('')}
+  else if(sel)o.innerHTML=`${sel.k==='line'?`<div class="seg" role="group" aria-label="Degrees measured from">${[['level','Level'],['plumb','Vertical'],['off','Off']].map(([k,n])=>`<button data-ref="${k}" class="${sel.ref===k?'on':''}">${n}</button>`).join('')}</div>`:''}<button class="sm" data-pal>${dot(sel.c)}<small>Color</small></button><button class="sm del" data-del>${SWIC.clear}<small>Delete</small></button><button class="sm" data-ok style="color:var(--deep)">Done</button>`;
+  else o.innerHTML=['line','angle','circle'].map(k=>`<button data-t="${k}" class="${SW.tool===k?'on':''}" aria-pressed="${SW.tool===k}">${SWIC[k]}<small>${k[0].toUpperCase()+k.slice(1)}</small></button>`).join('')+`<button data-pal>${dot(SW.col)}<small>Color</small></button><button data-un ${SW.hist.length||SW.draft?'':'disabled'}>${SWIC.undo}<small>Undo</small></button><button data-cl ${SW.panes.some(p=>p.it.shapes.length)?'':'disabled'}>${SWIC.clear}<small>Clear</small></button>`;
+  const q=(s,f)=>o.querySelectorAll(s).forEach(b=>b.onclick=()=>{f(b.dataset);swUI()});
+  q('[data-t]',d=>{swPause();SW.trim=false;SW.draft=null;SW.tool=SW.tool===d.t?null:d.t});q('[data-pal]',()=>{SW.pal=true});
+  q('[data-c]',d=>{SW.col=d.c;if(sel&&sel.c!==d.c){swHist(SW.sel.P.it);sel.c=d.c;swSave(SW.sel.P.it)}SW.pal=false});
+  q('[data-ref]',d=>{if(sel.ref===d.ref)return;swHist(SW.sel.P.it);SW.ref=sel.ref=d.ref;swSave(SW.sel.P.it)});
+  q('[data-del]',()=>{const it=SW.sel.P.it;swHist(it);it.shapes=it.shapes.filter(x=>x!==sel);SW.sel=null;swSave(it)});q('[data-ok]',()=>{SW.sel=null});
+  q('[data-un]',()=>{if(SW.draft){SW.draft=null;return}for(const[it,j]of SW.hist.pop()){it.shapes=JSON.parse(j);swSave(it)}});
+  q('[data-cl]',()=>{const its=[...new Set(SW.panes.map(p=>p.it))];swHist(...its);for(const it of its){it.shapes=[];swSave(it)}SW.draft=null;SW.tool=null});
+  swBar();swPaint()}
+function swHist(...its){SW.hist.push(its.map(it=>[it,JSON.stringify(it.shapes)]));if(SW.hist.length>60)SW.hist.shift()}
+function swPick(){swPause();const sh=$('#swsh'),me=swA().it,rest=SW.list.filter(x=>x!==me);
+  sh.innerHTML=`<div class="shh"><b>Compare with</b><button id="swx" aria-label="Close">✕</button></div><button class="pri" id="swadd2" style="width:100%">Add a video</button>${SWPICK}<div class="swl">${rest.map(x=>swCard(x,'data-p2')).join('')}<button class="rc" data-p2="${esc(me.id)}">${me.thumb?`<img src="${me.thumb}" alt="">`:'<i></i>'}<b>This same video</b><small>Two moments of one swing</small></button></div>`;sh.hidden=false;
+  const add=it=>{sh.hidden=true;const Q=swPane(it);SW.panes=[swA(),Q];SW.act=1;SW.trim=false;SW.sel=null;SW.tool=null;SW.draft=null;swMount(Q);swLayout();swUI()};
+  $('#swx').onclick=()=>{sh.hidden=true};$('#swadd2').onclick=()=>$('#swf').click();$('#swf').onchange=async e=>{const f=e.target.files[0];if(f)add(await swAdd(f))};
+  sh.querySelectorAll('[data-p2]').forEach(b=>b.onclick=()=>add(SW.list.find(x=>x.id===b.dataset.p2)))}
+
+/* ---- picture and drawings ---- */
+function swLayout(){const st=$('#swst');if(!st)return;const W=st.clientWidth,H=st.clientHeight;
+  if(SW.panes.length>1){const area=(w,h)=>SW.panes.reduce((a,P)=>{const r=P.vw?P.vw/P.vh:9/16,x=Math.min(w,h*r);return a+x*x/r},0);st.classList.toggle('col',area(W,H/2)>area(W/2,H))}else st.classList.remove('col');
+  for(const P of SW.panes){if(!P.el)continue;P.W=P.el.clientWidth;P.H=P.el.clientHeight;const d=devicePixelRatio||1;P.cv.width=Math.round(P.W*d);P.cv.height=Math.round(P.H*d);swFit(P)}swPaint()}
+function swFit(P){if(!P.vw)return;P.s0=Math.min(P.W/P.vw,P.H/P.vh);const w=P.vw*P.s0*P.z,h=P.vh*P.s0*P.z,mx=Math.max(0,(w-P.W)/2),my=Math.max(0,(h-P.H)/2);
+  P.tx=Math.max(-mx,Math.min(mx,P.tx));P.ty=Math.max(-my,Math.min(my,P.ty));P.ox=(P.W-w)/2+P.tx;P.oy=(P.H-h)/2+P.ty;P.w=w;P.h=h;
+  P.v.style.width=P.vw*P.s0+'px';P.v.style.height=P.vh*P.s0+'px';P.v.style.transform=`translate(${P.ox}px,${P.oy}px) scale(${P.z})`}
+const swXY=(P,p)=>[P.ox+p[0]*P.w,P.oy+p[1]*P.h],swUV=(P,x,y)=>[Math.max(0,Math.min(1,(x-P.ox)/P.w)),Math.max(0,Math.min(1,(y-P.oy)/P.h))];
+// degrees, in the video's own pixels
+function swDeg(s,vw,vh){const v=(a,b)=>[(b[0]-a[0])*vw,(b[1]-a[1])*vh];
+  if(s.k==='line'){const[x,y]=v(s.p[0],s.p[1]),a=Math.atan2(Math.abs(y),Math.abs(x))*180/Math.PI;return s.ref==='plumb'?90-a:a}
+  const[ax,ay]=v(s.p[0],s.p[1]),[bx,by]=v(s.p[0],s.p[2]);return Math.abs(Math.atan2(ax*by-ay*bx,ax*bx+ay*by))*180/Math.PI}
+function swDraw(c,P,s,xy,on,W,H){
+  const q=s.p.map(xy),path=()=>{c.beginPath();if(s.k==='circle')c.arc(...q[0],Math.hypot(q[1][0]-q[0][0],q[1][1]-q[0][1]),0,7);else if(s.k==='line'||q.length<3){c.moveTo(...q[0]);c.lineTo(...q[1])}else{c.moveTo(...q[1]);c.lineTo(...q[0]);c.lineTo(...q[2])}};
+  c.lineCap=c.lineJoin='round';path();c.strokeStyle='rgba(0,0,0,.45)';c.lineWidth=5;c.stroke();path();c.strokeStyle=s.c;c.lineWidth=2.5;c.stroke();
+  let lab=null;
+  if(s.k==='line'&&s.ref!=='off'){const dx=q[1][0]-q[0][0],dy=q[1][1]-q[0][1],l=Math.hypot(dx,dy)||1,f=dy>0?-1:1;lab=[(q[0][0]+q[1][0])/2-f*dy/l*26,(q[0][1]+q[1][1])/2+f*dx/l*20]}
+  if(s.k==='angle'&&q.length>2){const a=Math.atan2(q[1][1]-q[0][1],q[1][0]-q[0][0]);let d=Math.atan2(q[2][1]-q[0][1],q[2][0]-q[0][0])-a;d=Math.atan2(Math.sin(d),Math.cos(d));const r=Math.min(26,Math.hypot(q[1][0]-q[0][0],q[1][1]-q[0][1])*.6,Math.hypot(q[2][0]-q[0][0],q[2][1]-q[0][1])*.6);
+    c.beginPath();c.arc(...q[0],r,a,a+d,d<0);c.lineWidth=2;c.stroke();const R=Math.abs(d)<.7?64:46;lab=[q[0][0]+Math.cos(a+d/2)*R,q[0][1]+Math.sin(a+d/2)*R]}
+  if(on)for(const h of s.k==='circle'?q:q){c.beginPath();c.arc(...h,7,0,7);c.fillStyle='#fff';c.fill();c.lineWidth=2;c.strokeStyle='#1d1d1f';c.stroke()}
+  if(lab&&W&&lab[0]>-20&&lab[0]<W+20&&lab[1]>-20&&lab[1]<H+20){const t=Math.round(swDeg(s,P.vw,P.vh))+'°';c.font='700 15px -apple-system,BlinkMacSystemFont,system-ui,sans-serif';const w=c.measureText(t).width+14,x=Math.max(w/2+2,Math.min(W-w/2-2,lab[0])),y=Math.max(14,Math.min(H-14,lab[1]));
+    c.beginPath();if(c.roundRect)c.roundRect(x-w/2,y-12,w,24,12);else c.rect(x-w/2,y-12,w,24);c.fillStyle='rgba(28,28,30,.82)';c.fill();c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';c.fillText(t,x+1,y+1)}}
+const swShapes=P=>SW.draft&&SW.draft.P===P?[...P.it.shapes,SW.draft.s]:P.it.shapes;
+function swPaint(){const d=devicePixelRatio||1;for(const P of SW.panes){if(!P.cv)continue;const c=P.cv.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,P.cv.width,P.cv.height);if(!P.vw)continue;c.setTransform(d,0,0,d,0,0);
+  for(const s of swShapes(P))swDraw(c,P,s,p=>swXY(P,p),SW.sel&&SW.sel.s===s,P.W,P.H)}swLoupe()}
+// magnifier: shows what is under the finger while a point is being placed
+function swLoupe(){const el=$('#swlp'),L=SW.loupe;if(!el)return;el.hidden=!L;if(!L)return;const{P,p}=L,[x,y]=swXY(P,p),st=$('#swst').getBoundingClientRect(),r=P.el.getBoundingClientRect(),X=r.left-st.left+x,Y=r.top-st.top+y;
+  let ly=Y-164,lx=X-62;if(ly<4){ly=Math.max(4,Y-62);lx=X>st.width/2?X-176:X+52}el.style.left=Math.max(4,Math.min(st.width-128,lx))+'px';el.style.top=ly+'px';
+  const c=el.getContext('2d'),k=2.2;c.setTransform(2,0,0,2,0,0);c.fillStyle='#000';c.fillRect(0,0,124,124);const f=([a,b])=>[62+(a-x)*k,62+(b-y)*k],o=f([P.ox,P.oy]);
+  try{c.drawImage(P.v,o[0],o[1],P.w*k,P.h*k)}catch(e){}
+  for(const s of swShapes(P))swDraw(c,P,s,q=>f(swXY(P,q)),false);
+  c.beginPath();c.arc(62,62,3,0,7);c.fillStyle='#fff';c.fill();c.lineWidth=1;c.strokeStyle='#000';c.stroke()}
+const swSeg=(x,y,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy)};
+function swHit(P,x,y){
+  const near=s=>{let b=null,m=26;s.p.forEach((p,i)=>{const[a,c]=swXY(P,p),d=Math.hypot(a-x,c-y);if(d<m){m=d;b=i}});return b};
+  const body=s=>{const q=s.p.map(p=>swXY(P,p));return s.k==='circle'?Math.abs(Math.hypot(x-q[0][0],y-q[0][1])-Math.hypot(q[1][0]-q[0][0],q[1][1]-q[0][1])):s.k==='line'?swSeg(x,y,q[0],q[1]):Math.min(swSeg(x,y,q[0],q[1]),swSeg(x,y,q[0],q[2]))};
+  // a circle's center handle moves the whole circle
+  const as=(s,i)=>({s,i:s.k==='circle'&&i===0?null:i});
+  if(SW.sel&&SW.sel.P===P){const i=near(SW.sel.s);if(i!=null)return as(SW.sel.s,i)}
+  let b=null,m=20;for(const s of P.it.shapes){const d=body(s);if(d<=m){m=d;b=s}}
+  return b?as(b,near(b)):null}
+function swTouch(P){const el=P.el;let g=null;
+  const pt=e=>{const r=el.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+  const undoMove=()=>{if(g&&g.k==='edit'&&g.moved){g.s.p=JSON.parse(g.p0);SW.hist.pop()}if(g&&g.k==='draw'){if(g.second)g.s.p.length=2;else SW.draft=null}SW.loupe=null};
+  const pinch=()=>{const[a,b]=[...P.ptr.values()];return{d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,x:(a[0]+b[0])/2,y:(a[1]+b[1])/2}};
+  el.onpointerdown=e=>{if(!P.ok||e.button>0)return;e.preventDefault();el.setPointerCapture(e.pointerId);const[x,y]=pt(e);P.ptr.set(e.pointerId,[x,y]);
+    const i=SW.panes.indexOf(P);if(i!==SW.act){if(SW.play&&!SW.link)swPause();if(SW.draft&&SW.draft.P!==P)SW.draft=null;if(SW.link)SW.off=-SW.off;if(SW.trim)SW.trim=false;SW.act=i}
+    if(P.ptr.size===2){undoMove();const c=pinch();g={k:'pinch',c,z:P.z,u:(c.x-P.ox)/P.w,v:(c.y-P.oy)/P.h};swUI();return}if(P.ptr.size>2)return;
+    if(SW.tool){const p=swUV(P,x,y);SW.sel=null;
+      if(SW.draft){const s=SW.draft.s;s.p[2]=p;g={k:'draw',s,i:2,x,y,second:true}}
+      else{const s={k:SW.tool,c:SW.col,p:[p,[...p]]};if(s.k==='line')s.ref=SW.ref;SW.draft={P,s};g={k:'draw',s,i:1,x,y}}
+      SW.loupe={P,p:g.s.p[g.i]};swPaint();return}
+    const h=swHit(P,x,y);SW.pal=false;if(h){SW.sel={P,s:h.s};if(SW.play)swPause();g={k:'edit',s:h.s,i:h.i,x,y,p0:JSON.stringify(h.s.p)}}else{SW.sel=null;g={k:'pan',x,y,tx:P.tx,ty:P.ty}}swUI()};
+  el.onpointermove=e=>{if(!P.ptr.has(e.pointerId)||!g)return;const[x,y]=pt(e);P.ptr.set(e.pointerId,[x,y]);
+    if(g.k==='pinch'){if(P.ptr.size<2)return;const c=pinch();P.z=Math.max(1,Math.min(6,g.z*c.d/g.c.d));const w=P.vw*P.s0*P.z,h=P.vh*P.s0*P.z;P.tx=c.x-g.u*w-(P.W-w)/2;P.ty=c.y-g.v*h-(P.H-h)/2;swFit(P);swPaint();return}
+    if(g.k==='pan'){if(P.z>1){P.tx=g.tx+x-g.x;P.ty=g.ty+y-g.y;swFit(P);swPaint()}return}
+    if(g.k==='draw'){g.s.p[g.i]=swUV(P,x,y);SW.loupe={P,p:g.s.p[g.i]};swPaint();return}
+    if(!g.moved){if(Math.hypot(x-g.x,y-g.y)<4)return;g.moved=true;swHist(P.it)}
+    const p0=JSON.parse(g.p0);let dx=(x-g.x)/P.w,dy=(y-g.y)/P.h;
+    if(g.i!=null){g.s.p[g.i]=[0,1].map(j=>Math.max(0,Math.min(1,p0[g.i][j]+(j?dy:dx))));SW.loupe={P,p:g.s.p[g.i]}}
+    else{const lim=(d,j)=>{const v=(g.s.k==='circle'?p0.slice(0,1):p0).map(p=>p[j]);return Math.max(-Math.min(...v),Math.min(1-Math.max(...v),d))};dx=lim(dx,0);dy=lim(dy,1);g.s.p=p0.map(p=>[p[0]+dx,p[1]+dy])}
+    swPaint()};
+  const up=e=>{if(!P.ptr.delete(e.pointerId)||!g)return;
+    if(g.k==='pinch'){if(!P.ptr.size)g=null;return}
+    if(e.type==='pointercancel'){undoMove();g=null;swUI();return}
+    if(g.k==='draw'){SW.loupe=null;const a=swXY(P,g.s.p[0]),b=swXY(P,g.s.p[g.i]);
+      if(Math.hypot(a[0]-b[0],a[1]-b[1])<14){if(g.second)g.s.p.length=2;else SW.draft=null}
+      else if(g.s.k!=='angle'||g.second){swHist(P.it);P.it.shapes.push(g.s);swSave(P.it);SW.draft=null;SW.tool=null;SW.sel={P,s:g.s}}}
+    else if(g.k==='edit'){SW.loupe=null;if(g.moved)swSave(P.it)}
+    g=null;swUI()};
+  el.onpointerup=el.onpointercancel=up}
 
 /* ---------- appearance ---------- */
 {const b=$('#thm'),ICON={light:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',dark:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>'};
