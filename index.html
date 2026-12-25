@@ -88,6 +88,8 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .swb{position:absolute;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:5;display:grid;gap:8px;pointer-events:none}.swb>*{pointer-events:auto}
 .sws{display:flex;align-items:center;gap:6px;border-radius:22px;padding:0 12px 0 8px}.sws small{min-width:42px;text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
 .swc{display:flex;align-items:center;justify-content:space-between;pointer-events:none!important}.swc>*{pointer-events:auto;height:46px;border-radius:23px}.swc>button{width:62px;padding:0;font-size:15px}.swc>div{display:flex;padding:0 4px}.swc>div button{width:52px;height:46px;min-height:0;padding:0;background:none;display:grid;place-items:center}.swc button:disabled{opacity:.4}
+.swsc{position:absolute;inset:0;z-index:7;display:grid;align-items:end;justify-items:center;padding:0 24px calc(150px + env(safe-area-inset-bottom))}.swsc>div{width:min(320px,100%);background:rgba(28,28,30,.72);border-radius:22px;padding:16px;display:grid;gap:12px;text-align:center}.swsc b{font-size:15px}.swsc div div{height:4px;border-radius:2px;background:#ffffff40;overflow:hidden}.swsc i{display:block;height:100%;width:0;background:#fff}.swsc button{background:none;color:#fff;min-height:36px}
+#swhint{max-width:calc(100vw - 24px)}
 .swx{justify-self:center;display:flex;border-radius:22px;padding:3px}.swx button{min-height:38px;padding:0 12px;border-radius:19px;background:none;font-size:14px;white-space:nowrap}.swx button.on{background:#ffffff3d}.swx .del{color:#ff8f87}
 .swv .dot{display:block;width:22px;height:22px;border-radius:50%;box-shadow:0 0 0 1px #0004,inset 0 0 0 2px #fff6}.swv .dot.sel{box-shadow:0 0 0 2px #fff}
 .swt{flex:1;height:46px;position:relative;margin:0 12px;touch-action:none;cursor:pointer;outline-offset:2px}
@@ -3111,7 +3113,7 @@ const SWCOL=['#ffd60a','#ff3b30','#32d74b','#32ade6','#ffffff'],SWR=[1,.5,.25,.1
 const swI=(d,s=24)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const SWIC={line:swI('<path d="M6 18L18 6"/><circle cx="4.5" cy="19.5" r="2"/><circle cx="19.5" cy="4.5" r="2"/>'),angle:swI('<path d="M18 4L4 20h17"/><path d="M12 11a9.500 9.500 0 0 1 3.500 9"/>'),circle:swI('<circle cx="12" cy="12" r="8.500"/>'),
   undo:swI('<path d="M8 5L4 9l4 4"/><path d="M4 9h10a5.500 5.500 0 0 1 0 11h-3"/>'),clear:swI('<path d="M4 7h16M9 7V4h6v3M6.500 7l1 13h9l1-13"/>'),
-  split:swI('<rect x="3.500" y="4" width="17" height="16" rx="3"/><path d="M12 4v16"/>',22),back:swI('<path d="M15 5l-7 7 7 7"/>',26),prev:swI('<path d="M15 5l-7 7 7 7"/>',28),next:swI('<path d="M9 5l7 7-7 7"/>',28),play:'<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.500v15l13-7.500z"/></svg>',pause:'<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4.500h4v15H6zM14 4.500h4v15h-4z"/></svg>'};
+body:swI('<circle cx="12" cy="4.500" r="2.500"/><path d="M12 10v11M6 11.500h12M9 18h6"/>'),split:swI('<rect x="3.500" y="4" width="17" height="16" rx="3"/><path d="M12 4v16"/>',22),back:swI('<path d="M15 5l-7 7 7 7"/>',26),prev:swI('<path d="M15 5l-7 7 7 7"/>',28),next:swI('<path d="M9 5l7 7-7 7"/>',28),play:'<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.500v15l13-7.500z"/></svg>',pause:'<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4.500h4v15H6zM14 4.500h4v15h-4z"/></svg>'};
 function swTx(mode,fn){return new Promise((res,rej)=>{try{const t=SW.db.transaction(['meta','vid'],mode),r=fn(t.objectStore('meta'),t.objectStore('vid'));t.oncomplete=()=>res(r&&r.result);t.onerror=t.onabort=()=>rej(t.error||new Error('save failed'))}catch(e){rej(e)}})}
 async function swLoad(){
   try{SW.db=await new Promise((res,rej)=>{const q=indexedDB.open('sgtracker-swings',1);
@@ -3186,7 +3188,7 @@ const swA=()=>SW.panes[SW.act],swO=()=>SW.panes[1-SW.act];
 function swOpen(it){if(!it)return;SW.panes=[swPane(it)];Object.assign(SW,{act:0,link:false,off:0,tool:null,sel:null,draft:null,hist:[],play:false,trim:false,pal:false,menu:null,rate:1});go('swview')}
 function swPane(it){return{it,z:1,tx:0,ty:0,t:it.pos||0,dur:0,vw:0,vh:0,W:0,H:0,fr:null,want:null,el:null,ptr:new Map()}}
 function swDrop(P){if(!P)return;P.dead=true;try{P.v.pause();P.v.removeAttribute('src');P.v.load()}catch(e){}if(P.url)URL.revokeObjectURL(P.url)}
-function swClose(){swPause();for(const P of SW.panes){P.it.pos=P.t;swSave(P.it);swDrop(P)}SW.panes=[];swFlush();if(SW.ro){SW.ro.disconnect();SW.ro=null}go('swing')}
+function swClose(){if(SW.scan)SW.scan.off=true;SW.scan=null;swPause();for(const P of SW.panes){P.it.pos=P.t;swSave(P.it);swDrop(P)}SW.panes=[];swFlush();if(SW.ro){SW.ro.disconnect();SW.ro=null}go('swing')}
 function vSwView(){
   if($('#swst'))return;if(!SW.panes.length)return go('swing');
   app.innerHTML=`<div class="play swv" id="swv"><div class="swst" id="swst"><canvas id="swlp" width="248" height="248" hidden></canvas></div>
@@ -3216,7 +3218,7 @@ async function swMount(P){
     // iPhone paints nothing until a video has played once
     try{await Promise.race([v.play(),new Promise(r=>setTimeout(r,1500))])}catch(e){}v.pause();if(P.dead)return;clearTimeout(P.slow);
     msg.hidden=true;swLayout();P.t=Math.max(swLo(P),Math.min(swHi(P),P.t));P.ok=true;swSeek(P,P.t);swUI()};
-  v.onseeked=()=>{if(P.want!=null){const t=P.want;P.want=null;v.currentTime=t}else if(P.ok&&!P.it.thumb)swThumb(P);swLoupe()};
+  v.onseeked=()=>{if(P.it.body)swPaint();if(P.want!=null){const t=P.want;P.want=null;v.currentTime=t}else if(P.ok&&!P.it.thumb)swThumb(P);swLoupe()};
   P.slow=setTimeout(()=>{if(!P.dead&&!P.ok)msg.textContent='Still opening. If nothing appears, go back and add the video again.'},12000);
   P.url=URL.createObjectURL(blob);v.src=P.url;v.load()}
 function swThumb(P){try{const c=document.createElement('canvas'),s=Math.max(156/P.vw,192/P.vh);c.width=156;c.height=192;c.getContext('2d').drawImage(P.v,(156-P.vw*s)/2,(192-P.vh*s)/2,P.vw*s,P.vh*s);P.it.thumb=c.toDataURL('image/jpeg',.7)}catch(e){}
@@ -3232,7 +3234,7 @@ function swPlay(){const P=swA();if(!P.ok)return;if(SW.trim){SW.trim=false}const[
   const tick=()=>{if(!SW.play)return;const P=swA(),e=swRange()[1];if(!P.v.seeking)P.t=P.v.currentTime;
     if(SW.link){const Q=swO(),w=P.t+SW.off;Q.t=Q.v.currentTime;if(!P.v.seeking&&!Q.v.seeking&&Math.abs(Q.t-w)>Math.max(.03,.12*SW.rate))Q.v.currentTime=w}
     if(P.t>=e-.005||P.v.ended){swPause();swTo(e);return}
-    swBar();SW.raf=requestAnimationFrame(tick)};
+    swBar();if(SW.panes.some(q=>q.it.body&&q.it.body.on))swPaint();SW.raf=requestAnimationFrame(tick)};
   cancelAnimationFrame(SW.raf);SW.raf=requestAnimationFrame(tick);swUI()}
 function swPause(){if(!SW.play)return;SW.play=false;cancelAnimationFrame(SW.raf);for(const P of SW.panes)P.v.pause();const P=swA();P.t=P.v.currentTime;if(SW.link)swSeek(swO(),P.t+SW.off);swUI()}
 function swSlider(){const el=$('#swt');let h=null;
@@ -3255,19 +3257,21 @@ function swUI(){
   const hint=SW.trim?'Drag the ends to keep just the swing':SW.tool==='line'?'Drag to draw a line':SW.tool==='angle'?(SW.draft?'Now drag the second side':'Drag the first side, starting at the corner'):SW.tool==='circle'?'Drag out from the center':'';
   $('#swhint').hidden=!hint;$('#swhint').textContent=hint;
   const v=$('#swv'),x=$('#swx1'),dot=(c,x='')=>`<span class="dot ${x}" style="background:${c}"></span>`;
-  $('#swo').innerHTML=['line','angle','circle'].map(k=>`<button data-t="${k}" class="${SW.tool===k?'on':''}" aria-pressed="${SW.tool===k}" aria-label="${k[0].toUpperCase()+k.slice(1)}">${SWIC[k]}</button>`).join('')+`<button data-pal aria-label="Color">${dot(sel?sel.c:SW.col)}</button><button data-un aria-label="Undo" ${SW.hist.length||SW.draft?'':'disabled'}>${SWIC.undo}</button><button data-cl aria-label="Clear all drawings" ${SW.panes.some(p=>p.it.shapes.length)?'':'disabled'}>${SWIC.clear}</button>`;
+  $('#swo').innerHTML=['line','angle','circle'].map(k=>`<button data-t="${k}" class="${SW.tool===k?'on':''}" aria-pressed="${SW.tool===k}" aria-label="${k[0].toUpperCase()+k.slice(1)}">${SWIC[k]}</button>`).join('')+`<button data-body class="${P.it.body&&P.it.body.on?'on':''}" aria-pressed="${!!(P.it.body&&P.it.body.on)}" aria-label="AI body line">${SWIC.body}</button><button data-pal aria-label="Color">${dot(sel?sel.c:SW.col)}</button><button data-un aria-label="Undo" ${SW.hist.length||SW.draft?'':'disabled'}>${SWIC.undo}</button><button data-cl aria-label="Clear all drawings" ${SW.panes.some(p=>p.it.shapes.length||p.it.body&&p.it.body.on)?'':'disabled'}>${SWIC.clear}</button>`;
   x.hidden=!SW.pal&&!sel;
   if(SW.pal){const cur=sel?sel.c:SW.col;x.innerHTML=SWCOL.map((c,i)=>`<button data-c="${c}" aria-label="${['Yellow','Red','Green','Blue','White'][i]}">${dot(c,c===cur?'sel':'')}</button>`).join('')}
-  else x.innerHTML=!sel?'':`${sel.k==='line'?[['level','From level'],['plumb','From vertical'],['off','No °']].map(([k,n])=>`<button data-ref="${k}" class="${sel.ref===k?'on':''}" aria-pressed="${sel.ref===k}">${n}</button>`).join(''):''}<button class="del" data-del>Delete</button>`;
+  else x.innerHTML=!sel?'':sel.k==='body'?`<button data-adr class="${SW.sel.P.it.body.adr?'on':''}" aria-pressed="${!!SW.sel.P.it.body.adr}">Address line</button><button data-scan>Scan again</button><button data-hide>Hide</button>`:`${sel.k==='line'?[['level','From level'],['plumb','From vertical'],['off','No °']].map(([k,n])=>`<button data-ref="${k}" class="${sel.ref===k?'on':''}" aria-pressed="${sel.ref===k}">${n}</button>`).join(''):''}<button class="del" data-del>Delete</button>`;
   const q=(s,f)=>v.querySelectorAll(s).forEach(b=>b.onclick=()=>{f(b.dataset);swUI()});
-  q('[data-t]',d=>{swPause();SW.trim=false;SW.sel=null;SW.pal=false;SW.draft=null;SW.tool=SW.tool===d.t?null:d.t});q('[data-pal]',()=>{SW.pal=!SW.pal});
-  q('[data-c]',d=>{SW.col=d.c;if(sel&&sel.c!==d.c){swHist(SW.sel.P.it);sel.c=d.c;swSave(SW.sel.P.it)}SW.pal=false});
+  q('[data-t]',d=>{swPause();SW.trim=false;SW.sel=null;SW.pal=false;SW.draft=null;SW.tool=SW.tool===d.t?null:d.t});q('[data-body]',()=>{swPause();SW.tool=null;SW.draft=null;SW.trim=false;SW.pal=false;SW.sel=null;const b=P.it.body;if(!b)return swScan(P);b.on=!b.on;swSave(P.it)});
+  q('[data-adr]',()=>{const it=SW.sel.P.it;it.body.adr=!it.body.adr;swSave(it)});q('[data-hide]',()=>{const it=SW.sel.P.it;it.body.on=false;SW.sel=null;swSave(it)});q('[data-scan]',()=>{const Q=SW.sel.P;SW.sel=null;swScan(Q)});
+  q('[data-pal]',()=>{SW.pal=!SW.pal});
+  q('[data-c]',d=>{SW.col=d.c;if(sel&&sel.c!==d.c){swHist(SW.sel.P.it);sel.c=d.c;if(sel.k==='body')SW.sel.P.it.body.c=d.c;swSave(SW.sel.P.it)}SW.pal=false});
   q('[data-ref]',d=>{if(sel.ref===d.ref)return;swHist(SW.sel.P.it);SW.ref=sel.ref=d.ref;swSave(SW.sel.P.it)});
   q('[data-del]',()=>{const it=SW.sel.P.it;swHist(it);it.shapes=it.shapes.filter(x=>x!==sel);SW.sel=null;swSave(it)});
-  q('[data-un]',()=>{SW.sel=null;if(SW.draft){SW.draft=null;return}for(const[it,j]of SW.hist.pop()){it.shapes=JSON.parse(j);swSave(it)}});
-  q('[data-cl]',()=>{const its=[...new Set(SW.panes.map(p=>p.it))];swHist(...its);for(const it of its){it.shapes=[];swSave(it)}SW.sel=null;SW.draft=null;SW.tool=null});
+  q('[data-un]',()=>{SW.sel=null;if(SW.draft){SW.draft=null;return}for(const[it,j,b]of SW.hist.pop()){it.shapes=JSON.parse(j);it.body=JSON.parse(b);swSave(it)}});
+  q('[data-cl]',()=>{const its=[...new Set(SW.panes.map(p=>p.it))];swHist(...its);for(const it of its){it.shapes=[];if(it.body)it.body.on=false;swSave(it)}SW.sel=null;SW.draft=null;SW.tool=null});
   swBar();swPaint()}
-function swHist(...its){SW.hist.push(its.map(it=>[it,JSON.stringify(it.shapes)]));if(SW.hist.length>60)SW.hist.shift()}
+function swHist(...its){SW.hist.push(its.map(it=>[it,JSON.stringify(it.shapes),JSON.stringify(it.body||null)]));if(SW.hist.length>60)SW.hist.shift()}
 function swPick(){swPause();const sh=$('#swsh'),me=swA().it,rest=SW.list.filter(x=>x!==me);
   sh.innerHTML=`<div class="shh"><b>Compare with</b><button id="swx" aria-label="Close">✕</button></div><button class="pri" id="swadd2" style="width:100%">Add a video</button><div class="swwt" id="swwait" role="status" hidden></div><div class="swl">${rest.map(x=>swCard(x,'data-p2')).join('')}<button class="rc" data-p2="${esc(me.id)}">${me.thumb?`<img src="${me.thumb}" alt="">`:'<i></i>'}<b>This same video</b><small>Two moments of one swing</small></button></div>`;sh.hidden=false;
   const add=it=>{sh.hidden=true;const Q=swPane(it);SW.panes=[swA(),Q];SW.act=1;SW.trim=false;SW.sel=null;SW.tool=null;SW.draft=null;swMount(Q);swLayout();swUI()};
@@ -3288,6 +3292,10 @@ function swDeg(s,vw,vh){const v=(a,b)=>[(b[0]-a[0])*vw,(b[1]-a[1])*vh];
   if(s.k==='line'){const[x,y]=v(s.p[0],s.p[1]),a=Math.atan2(Math.abs(y),Math.abs(x))*180/Math.PI;return s.ref==='plumb'?90-a:a}
   const[ax,ay]=v(s.p[0],s.p[1]),[bx,by]=v(s.p[0],s.p[2]);return Math.abs(Math.atan2(ax*by-ay*bx,ax*bx+ay*by))*180/Math.PI}
 function swDraw(c,P,s,xy,on,W,H){
+  if(s.k==='body'){const ln=(b,t,dash,col)=>{const A=xy([b[0]-(t[0]-b[0])*.12,b[1]-(t[1]-b[1])*.12]),B=xy([t[0]+(t[0]-b[0])*.45,t[1]+(t[1]-b[1])*.45]);c.lineCap='round';c.setLineDash(dash);for(const[k,w]of[['rgba(0,0,0,.45)',5.5],[col,3]]){c.beginPath();c.moveTo(...A);c.lineTo(...B);c.strokeStyle=k;c.lineWidth=w;c.stroke()}c.setLineDash([]);return B};
+    if(s.a)ln(...s.a,[2,8],'#fff');c.globalAlpha=s.gap?.45:1;const B=ln(...s.p,[],s.c);c.globalAlpha=1;
+    if(on)for(const h of s.p.map(xy)){c.beginPath();c.arc(...h,7,0,7);c.fillStyle='#fff';c.fill();c.lineWidth=2;c.strokeStyle='#1d1d1f';c.stroke()}
+    if(W)swTag(c,Math.round(swDeg({k:'line',ref:'plumb',p:s.p},P.vw,P.vh))+'°',B[0],B[1]-18,W,H);return}
   const q=s.p.map(xy),path=()=>{c.beginPath();if(s.k==='circle')c.arc(...q[0],Math.hypot(q[1][0]-q[0][0],q[1][1]-q[0][1]),0,7);else if(s.k==='line'||q.length<3){c.moveTo(...q[0]);c.lineTo(...q[1])}else{c.moveTo(...q[1]);c.lineTo(...q[0]);c.lineTo(...q[2])}};
   c.lineCap=c.lineJoin='round';path();c.strokeStyle='rgba(0,0,0,.45)';c.lineWidth=5;c.stroke();path();c.strokeStyle=s.c;c.lineWidth=2.5;c.stroke();
   let lab=null;
@@ -3295,9 +3303,58 @@ function swDraw(c,P,s,xy,on,W,H){
   if(s.k==='angle'&&q.length>2){const a=Math.atan2(q[1][1]-q[0][1],q[1][0]-q[0][0]);let d=Math.atan2(q[2][1]-q[0][1],q[2][0]-q[0][0])-a;d=Math.atan2(Math.sin(d),Math.cos(d));const r=Math.min(26,Math.hypot(q[1][0]-q[0][0],q[1][1]-q[0][1])*.6,Math.hypot(q[2][0]-q[0][0],q[2][1]-q[0][1])*.6);
     c.beginPath();c.arc(...q[0],r,a,a+d,d<0);c.lineWidth=2;c.stroke();const R=Math.abs(d)<.7?64:46;lab=[q[0][0]+Math.cos(a+d/2)*R,q[0][1]+Math.sin(a+d/2)*R]}
   if(on)for(const h of s.k==='circle'?q:q){c.beginPath();c.arc(...h,7,0,7);c.fillStyle='#fff';c.fill();c.lineWidth=2;c.strokeStyle='#1d1d1f';c.stroke()}
-  if(lab&&W&&lab[0]>-20&&lab[0]<W+20&&lab[1]>-20&&lab[1]<H+20){const t=Math.round(swDeg(s,P.vw,P.vh))+'°';c.font='700 15px -apple-system,BlinkMacSystemFont,system-ui,sans-serif';const w=c.measureText(t).width+14,x=Math.max(w/2+2,Math.min(W-w/2-2,lab[0])),y=Math.max(14,Math.min(H-14,lab[1]));
-    c.beginPath();if(c.roundRect)c.roundRect(x-w/2,y-12,w,24,12);else c.rect(x-w/2,y-12,w,24);c.fillStyle='rgba(28,28,30,.82)';c.fill();c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';c.fillText(t,x+1,y+1)}}
-const swShapes=P=>SW.draft&&SW.draft.P===P?[...P.it.shapes,SW.draft.s]:P.it.shapes;
+  if(lab&&W&&lab[0]>-20&&lab[0]<W+20&&lab[1]>-20&&lab[1]<H+20)swTag(c,Math.round(swDeg(s,P.vw,P.vh))+'°',lab[0],lab[1],W,H)}
+function swTag(c,t,X,Y,W,H){c.font='700 15px -apple-system,BlinkMacSystemFont,system-ui,sans-serif';const w=c.measureText(t).width+14,x=Math.max(w/2+2,Math.min(W-w/2-2,X)),y=Math.max(14,Math.min(H-14,Y));
+    c.beginPath();if(c.roundRect)c.roundRect(x-w/2,y-12,w,24,12);else c.rect(x-w/2,y-12,w,24);c.fillStyle='rgba(28,28,30,.82)';c.fill();c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';c.fillText(t,x+1,y+1)}
+const swShapes=P=>{const b=swBody(P);return[...(b?[b]:[]),...P.it.shapes,...(SW.draft&&SW.draft.P===P?[SW.draft.s]:[])]};
+
+/* ---- AI body line: a pose model run on the phone finds shoulders, hips and the outline of the body in every frame.
+   The line is a straight fit through the middle of the outline between hips and shoulders: the centre of the upper body as the
+   camera sees it, not a measured centre of mass. body = {t:[s],p:[[hipx,hipy,neckx,necky]],g:[1 = filled in],on,adr,c}, points 0-1 ---- */
+const SWAI='ai/',SWAIB=[['vision_wasm_internal.wasm',9574032],['pose_full.task',9398198],['vision_wasm_internal.js',204284]];let swPL=null;
+async function swAI(say){if(swPL)return swPL;
+  let ca=null;try{ca=await caches.open('sgtracker-ai-1')}catch(e){}
+  const tot=SWAIB.reduce((a,x)=>a+x[1],0);let got=0;
+  const get=async n=>{const u=new URL(SWAI+n,location.href).href;let r=null;try{r=ca&&await ca.match(u)}catch(e){}if(r){const b=await r.arrayBuffer();got+=b.byteLength;return b}
+    r=await fetch(u);if(!r.ok)throw new Error('net');const rd=r.body.getReader(),ch=[];for(;;){const{done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;say('Downloading the body tracker, one time only',Math.min(1,got/tot))}
+    const b=await new Blob(ch).arrayBuffer();try{if(ca)await ca.put(u,new Response(b.slice(0)))}catch(e){}return b};
+  const[w,m,j]=await Promise.all(SWAIB.map(x=>get(x[0]))),url=(b,t)=>URL.createObjectURL(new Blob([b],{type:t}));
+  say('Starting the body tracker',1);const V=await import(new URL(SWAI+'vision_bundle.mjs',location.href).href);
+  return swPL=await V.PoseLandmarker.createFromOptions({wasmLoaderPath:url(j,'text/javascript'),wasmBinaryPath:url(w,'application/wasm')},{baseOptions:{modelAssetBuffer:new Uint8Array(m),delegate:'CPU'},runningMode:'IMAGE',numPoses:1,outputSegmentationMasks:true,minPoseDetectionConfidence:.3,minPosePresenceConfidence:.3})}
+// one frame: hips and neck of the line, in video pixels, or null
+function swFind(pl,cv,box){const r=pl.detect(cv),q=r.landmarks&&r.landmarks[0],ms=r.segmentationMasks||[];
+  try{if(!q||!ms[0])return null;const L=i=>[box[0]+q[i].x*box[2],box[1]+q[i].y*box[2]],mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2],S=mid(L(11),L(12)),B=mid(L(23),L(24)),M=ms[0].getAsFloat32Array(),mw=ms[0].width,mh=ms[0].height;
+    const dx=S[0]-B[0],dy=S[1]-B[1],len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len,u=box[2]/mw,lim=len*.42,on=(t,o)=>{const x=Math.round((B[0]+dx*t+nx*o-box[0])/u),y=Math.round((B[1]+dy*t+ny*o-box[1])/box[2]*mh);return x>=0&&y>=0&&x<mw&&y<mh&&M[y*mw+x]>.5};
+    // slices across the trunk, kept close to the shoulder-hip line so the arms and club don't pull it
+    let n=0,sw=0,st=0,so=0,stt=0,sto=0;for(let t=.05;t<.96;t+=.05){if(!on(t,0))continue;let a=0,b=0;while(a>-lim&&on(t,a-u))a-=u;while(b<lim&&on(t,b+u))b+=u;const w=b-a,o=(a+b)/2;n++;sw+=w;st+=w*t;so+=w*o;stt+=w*t*t;sto+=w*t*o}
+    let o0=0,o1=0;if(n>6){const k=(sw*sto-st*so)/(sw*stt-st*st),c=(so-k*st)/sw;o0=c;o1=c+k}
+    const ys=q.map(p=>box[1]+p.y*box[2]);return{p:[B[0]+nx*o0,B[1]+ny*o0,S[0]+nx*o1,S[1]+ny*o1],len,top:Math.min(...ys),bot:Math.max(...ys),hx:B[0]}}finally{ms.forEach(m=>m.close())}}
+async function swScan(P){
+  if(SW.scan||!P.ok)return;swPause();const job=SW.scan={},v=P.v,it=P.it,back=P.t,el=document.createElement('div');el.className='swsc';el.innerHTML='<div class="swg"><b role="status"></b><div><i></i></div><button>Cancel</button></div>';$('#swv').appendChild(el);SW.ui=true;swUI();
+  const say=(t,f)=>{el.querySelector('b').textContent=t;el.querySelector('i').style.width=f*100+'%'},stop=()=>job.off||P.dead;let msg='';el.querySelector('button').onclick=()=>{job.off=true;el.remove()};
+  try{say('Getting ready',0);const pl=await swAI(say);if(stop())throw 0;
+    const lo=swLo(P),hi=swHi(P),ts=[];if(P.fr){const a=swIdx(P,lo),b=swIdx(P,Math.max(lo,hi-1e-3)),st=Math.max(1,Math.ceil((b-a+1)/300));for(let i=a;i<=b;i+=st)ts.push(swMid(P,i))}else{const st=Math.max(1/30,(hi-lo)/300);for(let t=lo+.01;t<hi;t+=st)ts.push(t)}
+    const N=640,z=document.createElement('canvas');z.width=z.height=N;const x=z.getContext('2d',{willReadFrequently:true}),shot=b=>{x.fillStyle='#777';x.fillRect(0,0,N,N);x.drawImage(v,-b[0]/b[2]*N,-b[1]/b[2]*N,P.vw/b[2]*N,P.vh/b[2]*N);return swFind(pl,z,b)};
+    const seek=t=>new Promise(res=>{if(Math.abs(v.currentTime-t)<1e-4&&!v.seeking)return res();let k=setTimeout(done,3000);function done(){clearTimeout(k);v.removeEventListener('seeked',done);res()}v.addEventListener('seeked',done);v.currentTime=t});
+    P.want=null;const M=Math.max(P.vw,P.vh),full=[(P.vw-M)/2,(P.vh-M)/2,M];let box=null;const raw=[];
+    for(let i=0;i<ts.length;i++){await seek(ts[i]);if(stop())throw 0;
+      // zoomed in on the golfer: small, blurred bodies are lost in the full picture
+      if(!box){const f=shot(full);if(f&&f.bot-f.top>P.vh*.12){const h=f.bot-f.top;box=[f.hx-h*.75,f.top-h*.35,h*1.5]}}
+      raw.push(box?shot(box):null);say('Finding your upper body',(i+1)/ts.length);P.t=ts[i];swBar();await new Promise(r=>setTimeout(r))}
+    const ok=raw.filter(Boolean).map(f=>f.len).sort((a,b)=>a-b),md=ok[ok.length>>1],good=raw.map(f=>!!f&&f.len>md*.65&&f.len<md*1.4),n=good.filter(Boolean).length;
+    if(n<3||n<ts.length*.6)throw new Error('lost');
+    // fill lost frames from their neighbours, then take out the flicker
+    const at=i=>{if(good[i])return raw[i].p;let a=i,b=i;while(a>=0&&!good[a])a--;while(b<ts.length&&!good[b])b++;if(a<0)return raw[b].p;if(b>=ts.length)return raw[a].p;const f=(i-a)/(b-a);return raw[a].p.map((q,j)=>q+(raw[b].p[j]-q)*f)};
+    const all=ts.map((_,i)=>at(i)),c=i=>all[Math.max(0,Math.min(all.length-1,i))],md3=(a,b,d)=>Math.max(Math.min(a,b),Math.min(Math.max(a,b),d)),m=ts.map((_,i)=>c(i).map((q,j)=>md3(c(i-1)[j],q,c(i+1)[j]))),e=i=>m[Math.max(0,Math.min(m.length-1,i))];
+    swHist(it);it.body={t:ts.map(t=>+t.toFixed(4)),p:m.map((_,i)=>e(i).map((q,j)=>+(((q*2+e(i-1)[j]+e(i+1)[j])/4)/(j%2?P.vh:P.vw)).toFixed(5))),g:good.map(k=>k?0:1),on:true,adr:it.body?it.body.adr:true,c:it.body?it.body.c:SW.col};swSave(it)
+  }catch(e){if(!stop())msg=e&&e.message==='lost'?'Couldn\'t follow your body in this one. It works best with your whole body in view':navigator.onLine===false||e&&e.message==='net'?'The body tracker needs internet the first time':'The body tracker couldn\'t run on this phone';if(e)console.warn('body line',e)}
+  SW.scan=null;el.remove();if(P.dead||!$('#swst'))return;swSeek(P,back);swUI();if(msg){const h=$('#swhint');h.hidden=false;h.textContent=msg;setTimeout(()=>{if(h.textContent===msg&&h.isConnected)swUI()},6000)}}
+function swBodyI(b,t){let a=0,c=b.t.length-1;while(a<c){const m=(a+c)>>1;b.t[m]<t?a=m+1:c=m}return a&&t-b.t[a-1]<b.t[a]-t?a-1:a}
+function swBody(P){const b=P.it.body;if(!b||!b.on||!P.v)return null;const s=P.bs||(P.bs={k:'body'}),t=P.v.currentTime,n=b.t.length,pr=q=>[[q[0],q[1]],[q[2],q[3]]];if(t<b.t[0]-.12||t>b.t[n-1]+.12)return null;
+  let i=b.t.findIndex(x=>x>=t);if(i<0)i=n-1;const j=Math.max(0,i-1),f=i===j?0:Math.max(0,Math.min(1,(t-b.t[j])/(b.t[i]-b.t[j])));
+  s.c=b.c;s.p=pr(b.p[j].map((q,k)=>q+(b.p[i][k]-q)*f));s.a=b.adr?pr(b.p[0]):null;s.gap=b.g[f>.5?i:j];return s}
+// dragging an end corrects this moment, and eases into the frames around it
+function swBodySet(P,p0,i,p){const b=P.it.body,k=swBodyI(b,P.v.currentTime);b.p=JSON.parse(p0);const d=[p[0]-b.p[k][i*2],p[1]-b.p[k][i*2+1]];for(let j=Math.max(0,k-6);j<=Math.min(b.p.length-1,k+6);j++){const w=Math.exp(-((j-k)**2)/9);b.p[j][i*2]+=d[0]*w;b.p[j][i*2+1]+=d[1]*w}b.g[k]=0}
 function swPaint(){const d=devicePixelRatio||1;for(const P of SW.panes){if(!P.cv)continue;const c=P.cv.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,P.cv.width,P.cv.height);if(!P.vw)continue;c.setTransform(d,0,0,d,0,0);
   for(const s of swShapes(P))swDraw(c,P,s,p=>swXY(P,p),SW.sel&&SW.sel.s===s,P.W,P.H)}swLoupe()}
 // magnifier: shows what is under the finger while a point is being placed
@@ -3310,15 +3367,15 @@ function swLoupe(){const el=$('#swlp'),L=SW.loupe;if(!el)return;el.hidden=!L;if(
 const swSeg=(x,y,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy)};
 function swHit(P,x,y){
   const near=s=>{let b=null,m=26;s.p.forEach((p,i)=>{const[a,c]=swXY(P,p),d=Math.hypot(a-x,c-y);if(d<m){m=d;b=i}});return b};
-  const body=s=>{const q=s.p.map(p=>swXY(P,p));return s.k==='circle'?Math.abs(Math.hypot(x-q[0][0],y-q[0][1])-Math.hypot(q[1][0]-q[0][0],q[1][1]-q[0][1])):s.k==='line'?swSeg(x,y,q[0],q[1]):Math.min(swSeg(x,y,q[0],q[1]),swSeg(x,y,q[0],q[2]))};
+  const body=s=>{const q=s.p.map(p=>swXY(P,p));return s.k==='circle'?Math.abs(Math.hypot(x-q[0][0],y-q[0][1])-Math.hypot(q[1][0]-q[0][0],q[1][1]-q[0][1])):s.k==='line'||s.k==='body'?swSeg(x,y,q[0],q[1]):Math.min(swSeg(x,y,q[0],q[1]),swSeg(x,y,q[0],q[2]))};
   // a circle's center handle moves the whole circle
   const as=(s,i)=>({s,i:s.k==='circle'&&i===0?null:i});
   if(SW.sel&&SW.sel.P===P){const i=near(SW.sel.s);if(i!=null)return as(SW.sel.s,i)}
-  let b=null,m=20;for(const s of P.it.shapes){const d=body(s);if(d<=m){m=d;b=s}}
-  return b?as(b,near(b)):null}
+  let b=null,m=20;for(const s of swShapes(P)){const d=body(s);if(d<=m){m=d;b=s}}
+  return b?as(b,b.k==='body'?null:near(b)):null}
 function swTouch(P){const el=P.el;let g=null;
   const pt=e=>{const r=el.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
-  const undoMove=()=>{if(g&&g.k==='edit'&&g.moved){g.s.p=JSON.parse(g.p0);SW.hist.pop()}if(g&&g.k==='draw'){if(g.second)g.s.p.length=2;else SW.draft=null}SW.loupe=null};
+  const undoMove=()=>{if(g&&g.k==='edit'&&g.moved&&g.b0){P.it.body.p=JSON.parse(g.b0);SW.hist.pop()}else if(g&&g.k==='edit'&&g.moved){g.s.p=JSON.parse(g.p0);SW.hist.pop()}if(g&&g.k==='draw'){if(g.second)g.s.p.length=2;else SW.draft=null}SW.loupe=null};
   const pinch=()=>{const[a,b]=[...P.ptr.values()];return{d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,x:(a[0]+b[0])/2,y:(a[1]+b[1])/2}};
   el.onpointerdown=e=>{if(!P.ok||e.button>0)return;e.preventDefault();el.setPointerCapture(e.pointerId);const[x,y]=pt(e);P.ptr.set(e.pointerId,[x,y]);
     const i=SW.panes.indexOf(P);const same=i===SW.act;if(!same){if(SW.play&&!SW.link)swPause();if(SW.draft&&SW.draft.P!==P)SW.draft=null;if(SW.link)SW.off=-SW.off;if(SW.trim)SW.trim=false;SW.act=i}
@@ -3327,12 +3384,13 @@ function swTouch(P){const el=P.el;let g=null;
       if(SW.draft){const s=SW.draft.s;s.p[2]=p;g={k:'draw',s,i:2,x,y,second:true}}
       else{const s={k:SW.tool,c:SW.col,p:[p,[...p]]};if(s.k==='line')s.ref=SW.ref;SW.draft={P,s};g={k:'draw',s,i:1,x,y}}
       SW.loupe={P,p:g.s.p[g.i]};swPaint();return}
-    const h=SW.ui?swHit(P,x,y):null,pal=SW.pal;SW.pal=false;if(h){SW.sel={P,s:h.s};if(SW.play)swPause();g={k:'edit',s:h.s,i:h.i,x,y,p0:JSON.stringify(h.s.p)}}else{g={k:'pan',x,y,tx:P.tx,ty:P.ty,tap:same&&!SW.sel&&!pal};SW.sel=null}swUI()};
+    const h=SW.ui?swHit(P,x,y):null,pal=SW.pal;SW.pal=false;if(h){SW.sel={P,s:h.s};if(SW.play)swPause();g={k:'edit',s:h.s,i:h.i,x,y,p0:JSON.stringify(h.s.p),b0:h.s.k==='body'?JSON.stringify(P.it.body.p):null}}else{g={k:'pan',x,y,tx:P.tx,ty:P.ty,tap:same&&!SW.sel&&!pal};SW.sel=null}swUI()};
   el.onpointermove=e=>{if(!P.ptr.has(e.pointerId)||!g)return;const[x,y]=pt(e);P.ptr.set(e.pointerId,[x,y]);
     if(g.k==='pinch'){if(P.ptr.size<2)return;const c=pinch();P.z=Math.max(P.zm,Math.min(6,g.z*c.d/g.c.d));const w=P.vw*P.s0*P.z,h=P.vh*P.s0*P.z;P.tx=c.x-g.u*w-(P.W-w)/2;P.ty=c.y-g.v*h-(P.H-h)/2;swFit(P);swPaint();return}
     if(g.k==='pan'){if(Math.hypot(x-g.x,y-g.y)>8)g.moved=true;if(g.moved){P.tx=g.tx+x-g.x;P.ty=g.ty+y-g.y;swFit(P);swPaint()}return}
     if(g.k==='draw'){g.s.p[g.i]=swUV(P,x,y);SW.loupe={P,p:g.s.p[g.i]};swPaint();return}
-    if(!g.moved){if(Math.hypot(x-g.x,y-g.y)<4)return;g.moved=true;swHist(P.it)}
+    if(g.b0&&g.i==null)return;if(!g.moved){if(Math.hypot(x-g.x,y-g.y)<4)return;g.moved=true;swHist(P.it)}
+    if(g.b0){const q=JSON.parse(g.p0)[g.i],p=[0,1].map(j=>Math.max(0,Math.min(1,q[j]+(j?(y-g.y)/P.h:(x-g.x)/P.w))));swBodySet(P,g.b0,g.i,p);SW.loupe={P,p};swPaint();return}
     const p0=JSON.parse(g.p0);let dx=(x-g.x)/P.w,dy=(y-g.y)/P.h;
     if(g.i!=null){g.s.p[g.i]=[0,1].map(j=>Math.max(0,Math.min(1,p0[g.i][j]+(j?dy:dx))));SW.loupe={P,p:g.s.p[g.i]}}
     else{const lim=(d,j)=>{const v=(g.s.k==='circle'?p0.slice(0,1):p0).map(p=>p[j]);return Math.max(-Math.min(...v),Math.min(1-Math.max(...v),d))};dx=lim(dx,0);dy=lim(dy,1);g.s.p=p0.map(p=>[p[0]+dx,p[1]+dy])}
