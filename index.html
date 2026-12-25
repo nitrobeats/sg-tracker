@@ -1914,25 +1914,40 @@ function ocShot0(r,h,i){
     const ro=rollCtx(h,s,false,L),D=Math.max(20,L-(ro?ocRoll(h,{...s,pen:0},t,'green',ro):0)),p=at(D),a=ocSpread(h,s,p,lieClub(spreadAt(TOURB,swingD(h,s,p,D)),s,false),ro,false),b=withCond(CALM,()=>ocSpread(h,s,p,spreadAt(TOURB,D),null,false));
     const R=right*b[0]/a[0],l=(along-ocRoll(h,s,t,el,ro)-D)*b[1]/a[1],w=L<100;
     return{type:w?'wedge':'app',target:w?Math.round(D):D,long:w?l*3:l,right:w?R*3:R}})}
-function ocShots(rs,not){const sh=[],skip={};
+// Tee shots are logged by hand, so their distances carry more than your own distance control: a ball or tee marked in the wrong spot,
+// slope, firmness and wind that differ from what was set, and lay-ups with the driver. The range test measures distance control on its own,
+// so the long/short spread of each club is held to that +15%. Without 5 range shots for a club, use the other tee clubs, then the tour player.
+function teeLon(c){const f=dtFit(),t=f.tee[c],o=Object.values(f.tee),n=o.reduce((a,x)=>a+x.n,0),b=TOURB.find(x=>x.c===c)||(c==='5W'?TOURB[1]:TOURB[0]);
+  return{d:t?t.d:b.d,lon:(t?t.lon:n?o.reduce((a,x)=>a+x.lon*x.n,0)/n:b.lon)*ON_COURSE,mine:!!(t||n)}}
+const median=a=>{const b=a.slice().sort((x,y)=>x-y),m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2};
+function teeNorm(a,c){const T=teeLon(c),ref=Math.max(T.d,a.length>=4?median(a.map(s=>s.dist)):0),
+    // no swing carries 25% past the club's usual distance, so that shot was logged wrong and its left/right means nothing either
+    ok=a.filter(s=>s.dist<=1.25*ref),far=a.length-ok.length;if(ok.length<2)return{ok,far};
+  const m=median(ok.map(s=>s.dist)),raw=sdv(ok.map(s=>s.dist)),cap=T.lon*m;ok.forEach(s=>{s.dist=m+(s.dist-m)*s.kD});
+  if(sdv(ok.map(s=>s.dist))<=cap)return{ok,far};
+  // pull the odd distances in first, so one bad entry doesn't squeeze all the good ones together
+  ok.forEach(s=>{s.dist=m+Math.max(-2.5*cap,Math.min(2.5*cap,s.dist-m))});
+  const v=sdv(ok.map(s=>s.dist)),u=avg(ok.map(s=>s.dist));if(v>cap)ok.forEach(s=>{s.dist=u+(s.dist-u)*cap/v});
+  return{ok,far,cap:{raw,to:Math.min(v,cap),mine:T.mine}}}
+function ocShots(rs,not){const sh=[],skip={},cap={};
   rs.forEach(r=>r.holes.forEach(h=>h!==not&&h.shots.forEach((s,i)=>{const o=ocShot(r,h,i);if(!o)return;if(o.skip)skip[o.skip]=(skip[o.skip]||0)+1;else sh.push(o)})));
-  // tee shot distance spread, narrowed the same way around each club's average
-  const by={};sh.filter(s=>s.type==='tee').forEach(s=>(by[s.club]=by[s.club]||[]).push(s));
-  Object.values(by).forEach(a=>{const m=avg(a.map(s=>s.dist));a.forEach(s=>{s.dist=m+(s.dist-m)*s.kD})});
-  return{sh,skip}}
+  const by={},bad=new Set();sh.filter(s=>s.type==='tee').forEach(s=>(by[s.club]=by[s.club]||[]).push(s));
+  Object.entries(by).forEach(([c,a])=>{const t=teeNorm(a,c);if(t.cap)cap[c]=t.cap;if(t.far){skip.far=(skip.far||0)+t.far;a.forEach(s=>t.ok.includes(s)||bad.add(s))}});
+  return{sh:sh.filter(s=>!bad.has(s)),skip,cap}}
 const ocRounds=()=>rounds.filter(r=>r.id!=='demo-dunes-72');
-const OCSKIP={pen:'penalty shots with no landing spot saved',tgt:'tee shots with no target',rec:'recovery or obstructed shots',lay:'lay-ups with the target left on the pin',top:'topped tee shots'};
+const OCSKIP={pen:'penalty shots with no landing spot saved',tgt:'tee shots with no target',rec:'recovery or obstructed shots',lay:'lay-ups with the target left on the pin',top:'topped tee shots',far:'tee shots logged too long to be real'};
 // how much wider the course spread is than the range spread, over the parts with 8+ shots in both
-function ocWider(a,b){let w=0,t=0;a.parts.forEach((p,i)=>{const q=b.parts[i];if(p.k==='dd'||!p.r||!q||!q.r||p.n<8||q.n<8)return;w+=p.n;t+=p.n*Math.log(p.r/q.r)});return w?Math.exp(t/w)-1:null}
+function ocWider(a,b,held){let w=0,t=0;a.parts.forEach((p,i)=>{const q=b.parts[i];if(p.k==='dd'||held&&p.k==='TD'||!p.r||!q||!q.r||p.n<8||q.n<8)return;w+=p.n;t+=p.n*Math.log(p.r/q.r)});return w?Math.exp(t/w)-1:null}
 function ocResults(){
-  const all=ocRounds(),pick=rounds.find(r=>r.id===dtTab.ocr),use=pick?[pick]:all,{sh,skip}=ocShots(use),V=dtTab.ov||'true';
+  const all=ocRounds(),pick=rounds.find(r=>r.id===dtTab.ocr),use=pick?[pick]:all,{sh,skip,cap}=ocShots(use),V=dtTab.ov||'true';
   let o=`<div class="chips bins" id="ocr"><button data-or="all" class="${pick?'':'on'}">All rounds</button>${rounds.map(r=>`<button data-or="${esc(r.id)}" class="${pick===r?'on':''}">${esc(r.date)} · ${esc(r.id==='demo-dunes-72'?'Demo round':r.course||'Round')}</button>`).join('')}</div>
     <div class="tabs" id="ocv">${[['true','True SG'],['wedge','Wedges'],['app','Approach'],['tee','Driver']].map(([k,l])=>`<button data-ov="${k}" class="${V===k?'on':''}">${l}</button>`).join('')}</div>`;
   const sk=Object.entries(skip).map(([k,n])=>`${n} ${OCSKIP[k]}`).join(', ');
-  const foot=`<p class="note">Built from ${sh.length} full shot${sh.length===1?'':'s'} you logged, measured from the target you set. Put the target where you want the ball to finish, or use Auto lock, or the miss is measured from the wrong place.${sk?` Left out: ${sk}.`:''}</p>`;
+  const foot=`<p class="note">Built from ${sh.length} full shot${sh.length===1?'':'s'} you logged, measured from the target you set. Put the target where you want the ball to finish, or use Auto lock, or the miss is measured from the wrong place.${sk?` Left out: ${sk}.`:''}</p>`,held=V==='tee'?Object.keys(cap).length:V==='true'&&cap.D,
+    capn=held?`<p class="note">Tee shot long/short spread is held to ${Object.values(cap)[0].mine?'your range test':'the tour player\'s spread'} +15%${cap.D?`: ±${cap.D.to.toFixed(0)} yds for driver, where your logged distances varied by ±${cap.D.raw.toFixed(0)}`:''}. Logged distances also pick up slope, conditions and entry mistakes. Left/right is as logged.</p>`:'';
   if(!sh.length)return o+'<p class="note">No full shots logged yet. Play a round and every tee shot, approach and wedge from 50 yards or more collects here by itself.</p>'+(sk?foot:'');
-  if(V!=='true')return o+dtViews(V,sh,true)+foot;
-  const c=trueSGCalc(sh),rs=DT.sessions.filter(s=>plOf(s)===plOf(null)).flatMap(s=>s.shots),g=trueSGCalc(rs),wd=ocWider(c,g);
+  if(V!=='true')return o+dtViews(V,sh,true)+capn+foot;
+  const c=trueSGCalc(sh),rs=DT.sessions.filter(s=>plOf(s)===plOf(null)).flatMap(s=>s.shots),g=trueSGCalc(rs),wd=ocWider(c,g,!!cap.D);
   // total only what both sides have, so the two numbers cover the same shots
   const both=c.parts.filter(p=>p.n>=3&&g.parts.some(q=>q.k===p.k&&q.n>=3)).map(p=>p.k),tb=x=>x.parts.filter(p=>both.includes(p.k)).reduce((a,p)=>a+p.sg,0);
   const cell=p=>p&&p.you!=null&&p.n>=3?`${p.you}<br><small>${p.n} shots</small>`:`–<br><small>${p&&p.n?p.n+' shot'+(p.n===1?'':'s'):'none'}</small>`,sg=p=>`<td class="${p&&p.n>=3?cls(p.sg):''}">${p&&p.n>=3?f2(p.sg):'–'}</td>`;
@@ -1940,7 +1955,7 @@ function ocResults(){
     <h3>Range vs on course</h3>${wd==null?'':`<p class="occ">Your spread is <b>${Math.abs(wd*100).toFixed(0)}% ${wd>=0?'wider':'tighter'}</b> on the course than on the range, over the parts with 8 or more shots in both.</p>`}
     <div class="scroll occt"><table><thead><tr><th>Part of the bag</th><th>Range</th><th>Course</th><th>Range SG</th><th>Course SG</th></tr></thead><tbody>${c.parts.map(p=>{const q=g.parts.find(x=>x.k===p.k);return`<tr><td>${p.label}<br><small>Field ${p.field}</small></td><td>${cell(q)}</td><td>${cell(p)}</td>${sg(q)}${sg(p)}</tr>`}).join('')}
     ${both.length?`<tr><td colspan="3"><b>Parts with 3+ shots in both</b></td>${[tb(g),tb(c)].map(v=>`<td class="${cls(v)}"><b>${f2(v)}</b></td>`).join('')}</tr>`:''}</tbody></table></div>
-    <p class="note">Wind, rough, sand and roll are taken out of each logged shot first, because the Sawgrass scale adds its own. That uses the wind, firmness and rough you set for the round, so set them. Small samples are pulled toward the field (half-way at ${TSG.n0} shots), so compare the spreads, not the strokes gained, until you have a few rounds.</p>${foot}`;
+    <p class="note">Wind, rough, sand and roll are taken out of each logged shot first, because the Sawgrass scale adds its own. That uses the wind, firmness and rough you set for the round, so set them. Small samples are pulled toward the field (half-way at ${TSG.n0} shots), so compare the spreads, not the strokes gained, until you have a few rounds.</p>${capn}${foot}`;
   return o}
 function ocCard(r){const{sh}=ocShots([r]);if(!sh.length)return'';const c=trueSGCalc(sh);
   return`<h2>True strokes gained from your spread</h2>${tsgTiles(c)}<p class="note">What this round's dispersion would gain or lose against the tour field at TPC Sawgrass, from ${sh.length} full shot${sh.length===1?'':'s'}. One round is a small sample, so it's pulled toward the field.</p><div class="row"><button id="ocgo">Compare with the range</button></div>`}
@@ -2597,15 +2612,15 @@ const ON_COURSE=1.15;
 const SPM=['est','round','range'],SPN={est:'Range +15%',round:'My rounds',range:'Range'},SPMIN={tee:5,app:8,wedge:8},spm=()=>HP.sp||'est';
 let OCF=null;
 function ocKey(){const c=S.view==='hole'?R():null,h=c&&c.holes[c.cur||0];
-  return ocRounds().map(r=>r===c?[r.id,r.cur||0,r.firm,r.rough,r.holes.reduce((a,x)=>a+(x===h?0:x.shots.length+(x.holed?1:0)),0)].join(','):r.id+','+r.upd).join('|')+'|'+DT.set.max}
-function ocFit(){const k=ocKey();if(OCF&&OCF.k===k)return OCF.f;const c=S.view==='hole'?R():null,{sh}=ocShots(ocRounds(),c&&c.holes[c.cur||0]),f=dtFit(sh);
+  return DT.sessions.map(s=>plOf(s)+s.shots.length).join()+plOf(null)+'|'+ ocRounds().map(r=>r===c?[r.id,r.cur||0,r.firm,r.rough,r.holes.reduce((a,x)=>a+(x===h?0:x.shots.length+(x.holed?1:0)),0)].join(','):r.id+','+r.upd).join('|')+'|'+DT.set.max}
+function ocFit(){const k=ocKey();if(OCF&&OCF.k===k)return OCF.f;const c=S.view==='hole'?R():null,{sh,cap}=ocShots(ocRounds(),c&&c.holes[c.cur||0]),f=dtFit(sh);f.cap=cap;
   f.n={app:sh.filter(s=>s.type==='app').length,wedge:sh.filter(s=>s.type==='wedge').length,tee:{}};sh.forEach(s=>{if(s.type==='tee')f.n.tee[s.club]=(f.n.tee[s.club]||0)+1});
   OCF={k,f};return f}
 // how many logged shots stand behind the spread for this shot, and how many it needs before they are used
-function spInfo(h,r){const f=ocFit(),t=dtFit(),st=h.shots[r.ti];if(r.tee)return{t:!!t.tee[HP.club],n:f.n.tee[HP.club]||0,min:SPMIN.tee,what:teeName(HP.club).toLowerCase()+' tee shot'};
+function spInfo(h,r){const f=ocFit(),t=dtFit(),st=h.shots[r.ti];if(r.tee)return{t:!!t.tee[HP.club],n:f.n.tee[HP.club]||0,min:SPMIN.tee,cap:f.cap[HP.club],what:teeName(HP.club).toLowerCase()+' tee shot'};
   const w=dist(st,h.pin)<=105;return{t:!!(w&&t.wedge||t.app),n:f.n[w?'wedge':'app'],min:SPMIN[w?'wedge':'app'],what:w?'wedge shot':'approach'}}
 function spText(i){const p=i.n===1?i.what:i.what==='approach'?'approaches':i.what+'s';
-  return i.n>=i.min?`Spread from ${i.n} ${p} you logged, accurate to about ±${Math.round(100/Math.sqrt(2*(i.n-1)))}%.`:`${i.n?`Only ${i.n}`:'No'} ${p} logged yet. Plan needs ${i.min}, so it's using ${i.t?'your range test +15%':'the tour player\'s spread'} for now.`}
+  return i.n>=i.min?`Spread from ${i.n} ${p} you logged, accurate to about ±${Math.round(100/Math.sqrt(2*(i.n-1)))}%.${i.cap?` Long/short is held to ${i.cap.mine?'your range test':'the tour player\'s spread'} +15%, because logged tee distances include entry mistakes, slope and conditions.`:''}`:`${i.n?`Only ${i.n}`:'No'} ${p} logged yet. Plan needs ${i.min}, so it's using ${i.t?'your range test +15%':'the tour player\'s spread'} for now.`}
 function bag(){
   const b=DEMO_BAG.map(([c,d,lat,lon])=>({c,d,lat,lon,bl:0,bd:0,rho:DEMO_RHO}));
   if(PL.src!=='mine')return b;
