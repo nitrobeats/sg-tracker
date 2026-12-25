@@ -1847,8 +1847,8 @@ function ocShot0(r,h,i){
     const ro=rollCtx(h,s,false,L),D=Math.max(20,L-(ro?ocRoll(h,{...s,pen:0},t,'green',ro):0)),p=at(D),a=ocSpread(h,s,p,lieClub(spreadAt(TOURB,swingD(h,s,p,D)),s,false),ro,false),b=withCond(CALM,()=>ocSpread(h,s,p,spreadAt(TOURB,D),null,false));
     const R=right*b[0]/a[0],l=(along-ocRoll(h,s,t,el,ro)-D)*b[1]/a[1],w=L<100;
     return{type:w?'wedge':'app',target:w?Math.round(D):D,long:w?l*3:l,right:w?R*3:R}})}
-function ocShots(rs){const sh=[],skip={};
-  rs.forEach(r=>r.holes.forEach(h=>h.shots.forEach((s,i)=>{const o=ocShot(r,h,i);if(!o)return;if(o.skip)skip[o.skip]=(skip[o.skip]||0)+1;else sh.push(o)})));
+function ocShots(rs,not){const sh=[],skip={};
+  rs.forEach(r=>r.holes.forEach(h=>h!==not&&h.shots.forEach((s,i)=>{const o=ocShot(r,h,i);if(!o)return;if(o.skip)skip[o.skip]=(skip[o.skip]||0)+1;else sh.push(o)})));
   // tee shot distance spread, narrowed the same way around each club's average
   const by={};sh.filter(s=>s.type==='tee').forEach(s=>(by[s.club]=by[s.club]||[]).push(s));
   Object.values(by).forEach(a=>{const m=avg(a.map(s=>s.dist));a.forEach(s=>{s.dist=m+(s.dist-m)*s.kD})});
@@ -2477,8 +2477,8 @@ function tourBest(h,st,quick){const R0=raster(h),dP=dist(st,h.pin)||1,n0=quick?5
   if(!C.length)return{v:E(st.lie,dP)};
   // nobody aims to the yard: take the average of the near-best targets
   const b=C.reduce((a,c)=>c.v<a.v?c:a),N=C.filter(c=>c.v<=b.v+.01&&c.c===b.c);return{...b,v:N.reduce((a,c)=>a+c.v,0)/N.length}}
-function dtFit(){
-  const sh=DT.sessions.filter(s=>plOf(s)===plOf(null)).flatMap(s=>s.shots),ap=sh.filter(s=>s.type==='app'),out={};
+function dtFit(oc){
+  const sh=oc||DT.sessions.filter(s=>plOf(s)===plOf(null)).flatMap(s=>s.shots),ap=sh.filter(s=>s.type==='app'),out={};
   if(ap.length>=8){const rL=ap.map(s=>s.right/s.target),rD=ap.map(s=>s.long/s.target);const r0=corr(rL,rD);out.app={lat:sdv(rL),lon:sdv(rD),bl:avg(rL),bd:avg(rD),n:ap.length,r:r0,rho:shrinkRho(r0,ap.length)}}
   out.tee={};TEEBAG.forEach(c=>{const a=sh.filter(s=>s.type==='tee'&&s.club===c);if(a.length>=5){const d=avg(a.map(s=>s.dist));out.tee[c]={d,lat:sdv(a.map(s=>s.right))/d,lon:sdv(a.map(s=>s.dist))/d,bl:avg(a.map(s=>s.right))/d,n:a.length}}});
   out.wedge=wedgeFit(sh.filter(s=>s.type==='wedge'));
@@ -2489,17 +2489,34 @@ function dtFit(){
   if(zx.length>=8){const r=corr(zx,zy);out.tilt={r,n:zx.length,rho:shrinkRho(r,zx.length)};if(out.app)out.app.rho=out.tilt.rho}
   return out}
 const ON_COURSE=1.15;
+// Which of your spreads Plan uses: 'est' = range test +15%, 'round' = shots logged in your rounds, 'range' = range test as measured.
+// Logged shots already have wind, lie and roll taken out (see ocShot), so they need no 15%. The hole being played is left out until
+// you move on, and the fit is kept until the rounds change, so drags and redraws cost nothing.
+const SPM=['est','round','range'],SPN={est:'Range +15%',round:'My rounds',range:'Range'},SPMIN={tee:5,app:8,wedge:8},spm=()=>HP.sp||'est';
+let OCF=null;
+function ocKey(){const c=S.view==='hole'?R():null,h=c&&c.holes[c.cur||0];
+  return ocRounds().map(r=>r===c?[r.id,r.cur||0,r.firm,r.rough,r.holes.reduce((a,x)=>a+(x===h?0:x.shots.length+(x.holed?1:0)),0)].join(','):r.id+','+r.upd).join('|')+'|'+DT.set.max}
+function ocFit(){const k=ocKey();if(OCF&&OCF.k===k)return OCF.f;const c=S.view==='hole'?R():null,{sh}=ocShots(ocRounds(),c&&c.holes[c.cur||0]),f=dtFit(sh);
+  f.n={app:sh.filter(s=>s.type==='app').length,wedge:sh.filter(s=>s.type==='wedge').length,tee:{}};sh.forEach(s=>{if(s.type==='tee')f.n.tee[s.club]=(f.n.tee[s.club]||0)+1});
+  OCF={k,f};return f}
+// how many logged shots stand behind the spread for this shot, and how many it needs before they are used
+function spInfo(h,r){const f=ocFit(),t=dtFit(),st=h.shots[r.ti];if(r.tee)return{t:!!t.tee[HP.club],n:f.n.tee[HP.club]||0,min:SPMIN.tee,what:teeName(HP.club).toLowerCase()+' tee shot'};
+  const w=dist(st,h.pin)<=105;return{t:!!(w&&t.wedge||t.app),n:f.n[w?'wedge':'app'],min:SPMIN[w?'wedge':'app'],what:w?'wedge shot':'approach'}}
+function spText(i){const p=i.n===1?i.what:i.what==='approach'?'approaches':i.what+'s';
+  return i.n>=i.min?`Spread from ${i.n} ${p} you logged, accurate to about ±${Math.round(100/Math.sqrt(2*(i.n-1)))}%.`:`${i.n?`Only ${i.n}`:'No'} ${p} logged yet. Plan needs ${i.min}, so it's using ${i.t?'your range test +15%':'the tour player\'s spread'} for now.`}
 function bag(){
   const b=DEMO_BAG.map(([c,d,lat,lon])=>({c,d,lat,lon,bl:0,bd:0,rho:DEMO_RHO}));
-  if(PL.src!=='mine')return b;const f=dtFit();
-  const o=b.map(x=>{const t=f.tee[x.c];const rho=f.tilt?f.tilt.rho:DEMO_RHO;if(t)return{c:x.c,d:Math.round(t.d),lat:t.lat,lon:t.lon,bl:t.bl,bd:0,rho,mine:true};if(f.app&&!['D','3','H','5W'].includes(x.c))return{...x,lat:f.app.lat,lon:f.app.lon,bl:f.app.bl,bd:f.app.bd,rho,mine:true};return x});
-  if(f.wedge)o.wedge=f.wedge;
+  if(PL.src!=='mine')return b;
+  // your range test is tighter than the course (lies, pressure, conditions): +15% unless Range is picked
+  const f=dtFit(),g=spm()==='round'?ocFit():null,K=spm()==='range'?1:ON_COURSE,tl=(g&&g.tilt)||f.tilt,rho=tl?tl.rho:DEMO_RHO;
+  const from=(x,f,k)=>{const t=f.tee[x.c];if(t)return{c:x.c,d:Math.round(t.d),lat:t.lat*k,lon:t.lon*k,bl:t.bl,bd:0,rho,mine:true};
+    if(f.app&&!['D','3','H','5W'].includes(x.c))return{...x,lat:f.app.lat*k,lon:f.app.lon*k,bl:f.app.bl,bd:f.app.bd,rho,mine:true}};
+  const o=b.map(x=>(g&&from(x,g,1))||from(x,f,K)||x),w=(g&&g.wedge)||f.wedge,k=g&&g.wedge?1:K;
+  if(w)o.wedge={...w,lat:d=>w.lat(d)*k,lon:d=>w.lon(d)*k};
   if(!HP.bias){o.forEach(x=>{x.bl=0;x.bd=0});if(o.wedge)o.wedge={...o.wedge,bl:0,bd:0}}
-  // your testing is range spread; on the course it's wider (lies, pressure, conditions): +15% unless Range is picked
-  if(!HP.range){const k=ON_COURSE;o.forEach(x=>{if(x.mine){x.lat*=k;x.lon*=k}});if(o.wedge){const w=o.wedge;o.wedge={...w,lat:d=>w.lat(d)*k,lon:d=>w.lon(d)*k}}}
   return o;
 }
-const hasMine=()=>{const f=dtFit();return!!(f.app||f.wedge||Object.keys(f.tee).length)};
+const hasFit=f=>!!(f.app||f.wedge||Object.keys(f.tee).length),hasRange=()=>hasFit(dtFit()),hasMine=()=>hasRange()||hasFit(ocFit());
 function clubFor(B,D){const s=B.slice().sort((a,b)=>a.d-b.d);let c=null;for(const x of s)if(x.d>=D-4){c=x;break}
   if(c&&B.wedge&&D<=105){const w=B.wedge,d=Math.max(D,20);return{...c,lat:w.lat(D)/d,lon:w.lon(D)/d,bl:w.bl/d,bd:w.bd/d,mine:true}}return c}
 const plTee=()=>dist(PL.ball,PL.h.shots[0])<1&&PL.h.par>=4;
@@ -2773,11 +2790,11 @@ function hpInfo(h){
     html+=`<div class="plbtns">`;
     // wind / distance / roll sliders live behind one button so they don't cover the map or the wind picker
     {const rd=R(),ti0=r.ti,wv=windAt(rd,rd.cur||0,ti0),set=(wv&&wv.mph)||dadjAt(rd,rd.cur||0,ti0)||HP.rollOff||(r.tee&&teeRoll()!==fm().tee);
-      html+=`<button class="plsm ${HP.sl?'on':''}" id="plsl" aria-pressed="${!!HP.sl}" aria-label="Wind, distance and roll sliders"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 2v16M10 2v16M15 2v16"/><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="13" r="2" fill="currentColor"/></svg>${set&&!HP.sl?'<i class="pldot"></i>':''}</button>${PL.src==='mine'?`<button class="plsm plw ${HP.bias?'on':''}" id="plbias" aria-pressed="${!!HP.bias}" aria-label="Include your usual miss and aim to allow for it">Bias</button><button class="plsm plw" id="plrng" aria-label="Spread: on-course (your testing plus 15%) or range">${HP.range?'Range':'Course'}</button>`:''}</div>`}
+      html+=`<button class="plsm ${HP.sl?'on':''}" id="plsl" aria-pressed="${!!HP.sl}" aria-label="Wind, distance and roll sliders"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 2v16M10 2v16M15 2v16"/><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="13" r="2" fill="currentColor"/></svg>${set&&!HP.sl?'<i class="pldot"></i>':''}</button>${PL.src==='mine'?`<button class="plsm plw ${HP.bias?'on':''}" id="plbias" aria-pressed="${!!HP.bias}" aria-label="Include your usual miss and aim to allow for it">Bias</button><button class="plsm plw" id="plrng" aria-label="Your spread: range test plus 15%, shots from your rounds, or range test as measured. Now ${SPN[spm()]}">${SPN[spm()]}${spm()==='round'&&!r.rec?(i=>` · ${i.n>=i.min?i.n:i.n+' of '+i.min}`)(spInfo(h,r)):''}</button>`:''}</div>`}
     html+=`<div class="plrow">${r.tee?`<div class="plc">${teeClubs(B).filter(c=>r.clubs[c.c]).map(c=>`<button data-pc="${c.c}" class="${HP.club===c.c?'on':''}"><b>${esc(c.c)}</b><small>${f2(r.clubs[c.c].sg)}</small></button>`).join('')}</div>`:''}</div>${more}`;
     // the best spot is a smoothed value; a target scored a hair above it is the same aim
     if(a&&!a.bad){const bs=(r.tee?(r.clubs[HP.club]||r.best):r.best).sg;if(a.sg>bs&&a.sg-bs<0.03)a.sg=bs}
-    const srcB=hasMine()?`<button class="plbest" id="plsrc"><small>Pattern: <b>${PL.src==='mine'?'My testing':'Average tour player'}</b> · switch</small></button>`:'<small>Pattern: average tour player (play Dispersion testing to use yours)</small>';
+    const srcB=hasMine()?`<button class="plbest" id="plsrc"><small>Pattern: <b>${PL.src==='mine'?'My shots':'Average tour player'}</b> · switch</small></button>${PL.src==='mine'&&spm()==='round'&&!r.rec?`<small>${spText(spInfo(h,r))}</small>`:''}`:'<small>Pattern: average tour player (play Dispersion testing to use yours)</small>';
     if(HP.open)html+=`<div class="pli">${srcB}${r.rec?`<small>Recovery: only chip-outs that leave the line to the pin by more than 15° or go less than 40% of the way, with a clear path out. Scored against the best chip-out from this spot.</small><small>This spot is <b class="${cls(r.spot)}">${f2(r.spot)}</b> vs an average recovery position. That counts against the shot that put you here.</small>`:''}${lm&&(lm[0]!==1||lm[1]!==1)?`<small>${esc(LIEMN[lieKey(h.shots[r.ti])]||LN[h.shots[r.ti].lie])}${lieKey(h.shots[r.ti])==='obstructed'?'':' lie'}: spread ×${lm[0]} left/right, ×${lm[1]} long/short</small>`:''}
       <span class="plrg"><small>Rough</small>${Object.entries(ROUGH).map(([k,v])=>`<button data-rg="${k}" class="${roughKey()===k?'on':''}">${v.n}</button>`).join('')}</span>
       <span class="plrg"><small>Firmness</small>${Object.entries(FIRM).map(([k,v])=>`<button data-fm="${k}" class="${firmKey()===k?'on':''}">${v.n}</button>`).join('')}</span>
@@ -2788,7 +2805,7 @@ function hpInfo(h){
   const po=$('#plopen');if(po)po.onclick=()=>{HP.open=!HP.open;if(HP.open&&S.pane){S.pane=null;renderRail()}hpInfo(h)};
   const psl=$('#plsl');if(psl)psl.onclick=()=>{HP.sl=!HP.sl;hpInfo(h)};
   const pbi=$('#plbias');if(pbi)pbi.onclick=()=>{HP.bias=!HP.bias;HP.key=null;drawMap()};
-  const prg=$('#plrng');if(prg)prg.onclick=()=>{HP.range=!HP.range;HP.key=null;drawMap()};
+  const prg=$('#plrng');if(prg)prg.onclick=()=>{HP.sp=SPM[(SPM.indexOf(spm())+1)%3];HP.key=null;S.note='';if(spm()==='round'&&!r.rec){const i=spInfo(h,r);if(i.n<i.min)S.note=spText(i)}renderNote();drawMap()};
   el.querySelectorAll('[data-rg]').forEach(b=>b.onclick=()=>{const rd=R();rd.rough=b.dataset.rg;persist(rd);HP.key=null;drawMap()});
   el.querySelectorAll('[data-fm]').forEach(b=>b.onclick=()=>{const rd=R();rd.firm=b.dataset.fm;persist(rd);HP.key=null;drawMap()});
   const ps=$('#plsrc');if(ps)ps.onclick=()=>{PL.src=PL.src==='mine'?'demo':'mine';HP.key=null;drawMap()};
@@ -2861,7 +2878,7 @@ function planSync(h){
   if(!S.plan&&!HP.lock){HP.key=null;HP.job++;hpInfo(h);hpG(h);return}
   const ti=activeT(h);
   if(ti==null){HP.res=null;HP.key=null;HP.job++}
-  else if(!drag||drag.k==='t'){const s=h.shots[ti],key=[h.cid,h.ci,ti,s.x.toFixed(1),s.y.toFixed(1),s.lie,s.lieD,s.circ,h.pin.x.toFixed(1),h.pin.y.toFixed(1),PL.src,HP.bias?1:0,HP.range?1:0,HP.rollOff||0,teeRoll(),roughKey(),firmKey(),JSON.stringify(windAt(R(),R().cur||0,ti)),dadjAt(R(),R().cur||0,ti)].join('|');
+  else if(!drag||drag.k==='t'){const s=h.shots[ti],key=[h.cid,h.ci,ti,s.x.toFixed(1),s.y.toFixed(1),s.lie,s.lieD,s.circ,h.pin.x.toFixed(1),h.pin.y.toFixed(1),PL.src,HP.bias?1:0,spm(),PL.src==='mine'&&spm()==='round'?ocKey():'',HP.rollOff||0,teeRoll(),roughKey(),firmKey(),JSON.stringify(windAt(R(),R().cur||0,ti)),dadjAt(R(),R().cur||0,ti)].join('|');
     if(key!==HP.key){HP.key=key;const f=HP.fast;HP.fast=false;hpCompute(h,ti,f);if(f&&HP.res&&!HP.res.busy){drawMap();return}}}
   hpInfo(h);hpG(h);autoLock(h);
 }
