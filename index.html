@@ -36,6 +36,7 @@ h1,h2,h3{letter-spacing:-.025em;font-weight:700}
 .top button.on{background:var(--card);color:var(--ink)}
 .top .thm{width:40px;padding:0;display:grid;place-items:center;color:var(--ink)}
 .trpin{position:absolute;left:0;top:0;display:grid;place-items:center;border-radius:50%;background:#fff;color:#1d1d1f;border:2px solid #1d1d1f;font:800 13px/1 system-ui,sans-serif;touch-action:none;cursor:grab;box-shadow:0 1px 4px rgba(0,0,0,.5)}.trpin.tee{width:28px;height:28px}.trpin.green{width:26px;height:26px;background:#8cff66}.trpin.bend{width:16px;height:16px}.trpin.cur.tee{background:#ffe066}
+#treemsg{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 58px);z-index:60;max-width:calc(100vw - 32px);box-sizing:border-box;padding:8px 14px;border-radius:999px;background:rgba(28,28,30,.86);color:#fff;font-size:13px;line-height:1.3;text-align:center;pointer-events:auto}#treemsg[hidden]{display:none}
 #savewarn{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);z-index:999;background:#c62828;color:#fff;padding:10px 12px;border-radius:12px;display:flex;gap:10px;align-items:center;font-size:14px;box-shadow:0 4px 16px rgba(0,0,0,.3)}#savewarn[hidden]{display:none}#savewarn button{background:none;color:#fff;border:0;padding:4px 6px;height:auto}
 #sync{display:block;font-size:13px;color:var(--mute);padding:6px 16px 0;max-width:820px;margin:0 auto}
 </style>
@@ -459,12 +460,14 @@ function geo(h){
   const c=COURSES[h.cid];if(!c)return null;const hh=c.holes[h.ci];
   const[ox,oy]=hh.line[0],[lx,ly]=hh.line.at(-1),a=Math.atan2(lx-ox,ly-oy),cs=Math.cos(a),sn=Math.sin(a);
   const L=([x,y])=>{const dx=x-ox,dy=y-oy;return[dx*cs-dy*sn,dx*sn+dy*cs]};
-  const f={},fm={};for(const k in c.f){const m=c.fm&&c.fm[k];f[k]=[];if(m)fm[k]=[];
-    c.f[k].forEach((pl,i)=>{const mi=m&&m[i];if(mi&&mi.holes&&!mi.holes.includes(hh.n))return;f[k].push(pl.map(L));if(m)fm[k].push(mi)})}
+  // a scanned course has thousands of tree outlines: each hole keeps the ones within 260 yards of its line
+  const f={},fm={},lx0=Math.min(...hh.line.map(p=>p[0]))-260,lx1=Math.max(...hh.line.map(p=>p[0]))+260,ly0=Math.min(...hh.line.map(p=>p[1]))-260,ly1=Math.max(...hh.line.map(p=>p[1]))+260;
+  for(const k in c.f){const src=c.f[k],few=k==='wood'&&src.length>400,m=c.fm&&c.fm[k]||(few?src.map((_,i)=>({src:'base',key:k+':'+i,cat:k})):null);f[k]=[];if(m)fm[k]=[];
+    src.forEach((pl,i)=>{const mi=m&&m[i];if(mi&&mi.holes&&!mi.holes.includes(hh.n))return;if(few&&!pl.some(([x,y])=>x>lx0&&x<lx1&&y>ly0&&y<ly1))return;f[k].push(pl.map(L));if(m)fm[k].push(mi)})}
   const path=pl=>'M'+pl.map(([x,y])=>x.toFixed(1)+','+(-y).toFixed(1)).join('L');
   const paths={};for(const k in f)paths[k]=f[k].map(path).join(k==='cartpath'?'':'Z')+(k==='cartpath'?'':'Z');
   const bnd=c.boundary.map(L);
-  return GEO[key]={ox,oy,cs,sn,f,fm,bnd,bpath:path(bnd)+'Z',paths,line:hh.line.map(L),pin:L(hh.pin),par:hh.par,yds:hh.yds};
+  return GEO[key]={ox,oy,cs,sn,f,fm,bnd,bpath:path(bnd)+'Z',paths,line:[...hh.line.slice(0,-1),hh.pin].map(L),pin:L(hh.pin),par:hh.par,yds:hh.yds};
 }
 function courseHole(cid,i,tk){const g=geo({cid,ci:i}),c=COURSES[cid];const pin={x:g.pin[0],y:g.pin[1]};
   const h={cid,ci:i,num:c.holes[i].n,par:g.par,yds:g.yds,len:Math.round(Math.hypot(pin.x,pin.y)),pin,shots:[{x:0,y:0,lie:'tee',pen:0}],holed:false};
@@ -543,10 +546,13 @@ function edDraw(){
   let l=$('#edl');if(!l){l=document.createElement('div');l.id='edl';l.className='edl';l.innerHTML='<svg></svg>';mw.appendChild(l)}
   const R0=mw.getBoundingClientRect(),P=p=>{const c=h2c({x:p[0],y:p[1]});return c?[c.x-R0.left,c.y-R0.top]:null};
   const poly=(pl,st)=>{const q=pl.map(P);if(q.some(x=>!x))return'';return`<path d="M${q.map(x=>x[0].toFixed(1)+','+x[1].toFixed(1)).join('L')}Z" ${st}/>`};
-  let o='';const sel=S.edit.sel;
+  let o='',tr='';const sel=S.edit.sel;
   const col=(k,m)=>m&&m.t?ET[m.t][1]:k==='water'?'#0a84ff':k==='wood'?'#34c759':k==='bunker'?'#e9d8a6':k==='green'?'#b5e08f':k==='fairway'?'#8fc46f':'#fff';
   for(const k of ['fairway','green','bunker','wood','water','waste','uwood','uwater','ob','safe'])(G.f[k]||[]).forEach((pl,i)=>{const m=G.fm&&G.fm[k]&&G.fm[k][i],c=col(k,m),isSel=sel&&sel.k===k&&sel.i===i;
+    // scanned trees come in small tiles: shade them as one, and outline only the tapped one
+    if(k==='wood'&&!isSel&&G.f.wood.length>60){const q=pl.map(P);if(q.length>2&&!q.some(x=>!x))tr+='M'+q.map(x=>x[0].toFixed(1)+','+x[1].toFixed(1)).join('L')+'Z';return}
     o+=poly(pl,`fill="${c}" fill-opacity="${isSel?.35:['bunker','fairway','green'].includes(k)?.0:.18}" stroke="${c}" stroke-width="${isSel?3:1.6}" ${m&&m.src==='user'?'':'stroke-dasharray="5 4"'}`)});
+  if(tr)o=`<path d="${tr}" fill="#34c759" fill-opacity=".3" shape-rendering="crispEdges"/>`+o;
   const d=S.edit.draft;
   if(d&&d.pts.length){const G2=geo(h),toH=([x,y])=>{const dx=x-G2.ox,dy=y-G2.oy;return[dx*G2.cs-dy*G2.sn,dx*G2.sn+dy*G2.cs]};const q=d.pts.map(toH).map(P);
     if(!q.some(x=>!x))o+=`<path d="M${q.map(x=>x.join(',')).join('L')}${q.length>2?'Z':''}" fill="${ET[d.t][1]}" fill-opacity=".25" stroke="${ET[d.t][1]}" stroke-width="2.5"/>`+q.map(x=>`<circle cx="${x[0]}" cy="${x[1]}" r="5" fill="#fff" stroke="${ET[d.t][1]}" stroke-width="2"/>`).join('')}
@@ -785,6 +791,7 @@ function vHole(){
   if(useG(h)){const sl=$('#gslot');if(GM){sl.replaceWith(GM.div);GM.fit=true}else{const d=document.createElement('div');d.id='gmap';sl.replaceWith(d)}}
   bindMap();
   drawMap();hinfo();
+  if(h.cid&&UC[h.cid])treeScan(h.cid);
 }
 function goHole(d){const r=R(),n=(r.cur||0)+d;if(n<0)return;if(n>=r.holes.length)return go('summary');r.cur=n;S.sel=null;S.note='';S.mode='hole';persist(r);vHole()}
 function setMode(m){S.mode=m;S.zoomV=null;S.zoomOn=null;if(GM)GM.fit=true;$('#vh').classList.toggle('on',m==='hole');$('#vg').classList.toggle('on',m==='green');drawMap()}
@@ -2321,6 +2328,27 @@ const rAt=(R,x,y)=>{const i=Math.floor(x-R.x0),j=Math.floor(y-R.y0);return i<0||
 // You can also go over them: every shot peaks at 100 ft about 60% of the way, and trees are taken as 55 ft tall,
 // so trees between 20% and 87% of the shot's length are flown; nearer ones (too close to climb over) or ones just short
 // of where it lands (it's coming down) block it.
+// Plan's targets stay within 15 yards of this hole's fairway or green, so a corner nobody mapped can't look like a short cut.
+// With no fairway mapped, within 10 yards of the hole line. Distances are worked out once per hole.
+const FW_MAX=15,LINE_MAX=10,LAY_MIN=60;
+function fwDist(R,h){if(R.fd)return R.fd;const{W,H,a}=R,n=W*H,d=new Float32Array(n).fill(999),ln=geo(h).line,G=geo(h),near=[];let any=false;
+  const pts=[];for(let i=0;i<ln.length-1;i++){const[p,q]=[ln[i],ln[i+1]],L=Math.hypot(q[0]-p[0],q[1]-p[1])||1;for(let t=0;t<L;t+=5)pts.push({x:p[0]+(q[0]-p[0])*t/L,y:p[1]+(q[1]-p[1])*t/L})}
+  // this hole's own fairway: its line runs through it or passes within 20 yards. The next hole's doesn't count.
+  for(const pl of G.f.fairway||[])if(pts.some(p=>inPoly(p,pl))||pl.some(([x,y])=>pts.some(p=>Math.hypot(p.x-x,p.y-y)<20)))near.push(pl);
+  const set=(pl,ok)=>{let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const[x,y]of pl){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+    for(let j=Math.max(0,Math.floor(y0-R.y0));j<Math.min(H,y1-R.y0);j++)for(let i=Math.max(0,Math.floor(x0-R.x0));i<Math.min(W,x1-R.x0);i++){const k=j*W+i;if(ok(a[k])&&inPoly({x:R.x0+i+.5,y:R.y0+j+.5},pl)){d[k]=0;any=true}}};
+  near.forEach(pl=>set(pl,c=>c===4));
+  if(!any)for(const p of pts){const i=Math.floor(p.x-R.x0),j=Math.floor(p.y-R.y0);if(i>=0&&j>=0&&i<W&&j<H)d[j*W+i]=FW_MAX-LINE_MAX}
+  for(let j=0;j<H;j++)for(let i=0;i<W;i++)if(a[j*W+i]===2&&Math.hypot(R.x0+i-h.pin.x,R.y0+j-h.pin.y)<45)d[j*W+i]=0;
+  const S=Math.SQRT2,lo=(k,q,s)=>{if(d[q]+s<d[k])d[k]=d[q]+s};
+  for(let j=0;j<H;j++)for(let i=0;i<W;i++){const k=j*W+i;if(i)lo(k,k-1,1);if(j){lo(k,k-W,1);if(i)lo(k,k-W-1,S);if(i<W-1)lo(k,k-W+1,S)}}
+  for(let j=H-1;j>=0;j--)for(let i=W-1;i>=0;i--){const k=j*W+i;if(i<W-1)lo(k,k+1,1);if(j<H-1){lo(k,k+W,1);if(i<W-1)lo(k,k+W+1,S);if(i)lo(k,k+W-1,S)}}
+  return R.fd=d}
+// yards past the limit (0 = fine). Tee shots on par 4s and 5s, and lay-ups more than 60 yards from the pin; shots at the green are left alone
+function offFw(R,h,p,tee){if(!h.cid||h.par<4||(!tee&&dist(p,h.pin)<=LAY_MIN))return 0;const d=fwDist(R,h),i=Math.floor(p.x-R.x0),j=Math.floor(p.y-R.y0);
+  return i<0||j<0||i>=R.W||j>=R.H?999:Math.max(0,d[j*R.W+i]-FW_MAX)}
+// is target a a better pick than b: near the fairway first, then strokes gained; if none is near, the nearest
+const beats=(a,b)=>!b||(a.far||b.far?a.far<b.far:a.sg>b.sg);
 const APEX_FT=100,TREE_FT=55,TR_UP=.6*(1-Math.sqrt(1-TREE_FT/APEX_FT)),TR_DN=.6+.4*Math.sqrt(1-TREE_FT/APEX_FT);
 function treeLine(R,x,y,ux,uy,D){let n=0;for(let t=4;t<=D-2;t+=1)if((t<TR_UP*D||t>TR_DN*D)&&rAt(R,x+ux*t,y+uy*t)===6&&++n>=3)return false;return true}
 function treeBlocked(R,x,y,pin,d){const ux=(pin.x-x)/(d||1),uy=(pin.y-y)/(d||1),D=Math.min(d,260);if(D<8||treeLine(R,x,y,ux,uy,D))return false;
@@ -2429,9 +2457,9 @@ const OVK=['windOv','dOv','roughOv','firmOv','rollTOv','rollOff'];
 function withCond(c,fn){const o=OVK.map(k=>HP[k]);OVK.forEach(k=>{HP[k]=c[k]});try{return fn()}finally{OVK.forEach((k,i)=>{HP[k]=o[i]})}}
 function condNow(h,st){const w=windCtx(h,st);return{windOv:w?{mph:w.mph,rel:w.rel}:{mph:0,rel:0},dOv:dOther(h,st),roughOv:roughKey(),firmOv:firmKey(),rollTOv:teeRoll(),rollOff:0}}
 const condKey=c=>c.windOv.mph?[c.windOv.mph,c.windOv.rel.toFixed(1),c.dOv,c.roughOv,c.firmOv,c.rollTOv].join('|'):['-',c.dOv,c.roughOv,c.firmOv,c.rollTOv].join('|');
-const BVER='t7',CEH={};
+const BVER='t8',CEH={};
 // a short fingerprint of the hole's marked areas, so saved shot values survive a reload but not a course edit
-function ceHash(cid){const o=CEH[cid];if(o&&o.v===CEV)return o.h;let t='';try{const c=CE[cid]||{};t=JSON.stringify([c.areas,c.hide,c.retype])}catch(e){}let x=5381;for(let i=0;i<t.length;i++)x=(x*33^t.charCodeAt(i))>>>0;CEH[cid]={v:CEV,h:x.toString(36)};return CEH[cid].h}
+function ceHash(cid){const o=CEH[cid];if(o&&o.v===CEV)return o.h;let t='';try{const c=CE[cid]||{};const tr=UC[cid]&&UC[cid].trees;t=JSON.stringify([c.areas,c.hide,c.retype])+(tr&&tr.p?tr.at+tr.p.length:'')}catch(e){}let x=5381;for(let i=0;i<t.length;i++)x=(x*33^t.charCodeAt(i))>>>0;CEH[cid]={v:CEV,h:x.toString(36)};return CEH[cid].h}
 const WARM={};
 const surfBase=h=>[BVER,h.cid,h.ci,ceHash(h.cid),h.pin.x.toFixed(1),h.pin.y.toFixed(1)].join('|');
 function getSurf(h,c){const base=surfBase(h),k=base+'|'+condKey(c);
@@ -2496,13 +2524,14 @@ const offTee=(B,st)=>Math.max(...B.filter(c=>c.c!=='D').map(c=>c.d))*(NOTEE[lieK
 // his best target from a spot: v = expected strokes to hole out, and where he aims
 function tourBest(h,st,quick){const R0=raster(h),dP=dist(st,h.pin)||1,n0=quick?50:100,n1=quick?100:NS;
   const val=(p,cl,ro,n)=>{const f={x:0,y:0,ob:0},g=evalAim(R0,h,st,0,p,cl,n,ro,f);return-g/(1-Math.min(.9,f.ob/n))};
-  let C=[];const add=(p,cl,ro,n)=>{const v=val(p,cl,ro,n);C.push({v,x:p.x,y:p.y,cl,c:cl.c,ro});return v};
+  // the same 15-yard rule as your own targets; dropped only when nothing at all is near the fairway
+  let C=[],free=false;const teeS=st.lie==='tee'&&h.par>=4,add=(p,cl,ro,n)=>{if(!free&&offFw(R0,h,p,teeS))return;C.push({v:val(p,cl,ro,n),x:p.x,y:p.y,cl,c:cl.c,ro})};
   const top=k=>{C.sort((a,b)=>a.v-b.v);const o=[];for(const c of C){if(!o.some(q=>q.c===c.c&&dist(q,c)<9))o.push(c);if(o.length>=k)break}return o};
   if(st.lie==='tee'&&h.par>=4){
     const i=h.shots.indexOf(st),wT=wPct(windAlong(windCtx(h,st),shotAng(st,defT(h,Math.max(0,i))))),f=1+(dOther(h,st)+wT)/100;
     const at=(c,an)=>({x:st.x+Math.sin(an)*c.d,y:st.y+Math.cos(an)*c.d});
-    TOURB.filter(c=>TOUR_TEE.includes(c.c)).forEach(c0=>softK(c0.d*f,dP).forEach(k=>{const c={...c0,d:c0.d*f*k};if(c.d>dP+30)return;const[lo,hi]=teeFan(R0,h,st,c.d),ro=rollCtx(h,st,true,c.d,c);
-      for(let an=lo;an<=hi;an+=8/c.d)add(at(c,an),c,ro,n0)}));
+    const scan=()=>TOURB.filter(c=>TOUR_TEE.includes(c.c)).forEach(c0=>softK(c0.d*f,dP).forEach(k=>{const c={...c0,d:c0.d*f*k};if(c.d>dP+30)return;const[lo,hi]=teeFan(R0,h,st,c.d),ro=rollCtx(h,st,true,c.d,c);
+      for(let an=lo;an<=hi;an+=8/c.d)add(at(c,an),c,ro,n0)}));scan();if(!C.length){free=true;scan()}
     const T=top(4);C=[];T.forEach(t=>{const a=Math.atan2(t.x-st.x,t.y-st.y);for(let k=-2;k<=2;k++)add(at(t.cl,a+k*2.7/t.cl.d),t.cl,t.ro,n1)});
   }else{
     const ux=(h.pin.x-st.x)/dP,uy=(h.pin.y-st.y)/dP,mx=offTee(TOURB,st);
@@ -2591,8 +2620,8 @@ function plCompute(){
     for(let a=30;a<=Math.min(maxD,dPin+35);a+=s)for(let l=-Math.min(70,a*.45);l<=Math.min(70,a*.45);l+=s){const x=st.x+ux*a+rx*l,y=st.y+uy*a+ry*l,D=Math.hypot(x-st.x,y-st.y);if(D>maxD)continue;const c=clubFor(B,D);if(c)pts.push({x,y,cl:c})}}
   let i=0;$('#plst')&&($('#plst').textContent='Calculating…');
   const tick=()=>{if(job!==PL.job)return;const end=Math.min(pts.length,i+(res.tee?60:120));
-    for(;i<end;i++){const p=pts[i],sg=evalAim(R,h,st,eSt,p,p.cl);const cell={x:p.x,y:p.y,c:p.cl.c,sg};res.cells.push(cell);
-      if(!res.best||sg>res.best.sg)res.best=cell;const cb=res.clubs[p.cl.c];if(!cb||sg>cb.sg)res.clubs[p.cl.c]=cell}
+    for(;i<end;i++){const p=pts[i],sg=evalAim(R,h,st,eSt,p,p.cl);const cell={x:p.x,y:p.y,c:p.cl.c,sg,far:offFw(R,h,p,res.tee)};res.cells.push(cell);
+      if(beats(cell,res.best))res.best=cell;if(beats(cell,res.clubs[p.cl.c]))res.clubs[p.cl.c]=cell}
     if(i<pts.length){const st2=$('#plst');if(st2)st2.textContent=`Calculating… ${Math.round(i/pts.length*100)}%`;setTimeout(tick,0)}
     else{res.busy=false;if(res.tee&&!PL.club)PL.club=res.best.c;if(!PL.aim)PL.aim={x:res.best.x,y:res.best.y};plDraw();plInfo()}};
   setTimeout(tick,30);plDraw();plInfo();
@@ -2717,8 +2746,8 @@ function hpCompute(h,ti,fast){
   for(let a=a0;a<=a1;a+=s)for(let l=-Math.min(70,a*.45);l<=Math.min(70,a*.45);l+=s){const x=st.x+ux*a+rx*l,y=st.y+uy*a+ry*l,D=Math.hypot(x-st.x,y-st.y);if(swingD(h,st,{x,y},D)>maxD)continue;pts.push({x,y,D})}}
   let i=0;
   const tick=()=>{if(job!==HP.job)return;const all=fast&&res.tee;if(!all&&handsOn()){setTimeout(tick,60);return}
-    const t0=performance.now();for(;i<pts.length&&(all||performance.now()-t0<14);i++){const p=pts[i],sg=evalAim(R,h,st,eSt,p,p.cl||lieClub(spreadAt(B,swingD(h,st,p,p.D)),st,false),fast?150:NS,res.rec?null:rollCtx(h,st,res.tee,p.D,p.cl)),cell={x:p.x,y:p.y,sg,c:p.cl&&p.cl.c};if(p.cl&&p.cl.cut)cell.cut=p.cl.cut;res.cells.push(cell);if(!res.best||sg>res.best.sg)res.best=cell;
-      if(cell.c){const cb=res.clubs[cell.c];if(!cb||sg>cb.sg)res.clubs[cell.c]=cell}}
+    const t0=performance.now();for(;i<pts.length&&(all||performance.now()-t0<14);i++){const p=pts[i],sg=evalAim(R,h,st,eSt,p,p.cl||lieClub(spreadAt(B,swingD(h,st,p,p.D)),st,false),fast?150:NS,res.rec?null:rollCtx(h,st,res.tee,p.D,p.cl)),cell={x:p.x,y:p.y,sg,c:p.cl&&p.cl.c,far:res.rec?0:offFw(R,h,p,res.tee)};if(p.cl&&p.cl.cut)cell.cut=p.cl.cut;res.cells.push(cell);if(beats(cell,res.best))res.best=cell;
+      if(cell.c&&beats(cell,res.clubs[cell.c]))res.clubs[cell.c]=cell}
     if(i<pts.length){HP.info=`Calculating… ${Math.round(i/pts.length*100)}%`;hpInfo(h);setTimeout(tick,0);return}
     res.busy=false;
     // each tee club keeps its best swing length (full or softer) for this hole
@@ -2729,12 +2758,12 @@ function hpCompute(h,ti,fast){
     if(res.rec&&res.best){const c0=res.best.sg;res.spot=recAdj(h,st);res.eSt-=c0;res.cells.forEach(c=>c.sg-=c0)}
     if(res.tee){
       // per club, aim at the middle of the near-best part of the arc (steadier than the single best point)
-      for(const c of Object.keys(res.clubs)){const cb=res.clubs[c],top=res.cells.filter(x=>x.c===c&&x.sg>=cb.sg-0.02);let W=0,ax=0,ay=0;
+      for(const c of Object.keys(res.clubs)){const cb=res.clubs[c],top=cb.far?[]:res.cells.filter(x=>x.c===c&&!x.far&&x.sg>=cb.sg-0.02);let W=0,ax=0,ay=0;
         top.forEach(x=>{const w=x.sg-cb.sg+0.03;W+=w;ax+=x.x*w;ay+=x.y*w});if(W>0){ax/=W;ay/=W;const d0=dist(cb,st),k=d0/(Math.hypot(ax-st.x,ay-st.y)||1);res.clubs[c]={...cb,x:st.x+(ax-st.x)*k,y:st.y+(ay-st.y)*k}}}
-      res.best=Object.values(res.clubs).reduce((a,x)=>!a||x.sg>a.sg?x:a,null);zero();
+      res.best=Object.values(res.clubs).reduce((a,x)=>beats(x,a)?x:a,null);zero();
       if(!HP.picked||!HP.club||!res.clubs[HP.club])HP.club=res.best.c;if(!fast)drawMap();return}
     // the best region is flat and the simulation is noisy: aim at the centre of the near-best cells
-    const top=res.cells.filter(c=>c.sg>=res.best.sg-0.015);let W=0,cx=0,cy=0;top.forEach(c=>{const w=c.sg-res.best.sg+0.02;W+=w;cx+=c.x*w;cy+=c.y*w});
+    const top=res.best&&res.best.far?[]:res.cells.filter(c=>!c.far&&c.sg>=res.best.sg-0.015);let W=0,cx=0,cy=0;top.forEach(c=>{const w=c.sg-res.best.sg+0.02;W+=w;cx+=c.x*w;cy+=c.y*w});
     if(W>0&&!res.rec){const p={x:cx/W,y:cy/W},sg2=evalAim(R,h,st,eSt,p,lieClub(spreadAt(B,swingD(h,st,p,dist(p,st))),st,false),NS,rollCtx(h,st,false,dist(p,st)));if(sg2>=res.best.sg-0.01)res.best={x:p.x,y:p.y,sg:Math.max(sg2,res.best.sg)}}
     zero();drawMap()};
   // expected strokes from here for an average tour player making his best play in these conditions
@@ -2756,7 +2785,7 @@ function hpSmooth(res,st){
     C.forEach((c,i)=>{const gx=Math.round(c.x/sgm),gy=Math.round(c.y/sgm);let W=0,v=0;
       for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)for(const j of (cell.get((gx+a)+','+(gy+b))||[])){const d2=((C[j].x-c.x)**2+(C[j].y-c.y)**2)/(sgm*sgm);if(d2<9){const w=Math.exp(-d2/2);W+=w;v+=w*raw[j]}}
       c.sg=v/W})}
-  res.best=null;res.clubs={};C.forEach(c=>{if(!res.best||c.sg>res.best.sg)res.best=c;if(c.c){const cb=res.clubs[c.c];if(!cb||c.sg>cb.sg)res.clubs[c.c]=c}})}
+  res.best=null;res.clubs={};C.forEach(c=>{if(beats(c,res.best))res.best=c;if(c.c&&beats(c,res.clubs[c.c]))res.clubs[c.c]=c})}
 function pinRel(h,st,p){const d=dist(st,h.pin)||1,ux=(h.pin.x-st.x)/d,uy=(h.pin.y-st.y)/d,dx=p.x-h.pin.x,dy=p.y-h.pin.y;
   const far=Math.hypot(dx,dy)>30,u=far?'yds':'ft',k=far?1:3,lo=Math.round((dx*ux+dy*uy)*k),rt=Math.round((dx*uy-dy*ux)*k),pa=[];
   if(Math.abs(rt)>=1)pa.push(`${Math.abs(rt)} ${u} ${rt>0?'right':'left'}`);if(Math.abs(lo)>=1)pa.push(`${Math.abs(lo)} ${u} ${lo>0?'long':'short'}`);
@@ -2980,7 +3009,7 @@ function mergeIn(sn){
   if(sn.pt&&Array.isArray(sn.pt.sessions)){const have=new Map(PTD.sessions.map(s=>[s.id,s]));for(const s of sn.pt.sessions){if(!s||!s.id)continue;const l=have.get(s.id);if(!l){PTD.sessions.push(s);nD++}else if((s.holes||[]).length>l.holes.length)Object.assign(l,s)}}
   PTD.sessions=PTD.sessions.filter(s=>!GONE.p[s.id]).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   try{localStorage.setItem(GONEK,JSON.stringify(GONE))}catch(e){}
-  if(sn.uc&&typeof sn.uc==='object'){for(const id in sn.uc){const c=sn.uc[id];if(c&&c.holes&&(!UC[id]||(c.ts||0)>(UC[id].ts||0))&&!(GONE.u[id]>=(c.ts||0))&&!(BASE[id]&&!UC[id])){UC[id]=c;COURSES[id]=BASE[id]=c;ceApply(id);ucPersist(id)}}
+  if(sn.uc&&typeof sn.uc==='object'){for(const id in sn.uc){const c=sn.uc[id];if(c&&c.holes&&(!UC[id]||(c.ts||0)>(UC[id].ts||0))&&!(GONE.u[id]>=(c.ts||0))&&!(BASE[id]&&!UC[id])){UC[id]=c;COURSES[id]=BASE[id]=ucFull(c);ceApply(id);ucPersist(id)}}
     for(const id in UC)if(GONE.u[id]>=(UC[id].ts||0)){delete UC[id];delete COURSES[id];delete BASE[id];ucPersist(id)}}
   if(sn.ce&&typeof sn.ce==='object')for(const cid in sn.ce){const a=sn.ce[cid],b=ceOf(cid),was=JSON.stringify(b),have=new Set(b.areas.map(x=>x.id));
     (a.areas||[]).forEach(x=>{if(x&&x.id&&!have.has(x.id)&&!(GONE.c||{})[x.id])b.areas.push(x)});if(a.tees){b.tees=b.tees||{};for(const k in a.tees)if(!b.tees[k])b.tees[k]=a.tees[k]}Object.assign(b.hide,a.hide||{});for(const k in (a.retype||{}))if(!b.retype[k])b.retype[k]=a.retype[k];if(JSON.stringify(b)!==was)ceApply(cid)}
@@ -3063,7 +3092,7 @@ async function ucLoad(){
     for(const c of (await idbTx('courses','readonly',s=>s.getAll()))||[])UC[c.id]=c;
     const old=Date.now()-14*864e5;for(const k of (await idbTx('cards','readonly',s=>s.getAll()))||[])if(k.card||k.at>old)CARD[k.id]=k.card;
   }catch(e){IDB.db=null;if(ls)UC=ls}
-  for(const id in UC){const c=UC[id];if(c&&c.holes&&(!BASE[id]||BASE[id]===c)){COURSES[id]=BASE[id]=c;mergeCourse(id)}}
+  for(const id in UC){const c=UC[id];if(c&&c.holes&&!BASE[id]){COURSES[id]=BASE[id]=ucFull(c);mergeCourse(id)}}
   UCREADY=true}
 async function ucPersist(id){const c=UC[id];
   if(IDB.db){try{await idbTx('courses','readwrite',s=>c?s.put(c):s.delete(id));return true}catch(e){return false}}
@@ -3071,7 +3100,15 @@ async function ucPersist(id){const c=UC[id];
 async function ucPut(c){const prev=UC[c.id];UC[c.id]=c;
   if(!(await ucPersist(c.id))){if(prev)UC[c.id]=prev;else delete UC[c.id];return false}
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-  if(GONE.u)delete GONE.u[c.id];COURSES[c.id]=BASE[c.id]=c;delete CARD[c.id];ceApply(c.id);schedSync();return true}
+  if(GONE.u)delete GONE.u[c.id];COURSES[c.id]=BASE[c.id]=ucFull(c);delete CARD[c.id];ceApply(c.id);schedSync();return true}
+// ---- trees found by scan.js, kept on the course as a short text and opened up the first time a hole is shown ----
+function treeUnpack(t){const s=t.p,o=[];let i=0,x=0,y=0;const d=()=>{const c=s.charCodeAt(i++);return c<92?c-35:c-36},num=()=>{let u=d();if(u>=80)u=(u-80)*8100+d()*90+d();return u&1?-(u+1)/2:u/2};
+  while(i<s.length){const n=num(),p=[];for(let k=0;k<n;k++){x+=num();y+=num();p.push([t.x+2*x,t.y+2*y])}o.push(p)}return o}
+// the course as the app plays it: map woods first (their numbers must not move, course edits point at them), found trees after.
+// A map wood the laser says is open ground shrinks to a dot rather than leaving a gap in the numbering.
+function ucFull(c){if(!c||!c.trees||!c.trees.p)return c;const f={...c.f};let w=null;
+  Object.defineProperty(f,'wood',{enumerable:true,get(){if(!w){const off=new Set(c.trees.off||[]);try{w=[...(c.f.wood||[]).map((pl,i)=>off.has(i)?[pl[0],pl[0],pl[0]]:pl),...treeUnpack(c.trees)]}catch(e){w=c.f.wood||[]}}return w}});
+  return{...c,f}}
 function ucDel(id){delete UC[id];ucPersist(id);delete COURSES[id];delete BASE[id];for(const k in GEO)if(k.startsWith(id+':'))delete GEO[k];gone('u',id)}
 function cardPut(id,card){CARD[id]=card;if(IDB.db)idbTx('cards','readwrite',s=>s.put({id,card,at:Date.now()})).catch(()=>{})}
 // a failed save on this phone must never pass silently
@@ -3246,6 +3283,45 @@ async function ovp(q){let err;
   for(const u of OVP){try{const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});
     if(r.ok)return await r.json();err=new Error(r.status===429||r.status===504?'The map server is busy. Try again in a minute.':'Map server error '+r.status)}catch(e){err=new Error('Couldn\'t reach the map server. Check your connection.')}}
   throw err}
+// a hole line that stops short of its green leaves the flag in the wrong place: move the flag to the nearest green no other hole
+// uses, if it's within 60 yards. The hole line itself stays put, because saved rounds are drawn from it.
+function pinFix(holes,greens){const c=greens.map(pl=>[pl.reduce((a,p)=>a+p[0],0)/pl.length,pl.reduce((a,p)=>a+p[1],0)/pl.length]),on=(p,pl)=>inPoly({x:p[0],y:p[1]},pl),done=[];
+  const used=new Set();holes.forEach(h=>greens.forEach((pl,i)=>{if(on(h.pin,pl)||Math.hypot(h.pin[0]-c[i][0],h.pin[1]-c[i][1])<30)used.add(i)}));
+  holes.forEach((h,k)=>{if(greens.some((pl,i)=>on(h.pin,pl)||Math.hypot(h.pin[0]-c[i][0],h.pin[1]-c[i][1])<30))return;
+    let b=-1,m=60;c.forEach((q,i)=>{const d=Math.hypot(h.pin[0]-q[0],h.pin[1]-q[1]);if(!used.has(i)&&d<m){m=d;b=i}});if(b<0)return;used.add(b);
+    h.pin=[Math.round(c[b][0]*10)/10,Math.round(c[b][1]*10)/10];const l=[...h.line.slice(0,-1),h.pin];let y=0;for(let i=1;i<l.length;i++)y+=Math.hypot(l[i][0]-l[i-1][0],l[i][1]-l[i-1][1]);h.yds=Math.round(y);done.push(k)});
+  return done}
+/* ---------- finding a course's trees (scan.js does the work, only when a course needs it) ---------- */
+const TS={w:null,cid:null,q:[],msg:'',tm:0};
+const treeNeed=c=>!!c&&!(c.trees&&c.trees.p)&&!(c.trees&&c.trees.fail&&Date.now()-c.trees.fail<(c.trees.net&&c.trees.n<4?6e5:864e5));
+// the note at the top of the screen; it never blocks anything
+function treeMsg(t,ms){TS.msg=t;clearTimeout(TS.tm);let el=$('#treemsg');if(!t){if(el)el.hidden=true;return}
+  if(!el){el=document.createElement('div');el.id='treemsg';el.setAttribute('role','status');document.body.appendChild(el);el.onclick=()=>{el.hidden=true}}
+  el.textContent=t;el.hidden=false;if(ms)TS.tm=setTimeout(()=>{el.hidden=true},ms)}
+function treeScan(cid,force){const c=UC[cid];if(!c||!c.holes)return;
+  if(!c.pinOk){const p=c.holes.map(h=>({...h})),d=pinFix(p,(c.f&&c.f.green)||[]);if(d.length)treeKeep({...c,holes:p,pinOk:1,ts:Date.now()});else{c.pinOk=1;ucPersist(cid)}}
+  if(!(force||treeNeed(UC[cid]))||typeof Worker==='undefined'||navigator.onLine===false||TS.cid===cid||TS.q.includes(cid))return;
+  TS.q.push(cid);if(!TS.w)treeNext()}
+function treeNext(){const cid=TS.q.shift(),c=cid&&UC[cid];if(!cid)return;if(!c)return treeNext();
+  let w;try{w=new Worker('scan.js')}catch(e){return}TS.w=w;TS.cid=cid;let dog=0;
+  const end=()=>{clearTimeout(dog);w.terminate();TS.w=null;TS.cid=null;setTimeout(treeNext,50)};
+  const fail=why=>{end();treeMsg('');const k=UC[cid];if(k===c){const net=/^net|fetch|too long/i.test(why);k.trees={fail:Date.now(),net,n:((k.trees&&k.trees.n)||0)+1,why:String(why).slice(0,120)};ucPersist(cid)}if(S.view==='find'&&!FD.draft)vFind()};
+  const kick=()=>{clearTimeout(dog);dog=setTimeout(()=>fail('took too long'),180000)};kick();
+  w.onerror=e=>fail(e.message||'worker');
+  w.onmessage=e=>{const m=e.data;kick();
+    if(m.t==='info'){treeMsg(`${m.text.replace('…','')} at ${c.name}${/%/.test(m.text)?'':'…'}`);return}
+    if(m.t==='fail')return fail(m.why);
+    // the course was rebuilt or deleted meanwhile: drop this result
+    end();if(UC[cid]!==c){treeMsg('');if(UC[cid])treeScan(cid);return}
+    const ce=CE[cid]||{hide:{},retype:{}},off=[];(m.agree||[]).forEach((v,i)=>{const k='wood:'+i;if(v!==null&&v<.5&&!(ce.retype&&ce.retype[k]))off.push(i)});
+    treeKeep({...c,trees:{...m.trees,off,src:m.src,year:m.year,at:Date.now()},ts:Date.now()});
+    treeMsg(`Trees marked at ${c.name}, from ${m.src==='photo'?'an aerial photo':m.src==='both'?'height scans and an aerial photo':`a ${m.year?m.year+' ':''}height scan`}.`,6000)};
+  w.postMessage({lat0:c.lat0,lon0:c.lon0,holes:c.holes,f:c.f,tries:(c.trees&&c.trees.n)||0})}
+// save the marked course, then show it as soon as nobody is mid-drag or editing
+function treeKeep(c){UC[c.id]=c;ucPersist(c.id).then(ok=>{if(!ok)saveFail()});schedSync();const go=()=>{if(UC[c.id]!==c)return;if(drag||S.edit){setTimeout(go,400);return}
+    COURSES[c.id]=BASE[c.id]=ucFull(c);ceApply(c.id);
+    if(S.view==='hole'&&H()&&H().cid===c.id){drawMap();hinfo()}else if(S.view==='plan'&&PL.cid===c.id&&PL.h){const b=PL.ball;PL.h=courseHole(c.id,PL.ci);PL.ball=b;PL.res=null;PL.aim=null;plCompute()}else if(S.view==='find'&&!FD.draft)vFind()};go()}
+const treeText=c=>!c.trees?'':c.trees.p?` · trees from ${c.trees.src==='photo'?'aerial photo':c.trees.src==='both'?'height scan and photo':`${c.trees.year?c.trees.year+' ':''}height scan`}`:TS.cid===c.id?'':' · trees not found yet';
 const FD={q:'',res:null,busy:'',msg:'',draft:null,near:null};
 async function fdSearch(q){
   const nom=async v=>{try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=20&q='+encodeURIComponent(v));if(!r.ok)return[];
@@ -3365,6 +3441,7 @@ function fdBuild(it,ce,outer,els){
   let boundary=outer.length?(()=>{const rs=outer.map(r=>r.map(P));if(rs.length===1)return rs[0];
       const cnt=rs.map(r=>cand.reduce((a,c)=>a+c.line.filter(p=>inPoly({x:p[0],y:p[1]},r)).length,0)),all=cand.reduce((a,c)=>a+c.line.length,0),bi=cnt.indexOf(Math.max(...cnt));
       return cnt[bi]===all?rs[bi]:hull(rs.flat())})():null;
+  if(!it.traced){const e=cand.filter(c=>c.src==='end');if(e.length){pinFix(cand,F.green).forEach(k=>{cand[k].src='green'})}}
   const draft={it,name:(ce.tags&&ce.tags.name)||it.name||'Course',lat0,lon0,F,cand,groups,grp:groups.length>1?groups[0].g:null,dupRefs,boundary,osmType:ce.type,osmId:ce.id};
   fdPick(draft);return draft}
 // selected holes → order, boundary check, quality notes
@@ -3393,7 +3470,7 @@ function fdPick(dr){const sel=dr.cand.filter(c=>dr.grp==null||c.grp===dr.grp);
     sel.some(c=>c.src==='circle')?`Greens on hole ${nm(sel.filter(c=>c.src==='circle'))} aren't mapped, so they're drawn as circles about 28 yards across. Trace the real shapes later with Edit course if you like.`:null,
     noFw.length?`No fairway is mapped on hole ${nm(noFw)}, so it will play as rough. You can mark it in the course editor later.`:null,
     it_traced(dr)&&!dr.F.fairway.length?'No fairways are mapped here, so the app treats every shot off the tee as rough until you trace fairways with Edit course.':null,
-    !dr.F.wood.length?'No trees are mapped here. Mark tree lines with the course editor if they matter.':null,
+    !dr.F.wood.length?'No trees are on this map. In the US the app finds them itself after you save.':null,
     pg.length?`Par isn't mapped for hole ${nm(pg)}, so it was guessed from the length. Check it below.`:null,
     dr.loose?'The mapped course outline doesn\'t cover every hole, so out of bounds is drawn around the holes instead.':null].filter(Boolean)}
 function fdCourse(dr){const sel=dr.sel.filter(c=>c.on);
@@ -3436,18 +3513,18 @@ function vFind(){const dr=FD.draft;
       FD.busy='Saving…';vFind();const ok=await ucPut(c);FD.busy='';
       if(!ok){FD.msg='This phone has no room left to save the course. Delete a saved course, or free up space on the phone.';vFind();return}
       if(dr.trace&&TR&&TR.id===dr.trace.id){TR=null;trSave()}
-      FD.draft=null;FD.msg='';S.newCid=c.id;go('new')};
+      FD.draft=null;FD.msg='';S.newCid=c.id;go('new');treeScan(c.id)};
     return}
   const res=FD.res,mine=Object.values(UC);
   app.innerHTML=`<div class="wrap"><h2>Find a course</h2>
-    <p class="note">Search any course mapped in OpenStreetMap. The app builds its holes, greens, fairways, bunkers, water and trees on your phone.</p>
+    <p class="note">Search any course mapped in OpenStreetMap. The app builds its holes, greens, fairways, bunkers and water on your phone, then finds the trees from USGS height scans and aerial photos (US only).</p>
     <form class="form" id="fdf" style="margin-top:12px"><label>Course name or town<input type="search" id="fdq" value="${esc(FD.q)}" placeholder="e.g. Pinehurst No. 2" autocomplete="off" enterkeyhint="search"></label>
       <div class="row"><button class="pri" type="submit" ${FD.busy?'disabled':''}>Search</button>${navigator.geolocation?`<button type="button" id="fdnear" ${FD.busy?'disabled':''}>Near me</button>`:''}<button type="button" id="fdx">Done</button></div></form>
     ${FD.busy?`<p class="note" role="status">${esc(FD.busy)}</p>`:''}${FD.msg?`<p class="note" role="alert">${esc(FD.msg)}</p>`:''}
     ${dr&&dr.err?`<div class="rc" style="margin-top:12px;display:block"><p style="margin:0 0 6px">${esc(dr.err)}</p>${dr.trace?`<p class="note" style="margin:0 0 10px">You can trace it yourself on the satellite map: tap each tee and green, about 5 minutes for 18 holes.${dr.trace.osm?' The water, trees and course outline already on the map are added for you.':''}</p><button class="pri" id="fdtrace">Trace ${esc(dr.trace.name)}</button>`:''}</div>`:''}
     ${TR&&!(dr&&dr.err)?`<div class="rc" style="margin-top:12px;display:block"><b>Tracing ${esc(TR.name)}</b><small style="display:block;margin:2px 0 10px">${trDone()} of ${trN()} holes done</small><div class="row" style="gap:6px"><button class="pri" id="fdtrc">Continue tracing</button><button id="fdtrd">Discard</button></div></div>`:''}
     ${res?(res.length?`<div class="cards">${res.map((r,i)=>`<button class="rc" data-fi="${i}" ${FD.busy?'disabled':''}><b>${esc(r.name)}</b><span class="big" style="font-size:15px">${r.km!=null?(r.km/1.609).toFixed(r.km<16?1:0)+' mi':''}</span><small>${esc(r.where||'')}</small></button>`).join('')}</div>`:'<p class="note">No golf courses found. Try the town name, or Near me.</p>'):''}
-    ${mine.length?`<h3 style="margin-top:24px">Your courses</h3><div class="cards">${mine.map(c=>{const n=rounds.filter(r=>r.cid===c.id).length;return`<div class="rc"><b>${esc(c.name)}</b><span style="grid-row:span 2;align-self:center;display:flex;gap:6px">${c.trace?`<button data-fet="${esc(c.id)}">Edit trace</button>`:`<button data-fr="${esc(c.id)}">Rebuild</button>`}<button data-fdel="${esc(c.id)}" ${n?'disabled':''}>Delete</button></span><small>${c.holes.length} holes · par ${c.holes.reduce((a,h)=>a+h.par,0)}${n?` · used by ${n} round${n>1?'s':''}`:''}</small></div>`}).join('')}</div>`:''}
+    ${mine.length?`<h3 style="margin-top:24px">Your courses</h3><div class="cards">${mine.map(c=>{const n=rounds.filter(r=>r.cid===c.id).length;return`<div class="rc"><b>${esc(c.name)}</b><span style="grid-row:span 2;align-self:center;display:flex;gap:6px">${c.trace?`<button data-fet="${esc(c.id)}">Edit trace</button>`:`<button data-fr="${esc(c.id)}">Rebuild</button>`}<button data-fdel="${esc(c.id)}" ${n?'disabled':''}>Delete</button></span><small>${c.holes.length} holes · par ${c.holes.reduce((a,h)=>a+h.par,0)}${n?` · used by ${n} round${n>1?'s':''}`:''}${treeText(c)}</small></div>`}).join('')}</div>`:''}
     <p class="note" style="margin-top:20px" id="fdusage"></p>
     <p class="note">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Scorecards via <a href="https://opengolfapi.org/attribution" target="_blank" rel="noopener">OpenGolfAPI</a>.</p></div>`;
   {const cb=JSON.stringify(UC).length,lb=lsBytes(),el=$('#fdusage');if(el)el.textContent=`Saved courses use ${fmtMB(cb)}${IDB.db?' (room for hundreds)':''}. Rounds and testing use ${fmtMB(lb)} of about 5 MB.`}
