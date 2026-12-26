@@ -642,23 +642,35 @@ function sugUI(){let el=$('#sug');const mw=$('#mw');if(!mw)return;const o=S.sug;
     S.note=`Marked as ${ET[o.t][0].toLowerCase()}. Adjust it any time with Edit course in the ⋯ menu.`;hinfo()};
 }
 
+// A finished hole keeps the figures it was first fully scored with: h.fz={k: what was scored, e: expected strokes per shot, at}.
+// App updates, newly found trees and course edits don't move it. Changing its shots, pin or conditions rescores the whole hole.
+function fzKey(h,r){const hi=r?r.holes.indexOf(h):-1,n=v=>(+v).toFixed(2);let rt=null;
+  for(let j=hi;j>=0&&rt==null;j--)rt=r.holes[j].rollT;
+  return[h.cid||'',h.ci??'',h.par,h.len,n(h.pin.x),n(h.pin.y),(r&&r.rough)||'normal',(r&&r.firm)||'normal',rt??'',
+    ...h.shots.map((s,i)=>{const w=hi>=0?windAt(r,hi,i):null;return[n(s.x),n(s.y),s.lie,s.lieD||'',s.circ||'',s.ssiR||'',w&&w.mph?w.mph+'@'+n(w.brg):'',hi>=0?dadjAt(r,hi,i)||0:0].join(',')})].join('|')}
+// two copies of the same round (another device, a backup): the first figures given to a hole win
+function fzMerge(to,from){to.holes.forEach((h,i)=>{const o=from.holes[i];if(o&&o.fz&&(!h.fz||(o.fz.k===h.fz.k&&o.fz.at<h.fz.at)))h.fz=o.fz})}
 function calc(h,r){
-  let pend=false;const idle=h.shots.length<2&&!h.holed;
+  let pend=false;const idle=h.shots.length<2&&!h.holed;r=r||roundOf(h);
+  const fk=h.holed&&r?fzKey(h,r):null,fz=fk&&h.fz&&h.fz.k===fk?h.fz.e:null;
+  // a saved course that hasn't loaded yet: wait for it rather than score the hole without its map
+  const wait=!fz&&h.cid&&!COURSES[h.cid]&&!UCREADY;
   const rows=h.shots.map((s,i)=>{
-    const d=dist(s,h.pin),e=idle?null:Ev(h,s,d,r);if(e==null&&!idle)pend=true;
+    const d=dist(s,h.pin),e=idle||wait?null:fz?fz[i]:Ev(h,s,d,r);if(e==null&&!idle)pend=true;
     const cat=s.lie==='green'?'putt':((i===0||s.lie==='tee')&&h.par>=4)?'ott':d<=50?'arg':'app';
     return{i,d,e,cat,lie:s.lie,pen:s.pen||0};
   });
   rows.forEach((r,i)=>{const nx=i+1<rows.length?rows[i+1].e:(h.holed?0:null);r.sg=nx==null||r.e==null?null:r.e-nx-1-r.pen});
+  if(fk&&!fz&&!pend&&!drag&&!EVBAD.size&&(!h.cid||COURSES[h.cid])){h.fz={k:fk,e:rows.map(x=>+x.e.toFixed(4)),at:Date.now()};evSave();schedSync()}
   const strokes=h.holed?h.shots.length+h.shots.reduce((a,s)=>a+(s.pen||0),0):null;
   const sg={ott:0,app:0,arg:0,putt:0};
   if(h.holed)rows.forEach(r=>{sg[r.cat]+=r.sg||0});
   return{rows,strokes,sg,pend,tot:h.holed?CATS.reduce((a,c)=>a+sg[c],0):null};
 }
 function roundCalc(r){
-  const sg={ott:0,app:0,arg:0,putt:0};let strokes=0,par=0,played=0;
-  const holes=r.holes.map(h=>{const c=calc(h,r);if(h.holed){played++;strokes+=c.strokes;par+=h.par;CATS.forEach(k=>sg[k]+=c.sg[k])}return c});
-  return{sg,strokes,par,played,holes,tot:CATS.reduce((a,c)=>a+sg[c],0)};
+  const sg={ott:0,app:0,arg:0,putt:0};let strokes=0,par=0,played=0,pend=false;
+  const holes=r.holes.map(h=>{const c=calc(h,r);if(h.holed){played++;if(c.pend)pend=true;strokes+=c.strokes;par+=h.par;CATS.forEach(k=>sg[k]+=c.sg[k])}return c});
+  return{sg,strokes,par,played,holes,pend,tot:CATS.reduce((a,c)=>a+sg[c],0)};
 }
 
 /* ---------- storage ---------- */
@@ -717,7 +729,7 @@ function delRound(id){gone('r',id);rounds=rounds.filter(x=>x.id!==id);lsSave();i
 function vRounds(){
   const list=rounds.map(r=>{const c=roundCalc(r);const sc=c.played?c.strokes-c.par:null;
     const m=RM.id===r.id;
-    return`<div class="rcw"><button class="rcm" data-rm="${esc(r.id)}" aria-label="Round options" aria-expanded="${m}">⋯</button>${m?`<div class="rcmenu">${RM.ask?`<span>Delete this round and all its shots? This can't be undone.</span><div class="row"><button data-rx>Cancel</button><button class="danger" data-rdel="${esc(r.id)}">Delete</button></div>`:`<button class="danger" data-rask>Delete round</button><button data-rx>Cancel</button>`}</div>`:''}<button class="rc" data-r="${esc(r.id)}"><b>${esc(r.course||'Untitled course')}</b><span class="big ${cls(c.tot)}">${c.played?f2(c.tot):'–'}</span><small>${esc(r.date)} · ${c.played}/${r.holes.length} holes${sc!=null?` · ${c.strokes} (${sc>0?'+':''}${sc===0?'E':sc})`:''}</small></button></div>`}).join('');
+    return`<div class="rcw"><button class="rcm" data-rm="${esc(r.id)}" aria-label="Round options" aria-expanded="${m}">⋯</button>${m?`<div class="rcmenu">${RM.ask?`<span>Delete this round and all its shots? This can't be undone.</span><div class="row"><button data-rx>Cancel</button><button class="danger" data-rdel="${esc(r.id)}">Delete</button></div>`:`<button class="danger" data-rask>Delete round</button><button data-rx>Cancel</button>`}</div>`:''}<button class="rc" data-r="${esc(r.id)}"><b>${esc(r.course||'Untitled course')}</b><span class="big ${c.pend?'':cls(c.tot)}"${c.pend?' style="font-size:15px;font-weight:500;color:var(--mute)"':''}>${c.pend?'Scoring…':c.played?f2(c.tot):'–'}</span><small>${esc(r.date)} · ${c.played}/${r.holes.length} holes${sc!=null?` · ${c.strokes} (${sc>0?'+':''}${sc===0?'E':sc})`:''}</small></button></div>`}).join('');
   app.innerHTML=`<section class="hero"><div class="wrap"><h1>Strokes gained, shot by shot</h1><p>Drag each shot onto the hole. The distance to the pin updates as you drag, and every shot is scored against an approximate PGA Tour baseline.</p><div class="row" style="margin-top:0"><button class="pri" id="nb">Start a round</button><button id="dtb" class="ghost">Dispersion testing</button><button id="wtb" class="ghost">Wedge test</button><button id="ptb" class="ghost">Putting test</button><button id="prb" class="ghost">Putt read</button><button id="swb" class="ghost">Swing analysis</button></div></div></section>
   <div class="wrap"><h2>Your rounds</h2>${rounds.length?`<div class="cards">${list}</div>`:`<p class="note">No rounds yet.</p>`}${rounds.some(r=>r.id==='demo-dunes-72')?'':`<div class="row"><button id="smp">Load demo round (72 at the Dunes)</button></div>`}<button class="rc" id="bkcard" style="margin-top:16px;width:100%"><b>Backup &amp; sync ›</b><small>${bkLine()}</small></button></div>`;
   $('#bkcard').onclick=()=>go('backup');$('#nb').onclick=()=>go('new');$('#dtb').onclick=()=>{dtTab.t='play';go('dt')};$('#wtb').onclick=()=>{wtTab.t='play';go('wt')};$('#prb').onclick=()=>{PRS.msg='';go('read')};$('#swb').onclick=()=>{SW.menu=null;go('swing')};$('#ptb').onclick=()=>{dtTab.t='res';dtTab.r='putt';dtTab.ptLast=null;go('dt')};
@@ -832,7 +844,7 @@ function renderBar(){
   el.innerHTML=`<div class="br1"><button id="pv" aria-label="Previous hole" ${r.cur>0?'':'disabled'}>‹</button>
     <div class="bh"><b>Hole ${h.num||n}</b><small>Par ${h.par} · ${yds} yds${h.cid?` · tee to pin <span id="t2p">${Math.round(dist(h.shots[0],h.pin))}</span>`:''}</small></div>
     <button id="nx" aria-label="Next hole">›</button><button id="more" aria-label="Hole summary" class="more">⋯</button></div>
-    <div class="br2"><div class="bs">${h.holed?`<b>Holed · ${c.strokes} (${sc>0?'+':''}${sc===0?'E':sc})</b><small>SG ${f2(c.tot)}</small>`:`<b>Shot ${h.shots.length}${h.shots.length===1?' · tee':''}</b><small>${fmtD(last.lie,dist(last,h.pin))} to the pin</small>`}</div>
+    <div class="br2"><div class="bs">${h.holed?`<b>Holed · ${c.strokes} (${sc>0?'+':''}${sc===0?'E':sc})</b><small>SG ${c.pend?'…':f2(c.tot)}</small>`:`<b>Shot ${h.shots.length}${h.shots.length===1?' · tee':''}</b><small>${fmtD(last.lie,dist(last,h.pin))} to the pin</small>`}</div>
     <button id="un" ${h.shots.length<2&&!h.holed&&!(last.tgt&&aims(h,h.shots.length-1))?'disabled':''}>Undo</button>
     <button id="ho" class="${h.holed?'holed':'hol'}">${h.holed?'Holed ✓':'Holed out'}</button></div>`;
   $('#pv').onclick=()=>goHole(-1);$('#nx').onclick=()=>goHole(1);
@@ -1164,10 +1176,10 @@ function catBars(sg,div=1){
 function vSummary(){
   const r=R();if(!r)return go('rounds');
   const c=roundCalc(r),sc=c.strokes-c.par;
-  const rows=r.holes.map((h,i)=>{const x=c.holes[i];return`<tr><td><button data-h="${i}" style="min-height:36px;padding:0 10px">${h.num||i+1}</button></td><td>${h.par}</td><td>${x.strokes??'–'}</td>${CATS.map(k=>`<td class="${h.holed?cls(x.sg[k]):''}">${h.holed?f2(x.sg[k]):'–'}</td>`).join('')}<td class="${cls(x.tot)}"><b>${f2(x.tot)}</b></td></tr>`}).join('');
+  const rows=r.holes.map((h,i)=>{const x=c.holes[i];return`<tr><td><button data-h="${i}" style="min-height:36px;padding:0 10px">${h.num||i+1}</button></td><td>${h.par}</td><td>${x.strokes??'–'}</td>${CATS.map(k=>`<td class="${h.holed&&!x.pend?cls(x.sg[k]):''}">${!h.holed?'–':x.pend?'…':f2(x.sg[k])}</td>`).join('')}<td class="${x.pend?'':cls(x.tot)}"><b>${x.pend&&h.holed?'…':f2(x.tot)}</b></td></tr>`}).join('');
   app.innerHTML=`<div class="wrap"><h2>${esc(r.course)}</h2><p class="note">${esc(r.date)} · ${c.played} of ${r.holes.length} holes complete</p>
-  <div class="tot"><div><small>Strokes gained</small><b class="${cls(c.tot)}">${f2(c.tot)}</b></div><div><small>Score</small><b>${c.played?c.strokes:'–'}</b></div><div><small>To par</small><b>${c.played?(sc>0?'+':'')+(sc===0?'E':sc):'–'}</b></div></div>
-  ${catBars(c.sg)}
+  <div class="tot"><div><small>Strokes gained</small><b class="${c.pend?'':cls(c.tot)}">${c.pend?'…':f2(c.tot)}</b></div><div><small>Score</small><b>${c.played?c.strokes:'–'}</b></div><div><small>To par</small><b>${c.played?(sc>0?'+':'')+(sc===0?'E':sc):'–'}</b></div></div>
+  ${c.pend?'<p class="note" role="status">Scoring your shots…</p>':catBars(c.sg)}
   ${ocCard(r)}
   <h2>By hole</h2><div class="scroll"><table><thead><tr><th>Hole</th><th>Par</th><th>Score</th><th>OTT</th><th>APP</th><th>ARG</th><th>Putt</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table></div>
   <div class="row"><button class="pri" id="bk">Back to hole ${(r.cur||0)+1}</button><button id="rn">Rename</button><button id="dl">${S.delArm?'Tap again to delete':'Delete round'}</button></div>
@@ -1187,9 +1199,9 @@ function vSummary(){
 const H1B=[[[-24.3,-6.4],[-25.4,-9.0],[-23.8,-10.8],[-22.5,-15.8],[-20.3,-17.6],[-16.3,-23.5],[-15.1,-24.4],[-13.1,-23.9],[-8.6,-19.3],[-8.2,-17.6],[-9.5,-15.0],[-12.2,-13.3],[-14.1,-7.2],[-16.7,-5.3],[-19.8,-6.6],[-22.5,-5.7],[-24.3,-6.4]],[[11.6,-13.3],[10.3,-16.7],[5.8,-19.9],[5.9,-22.9],[6.9,-23.8],[14.6,-25.1],[18.8,-21.4],[24.3,-18.8],[24.2,-10.6],[22.4,-8.8],[19.4,-8.2],[15.8,-12.6],[11.6,-13.3]]];
 const ST={ssi:new Set(),tab:'ov',sub:{ott:'gen',app:'gen',arg:'gen',putt:'gen'},appBins:new Set(),puttBins:new Set(),slopes:new Set()};
 function collect(){
-  const out=[];let holes=0,nR=0;
+  const out=[];let holes=0,nR=0,pend=false;
   for(const r of rounds){let any=false;
-    r.holes.forEach(h=>{if(!h.holed)return;holes++;any=true;const c=calc(h,r);
+    r.holes.forEach(h=>{if(!h.holed)return;holes++;any=true;const c=calc(h,r);if(c.pend)pend=true;
       const fg=h.shots.findIndex(s=>s.lie==='green');
       c.rows.forEach(x=>{const s=h.shots[x.i],n=h.shots[x.i+1]||null,end=n||h.pin;
         const rec={ssi:x.cat==='arg'?ssiOf(h,s):null,h,r,i:x.i,cat:(x.cat==='app'||x.cat==='arg')&&isRec(s)?'rec':x.cat,d:x.d,lie:x.lie,sg:x.sg,pen:x.pen,s,n,endD:dist(end,h.pin),endLie:n?n.lie:'holed',made:!n};
@@ -1200,7 +1212,7 @@ function collect(){
         out.push(rec)});
       h._fg=fg});
     if(any)nR++}
-  return{shots:out,holes,rounds:nR,per:holes?18/holes:0};
+  return{shots:out,holes,rounds:nR,pend,per:holes?18/holes:0};
 }
 const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
 const pct=(a,b)=>b?Math.round(a/b*100)+'%':'–';
@@ -1300,7 +1312,7 @@ function vStats(){
         ${tiles([['Putts',String(f.length)],['Made',pct(made,f.length)],['Missed long',pct(miss.filter(x=>x.pl>0).length,miss.length)],['Missed short',pct(miss.filter(x=>x.pl<=0).length,miss.length)]])}
         <p class="note">Dots are where missed putts finished, in feet, as if every putt rolled straight up the page toward the hole. Tap distance chips and slope arrows to filter, and tap several to combine them.</p>`}
   }
-  app.innerHTML=`<div class="wrap"><h2>Stats</h2><div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-t="${k}" aria-selected="${ST.tab===k}" class="${ST.tab===k?'on':''}">${l}</button>`).join('')}</div>${body}</div>`;
+  app.innerHTML=`<div class="wrap"><h2>Stats</h2><div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-t="${k}" aria-selected="${ST.tab===k}" class="${ST.tab===k?'on':''}">${l}</button>`).join('')}</div>${C.pend?'<p class="note" role="status">Still scoring some holes. These figures will settle in a moment.</p>':''}${body}</div>`;
   app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{ST.tab=b.dataset.t;vStats()});
   app.querySelectorAll('#sub button').forEach(b=>b.onclick=()=>{ST.sub[ST.tab]=b.dataset.v;vStats()});
   app.querySelectorAll('#bins button').forEach(b=>b.onclick=()=>{const set=ST.tab==='app'?ST.appBins:ST.puttBins,v=b.dataset.b;if(v==='all')set.clear();else{const j=+v;set.has(j)?set.delete(j):set.add(j)}vStats()});
@@ -2541,7 +2553,7 @@ function needV(h,s,d){return isMapped(h)&&s.lie!=='green'&&(d>SGR||isRec(s))}
 function Ev(h,s,d,r){if(!needV(h,s,d))return Es(s,d,h);
   const c=condOf(r||roundOf(h),h,h.shots.indexOf(s)),k=[surfBase(h)+'|'+condKey(c),s.x.toFixed(1),s.y.toFixed(1),s.lie,s.lieD||'',s.circ||''].join('|');
   if(s.vk===k&&typeof s.v==='number')return s.v;
-  const sk=surfBase(h)+'|'+condKey(c),sf=SURF.get(sk);if(!sf||!sf.warm||sf.R!==RAS[h.cid+':'+h.ci]){if(!EVBAD.has(sk))evQueue(sk,h,c,s,r);return null}
+  const sk=surfBase(h)+'|'+condKey(c),sf=SURF.get(sk);if(!sf||!sf.warm||sf.R!==RAS[h.cid+':'+h.ci]){if(EVBAD.has(sk))return E(isRec(s)?'recovery':s.lie,d);evQueue(sk,h,c,s,r);return null}
   s.v=+inSurf(sf,()=>spotV(h,s,d)).toFixed(4);s.vk=k;evSave();return s.v}
 function spotV(h,s,d){if(isRec(s))return Es(s,d,h);const v=tourBest(h,s).v,w=Math.min(1,(d-SGR)/25);return w<1?v*w+Es(s,d,h)*(1-w):v}
 // quick estimate, used while a ball is being dragged
@@ -3046,7 +3058,7 @@ function mergeIn(sn){
   const g=sn.gone||{r:{},d:{}};let nR=0,nD=0;
   for(const k of ['r','d','w','p','u'])for(const[id,t] of Object.entries(g[k]||{}))if(!GONE[k][id]||GONE[k][id]<t)GONE[k][id]=t;
   const map=new Map(rounds.map(r=>[r.id,r]));
-  for(const rr of (sn.rounds||[])){if(!rr||!rr.id||!Array.isArray(rr.holes))continue;const l=map.get(rr.id);if(!l){map.set(rr.id,rr);nR++}else if((rr.upd||0)>(l.upd||0))map.set(rr.id,rr)}
+  for(const rr of (sn.rounds||[])){if(!rr||!rr.id||!Array.isArray(rr.holes))continue;const l=map.get(rr.id);if(!l){map.set(rr.id,rr);nR++}else if((rr.upd||0)>(l.upd||0)){fzMerge(rr,l);map.set(rr.id,rr)}else fzMerge(l,rr)}
   rounds=[...map.values()].filter(r=>!(GONE.r[r.id]&&GONE.r[r.id]>=(r.upd||0))).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.upd||0)-(a.upd||0));
   const sd=sn.dt&&Array.isArray(sn.dt.sessions)?sn.dt:null;
   if(sd){const had=DT.sessions.length,have=new Set(DT.sessions.map(s=>s.id));for(const s of sd.sessions)if(s&&s.id&&!have.has(s.id)){DT.sessions.push(s);nD++}
@@ -3082,7 +3094,7 @@ async function cloudSync(manual){
     let changed=false;
     if(BK.gist){const g=await gh('/gists/'+BK.gist),f=g.files&&g.files[GFILE];
       if(f){let txt=f.content;if(f.truncated)txt=await (await fetch(f.raw_url)).text();
-        const sig=()=>JSON.stringify([rounds.map(r=>[r.id,r.upd]),DT.sessions.length,WT.sessions.length,PTD.sessions.map(s=>s.holes.length)]),before=sig();mergeIn(JSON.parse(txt));changed=before!==sig()}}
+        const sig=()=>JSON.stringify([rounds.map(r=>[r.id,r.upd,r.holes.map(h=>h.fz?h.fz.at:0)]),DT.sessions.length,WT.sessions.length,PTD.sessions.map(s=>s.holes.length)]),before=sig();mergeIn(JSON.parse(txt));changed=before!==sig()}}
     const body=JSON.stringify({description:GDESC,files:{[GFILE]:{content:JSON.stringify(snapshot())}}});
     if(BK.gist)await gh('/gists/'+BK.gist,{method:'PATCH',body});else{const g=await gh('/gists',{method:'POST',body:JSON.stringify({...JSON.parse(body),public:false})});BK.gist=g.id}
     BK.cloud=Date.now();BK.err=null;bkSave();
@@ -3435,7 +3447,7 @@ function idbOpen(){return new Promise((res,rej)=>{if(!window.indexedDB)return re
   q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains('courses'))d.createObjectStore('courses',{keyPath:'id'});if(!d.objectStoreNames.contains('cards'))d.createObjectStore('cards',{keyPath:'id'})};
   q.onsuccess=()=>res(IDB.db=q.result);q.onerror=()=>rej(q.error)})}
 function idbTx(store,mode,fn){return new Promise((res,rej)=>{let r;try{const t=IDB.db.transaction(store,mode);r=fn(t.objectStore(store));t.oncomplete=()=>res(r&&r.result);t.onerror=t.onabort=()=>rej(t.error||new Error('save failed'))}catch(e){rej(e)}})}
-let UCREADY=false;
+let UCREADY=false,UCLATE=false; // UCLATE: the first screen was drawn before the saved courses were in
 async function ucLoad(){
   let ls=null;try{ls=JSON.parse(localStorage.getItem(UCK)||'null')}catch(e){}
   try{await idbOpen();
@@ -3444,7 +3456,7 @@ async function ucLoad(){
     const old=Date.now()-14*864e5;for(const k of (await idbTx('cards','readonly',s=>s.getAll()))||[])if(k.card||k.at>old)CARD[k.id]=k.card;
   }catch(e){IDB.db=null;if(ls)UC=ls}
   for(const id in UC){const c=UC[id];if(c&&c.holes&&!BASE[id]){COURSES[id]=BASE[id]=ucFull(c);mergeCourse(id)}}
-  UCREADY=true}
+  UCREADY=true;if(UCLATE)evShow()}
 async function ucPersist(id){const c=UC[id];
   if(IDB.db){try{await idbTx('courses','readwrite',s=>c?s.put(c):s.delete(id));return true}catch(e){return false}}
   try{localStorage.setItem(UCK,JSON.stringify(UC));return true}catch(e){return false}}
@@ -3896,7 +3908,7 @@ function vFind(){const dr=FD.draft;
   app.querySelectorAll('[data-fdel]').forEach(b=>b.onclick=()=>{const c=UC[b.dataset.fdel];if(confirm(`Delete ${c.name} from your courses?`)){ucDel(c.id);vFind()}});
 }
 
-Promise.race([ucLoad(),new Promise(r=>setTimeout(r,2500))]).catch(()=>{}).then(()=>{render();initDb()});
+Promise.race([ucLoad(),new Promise(r=>setTimeout(r,2500))]).catch(()=>{}).then(()=>{UCLATE=!UCREADY;render();initDb()});
 }
 </script>
 </body></html>
