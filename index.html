@@ -1620,11 +1620,19 @@ const dtTab={t:'play',edit:null,sess:'all',del:null,r:'true'};
 // player names: each phone has one name; results sent by others can be restored here and viewed by name
 const myName=()=>((DT.set&&DT.set.name)||'').trim();
 const plOf=s=>(s&&s.player)||myName()||'Me';
-const plCur=()=>dtTab.pl||plOf(null);
+const plAll=()=>[...DT.sessions,...WT.sessions,...PTD.sessions];
+const plNewest=()=>plOf(plAll().filter(s=>s.player).sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0]);
+// nothing under this phone's own name: show the newest results that are here rather than an empty page
+const plCur=()=>dtTab.pl||(plAll().some(s=>plOf(s)===plOf(null))?plOf(null):plNewest());
+// a backup restored to a fresh phone brings its owner's name, or their sessions stay out of Plan. A file someone shared doesn't.
+function plAdopt(){const a=plAll();if(myName()||DT.set.guest||!a.length||a.some(s=>!s.player))return;DT.set.name=plNewest();dtSave0()}
+// move sessions saved under another name to this phone's own name
+function plMine(from){const me=plOf(null);for(const s of plAll())if(plOf(s)===from)s.player=me;dtTab.pl=null;dtTab.mine=null;dtTab.sess='all';dtSave0();wtSave0();ptSave0();schedSync()}
 const plFilter=a=>a.filter(s=>plOf(s)===plCur());
-function plChips(){const n=[...new Set([...DT.sessions,...WT.sessions,...PTD.sessions].map(plOf))];if(n.length<2)return'';
+function plChips(){const n=[...new Set(plAll().map(plOf))];if(n.length<2)return'';
   return`<div class="chips bins" id="plf">${n.map(x=>`<button data-pl="${esc(x)}" class="${plCur()===x?'on':''}">${esc(x)}</button>`).join('')}</div>`}
-function plBind(re){app.querySelectorAll('#plf [data-pl]').forEach(b=>b.onclick=()=>{dtTab.pl=b.dataset.pl;dtTab.sess='all';re()})}
+function plBind(re){app.querySelectorAll('#plf [data-pl]').forEach(b=>b.onclick=()=>{dtTab.pl=b.dataset.pl;dtTab.mine=null;dtTab.sess='all';re()});
+  const m=app.querySelector('#plmine');if(m)m.onclick=()=>{if(dtTab.mine!==plCur()){dtTab.mine=plCur();re();return}plMine(plCur());re()}}
 async function shareMine(){
   const me=myName()||'Player',own=a=>a.filter(s=>plOf(s)===plOf(null)).map(s=>({...s,player:me}));
   const data={app:'sg-tracker',v:1,from:me,at:new Date().toISOString(),dt:{set:DT.set,sessions:own(DT.sessions)},wt:{sessions:own(WT.sessions)},pt:{sessions:own(PTD.sessions)}};
@@ -1797,7 +1805,7 @@ function dtStore(){if(!DS||!DS.shots.length)return;
   if(DS.mode==='wt'){const rec={id:DS.id,date:DS.date,player:myName()||undefined,mode:DS.queue?'combine':'random',n:DS.n,shots:DS.shots};const i=WT.sessions.findIndex(s=>s.id===DS.id);if(i>=0)WT.sessions[i]=rec;else WT.sessions.unshift(rec);wtSave();return}
   const rec={id:DS.id,date:DS.date,player:DS.player||myName()||undefined,set:DS.set,shots:DS.shots};const i=DT.sessions.findIndex(s=>s.id===DS.id);if(i>=0)DT.sessions[i]=rec;else DT.sessions.unshift(rec);dtSave()}
 function dtResults(){
-  const ss=plFilter(DT.sessions),own=plCur()===plOf(null),tabsH=`<div class="dtwho"><b>${esc(plCur())}</b>${own?'<button id="dtShare" class="ghost">Send my results</button>':'<small>Restored from a shared file</small>'}</div>${plChips()}<div class="tabs" id="dtrt">${[['true','True SG'],['wedge','Wedges'],['app','Approach'],['tee','Driver'],['putt','Putting']].map(([k,l])=>`<button data-rt="${k}" class="${dtTab.r===k?'on':''}">${l}</button>`).join('')}</div>`;
+  const ss=plFilter(DT.sessions),own=plCur()===plOf(null),tabsH=`<div class="dtwho"><b>${esc(plCur())}</b>${own?'<button id="dtShare" class="ghost">Send my results</button>':`<button id="plmine" class="ghost">${dtTab.mine===plCur()?`Tap again to add to ${esc(plOf(null))}`:'These are mine'}</button>`}</div>${plChips()}<div class="tabs" id="dtrt">${[['true','True SG'],['wedge','Wedges'],['app','Approach'],['tee','Driver'],['putt','Putting']].map(([k,l])=>`<button data-rt="${k}" class="${dtTab.r===k?'on':''}">${l}</button>`).join('')}</div>`;
   if(dtTab.r==='putt')return tabsH+puttTab();
   if(!ss.length)return tabsH+'<p class="note">No sessions yet. Play a round of dispersion testing and your results will collect here.</p>';
   const use=dtTab.sess==='all'?ss:ss.filter(s=>s.id===dtTab.sess);const sh=use.flatMap(s=>s.shots),RT=dtTab.r;
@@ -3075,6 +3083,7 @@ function mergeIn(sn){
   if(sn.ce&&typeof sn.ce==='object')for(const cid in sn.ce){const a=sn.ce[cid],b=ceOf(cid),was=JSON.stringify(b),have=new Set(b.areas.map(x=>x.id));
     (a.areas||[]).forEach(x=>{if(x&&x.id&&!have.has(x.id)&&!(GONE.c||{})[x.id])b.areas.push(x)});if(a.tees){b.tees=b.tees||{};for(const k in a.tees)if(!b.tees[k])b.tees[k]=a.tees[k]}Object.assign(b.hide,a.hide||{});for(const k in (a.retype||{}))if(!b.retype[k])b.retype[k]=a.retype[k];if(JSON.stringify(b)!==was)ceApply(cid)}
   try{localStorage.setItem(CEK,JSON.stringify(CE))}catch(e){saveFail()}
+  if(sn.from&&!myName()&&nD)DT.set.guest=1;plAdopt();
   lsSave0();dtSave0();wtSave0();ptSave0();return{nR,nD}}
 function bkExport(){
   const blob=new Blob([JSON.stringify(snapshot())],{type:'application/json'}),a=document.createElement('a');
@@ -3130,6 +3139,7 @@ function vBackup(){
   if($('#bkoff'))$('#bkoff').onclick=()=>{BK.tok=null;BK.gist=null;bkSave();vBackup()};
 }
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+plAdopt();
 setTimeout(()=>cloudSync(),1500);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&BK.tok){clearTimeout(syncT);cloudSync()}});
 
