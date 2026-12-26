@@ -1849,27 +1849,27 @@ function dtViews(RT,sh,oc){
 // Each part of your bag is a ratio to the field's spread; the curves below are fitted to 32 simulated rounds.
 // Field spreads count every shot, big misses included, because your measured spread does too.
 const TSG={field:{appL:.0472,appD:.0412,wL:3.78,wD:4.76,dL:.0530,dD:.0260,dCarry:290,w3L:.0530},
-  n0:10,course:1.15,teeShots:14,appShots:18,
+  n0:10,course:1.3,teeShots:14,appShots:18,
   ott:{TL:[-3.543,2.262],TD:[-0.137,-0.026],dd:0.045,W3:[-0.391,0.314]},
   app:{L:[-5.472,0.919],D:[-2.713,0.138],W:[-0.842,0.398]}};
 function trueSGCalc(sh,onCourse){
   const F=TSG.field,q=(c,x)=>c[0]*x+c[1]*x*x,cl=(r,a,b)=>Math.max(a,Math.min(b,r)),shr=(r,n)=>1+(r-1)*n/(n+TSG.n0),m=onCourse?TSG.course:1,parts=[];
   const add=(k,label,you,field,n,r,lo,hi,fn,grp)=>{if(n<3||r==null||!isFinite(r)){parts.push({k,label,you:null,field,n,sg:0,grp});return}
-    const rs=cl(shr(r,n)*m,lo,hi);parts.push({k,label,you,field,n,r,rs,sg:fn(rs-1),grp})};
+    const rs=cl(shr(r*m,n),lo,hi);parts.push({k,label,you,field,n,r,rs,sg:fn(rs-1),grp})};
   const ap=sh.filter(s=>s.type==='app'&&s.target),wg=sh.filter(s=>s.type==='wedge'),dr=sh.filter(s=>s.type==='tee'&&s.club==='D'&&s.dist),w3=sh.filter(s=>s.type==='tee'&&s.club==='3'&&s.dist);
   // driver
   if(dr.length){const c=avg(dr.map(s=>s.dist)),lat=sdv(dr.map(s=>s.right))/c,dd=sdv(dr.map(s=>s.dist))/c;
-    add('TL','Driver left/right',lat==null?null:(lat*100).toFixed(1)+'%',(F.dL*100).toFixed(1)+'%',dr.length,lat/F.dL,.6,1.6,x=>q(TSG.ott.TL,x),'ott');
-    add('TD','Driver carry control',dd==null?null:(dd*100).toFixed(1)+'%',(F.dD*100).toFixed(1)+'%',dr.length,dd/F.dD,.6,1.6,x=>q(TSG.ott.TD,x),'ott');
+    add('TL','Driver left/right',lat==null?null:(lat*m*100).toFixed(1)+'%',(F.dL*100).toFixed(1)+'%',dr.length,lat/F.dL,.6,1.6,x=>q(TSG.ott.TL,x),'ott');
+    add('TD','Driver carry control',dd==null?null:(dd*m*100).toFixed(1)+'%',(F.dD*100).toFixed(1)+'%',dr.length,dd/F.dD,.6,1.6,x=>q(TSG.ott.TD,x),'ott');
     const dl=(c-F.dCarry)*dr.length/(dr.length+TSG.n0);parts.push({k:'dd',label:'Driver carry',you:Math.round(c)+' yds',field:F.dCarry+' yds',n:dr.length,sg:dr.length>=3?TSG.ott.dd*Math.max(-40,Math.min(40,dl)):0,grp:'ott'})}
   else{parts.push({k:'TL',label:'Driver left/right',you:null,field:(F.dL*100).toFixed(1)+'%',n:0,sg:0,grp:'ott'},{k:'dd',label:'Driver carry',you:null,field:'290 yds',n:0,sg:0,grp:'ott'})}
-  {const c=w3.length?avg(w3.map(s=>s.dist)):1,lat=w3.length>1?sdv(w3.map(s=>s.right))/c:null;add('W3','3-wood left/right',lat==null?null:(lat*100).toFixed(1)+'%',(F.w3L*100).toFixed(1)+'%',w3.length,lat==null?null:lat/F.w3L,.6,2,x=>q(TSG.ott.W3,x),'ott')}
+  {const c=w3.length?avg(w3.map(s=>s.dist)):1,lat=w3.length>1?sdv(w3.map(s=>s.right))/c:null;add('W3','3-wood left/right',lat==null?null:(lat*m*100).toFixed(1)+'%',(F.w3L*100).toFixed(1)+'%',w3.length,lat==null?null:lat/F.w3L,.6,2,x=>q(TSG.ott.W3,x),'ott')}
   // approaches
   {const rL=ap.length>1?sdv(ap.map(s=>s.right/s.target)):null,rD=ap.length>1?sdv(ap.map(s=>s.long/s.target)):null;
-    add('L','Approach left/right',rL==null?null:(rL*100).toFixed(1)+'%',(F.appL*100).toFixed(1)+'%',ap.length,rL==null?null:rL/F.appL,.6,1.6,x=>q(TSG.app.L,x),'app');
-    add('D','Approach long/short',rD==null?null:(rD*100).toFixed(1)+'%',(F.appD*100).toFixed(1)+'%',ap.length,rD==null?null:rD/F.appD,.6,1.6,x=>q(TSG.app.D,x),'app')}
+    add('L','Approach left/right',rL==null?null:(rL*m*100).toFixed(1)+'%',(F.appL*100).toFixed(1)+'%',ap.length,rL==null?null:rL/F.appL,.6,1.6,x=>q(TSG.app.L,x),'app');
+    add('D','Approach long/short',rD==null?null:(rD*m*100).toFixed(1)+'%',(F.appD*100).toFixed(1)+'%',ap.length,rD==null?null:rD/F.appD,.6,1.6,x=>q(TSG.app.D,x),'app')}
   {const lY=wg.length>1?sdv(wg.map(s=>s.right))/3:null,dY=wg.length>1?sdv(wg.map(s=>s.long))/3:null;
-    add('W','Wedges (50–100)',lY==null?null:`${lY.toFixed(1)} · ${dY.toFixed(1)} yds`,`${F.wL} · ${F.wD} yds`,wg.length,lY==null?null:Math.sqrt(lY/F.wL*dY/F.wD),.6,1.6,x=>q(TSG.app.W,x),'app')}
+    add('W','Wedges (50–100)',lY==null?null:`${(lY*m).toFixed(1)} · ${(dY*m).toFixed(1)} yds`,`${F.wL} · ${F.wD} yds`,wg.length,lY==null?null:Math.sqrt(lY/F.wL*dY/F.wD),.6,1.6,x=>q(TSG.app.W,x),'app')}
   const ott=parts.filter(p=>p.grp==='ott').reduce((a,p)=>a+p.sg,0),appS=parts.filter(p=>p.grp==='app').reduce((a,p)=>a+p.sg,0);
   return{parts,ott,app:appS,tot:ott+appS}}
 function tsgTiles(r){const T=TSG,f3=x=>(x>=0?'+':'−')+Math.abs(x).toFixed(3),pr=(v,n)=>`<b class="${cls(v)}">${f2(v)}</b><small>${f3(v/n)} per shot</small>`;
@@ -1877,10 +1877,10 @@ function tsgTiles(r){const T=TSG,f3=x=>(x>=0?'+':'−')+Math.abs(x).toFixed(3),p
 function trueSG(sh){
   const oc=!!dtTab.oncourse,r=trueSGCalc(sh,oc),T=TSG;
   let o=`<h3>True Strokes Gained</h3><p class="note">Your testing spread played through the simulator against <b>THE PLAYERS final-round field</b> (TPC Sawgrass, 2017: Sunday pins, 22 km/h wind, firm, thick rough). Short game and putting count as even with the field.</p>
-    <div class="seg" id="tsgc"><button data-tc="0" class="${oc?'':'on'}">Range spread</button><button data-tc="1" class="${oc?'on':''}">On-course (+15%)</button></div>
+    <div class="seg" id="tsgc"><button data-tc="0" class="${oc?'':'on'}">Range spread</button><button data-tc="1" class="${oc?'on':''}">On-course (+30%)</button></div>
     ${tsgTiles(r)}
     <div class="scroll"><table><thead><tr><th>Part of the bag</th><th>You</th><th>Field</th><th>Shots</th><th>SG / round</th></tr></thead><tbody>${r.parts.map(p=>`<tr><td>${p.label}</td><td>${p.you==null?'<small>not enough</small>':p.you}</td><td>${p.field}</td><td>${p.n}</td><td class="${cls(p.sg)}">${p.n<3?'–':f2(p.sg)}</td></tr>`).join('')}</tbody></table></div>
-    <p class="note">Per shot: ${T.teeShots} tee shots and about ${T.appShots} approaches a round. Spreads are one standard deviation of carry, from perfect range conditions, with everyone's big misses counted. Small samples are pulled toward the field (half-way at ${T.n0} shots), so the number grows as you test more. On-course widens every spread by 15% for lies, pressure and course conditions.</p>`;
+    <p class="note">Per shot: ${T.teeShots} tee shots and about ${T.appShots} approaches a round. Spreads are one standard deviation of carry, from perfect range conditions, with everyone's big misses counted. Small samples are pulled toward the field (half-way at ${T.n0} shots), so the number grows as you test more. On-course widens every spread by 30% for lies, pressure and course conditions.</p>`;
   return o}
 function dtBindResults(){
   app.querySelectorAll('#ocr [data-or]').forEach(b=>b.onclick=()=>{dtTab.ocr=b.dataset.or;vDT()});
@@ -1928,7 +1928,7 @@ function ocShot0(r,h,i){
     return{type:w?'wedge':'app',target:w?Math.round(D):D,long:w?l*3:l,right:w?R*3:R}})}
 // Tee shots are logged by hand, so their distances carry more than your own distance control: a ball or tee marked in the wrong spot,
 // slope, firmness and wind that differ from what was set, and lay-ups with the driver. The range test measures distance control on its own,
-// so the long/short spread of each club is held to that +15%. Without 5 range shots for a club, use the other tee clubs, then the tour player.
+// so the long/short spread of each club is held to that +30%. Without 5 range shots for a club, use the other tee clubs, then the tour player.
 function teeLon(c){const f=dtFit(),t=f.tee[c],o=Object.values(f.tee),n=o.reduce((a,x)=>a+x.n,0),b=TOURB.find(x=>x.c===c)||(c==='5W'?TOURB[1]:TOURB[0]);
   return{d:t?t.d:b.d,lon:(t?t.lon:n?o.reduce((a,x)=>a+x.lon*x.n,0)/n:b.lon)*ON_COURSE,mine:!!(t||n)}}
 const median=a=>{const b=a.slice().sort((x,y)=>x-y),m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2};
@@ -1956,7 +1956,7 @@ function ocResults(){
     <div class="tabs" id="ocv">${[['true','True SG'],['wedge','Wedges'],['app','Approach'],['tee','Driver']].map(([k,l])=>`<button data-ov="${k}" class="${V===k?'on':''}">${l}</button>`).join('')}</div>`;
   const sk=Object.entries(skip).map(([k,n])=>`${n} ${OCSKIP[k]}`).join(', ');
   const foot=`<p class="note">Built from ${sh.length} full shot${sh.length===1?'':'s'} you logged, measured from the target you set. Put the target where you want the ball to finish, or use Auto lock, or the miss is measured from the wrong place.${sk?` Left out: ${sk}.`:''}</p>`,held=V==='tee'?Object.keys(cap).length:V==='true'&&cap.D,
-    capn=held?`<p class="note">Tee shot long/short spread is held to ${Object.values(cap)[0].mine?'your range test':'the tour player\'s spread'} +15%${cap.D?`: ±${cap.D.to.toFixed(0)} yds for driver, where your logged distances varied by ±${cap.D.raw.toFixed(0)}`:''}. Logged distances also pick up slope, conditions and entry mistakes. Left/right is as logged.</p>`:'';
+    capn=held?`<p class="note">Tee shot long/short spread is held to ${Object.values(cap)[0].mine?'your range test':'the tour player\'s spread'} +30%${cap.D?`: ±${cap.D.to.toFixed(0)} yds for driver, where your logged distances varied by ±${cap.D.raw.toFixed(0)}`:''}. Logged distances also pick up slope, conditions and entry mistakes. Left/right is as logged.</p>`:'';
   if(!sh.length)return o+'<p class="note">No full shots logged yet. Play a round and every tee shot, approach and wedge from 50 yards or more collects here by itself.</p>'+(sk?foot:'');
   if(V!=='true')return o+dtViews(V,sh,true)+capn+foot;
   const c=trueSGCalc(sh),rs=DT.sessions.filter(s=>plOf(s)===plOf(null)).flatMap(s=>s.shots),g=trueSGCalc(rs),wd=ocWider(c,g,!!cap.D);
@@ -2617,8 +2617,8 @@ function dtFit(oc){
   TEEBAG.forEach(c=>{const a=sh.filter(s=>s.type==='tee'&&s.club===c&&s.dist);push(a.map(s=>s.right),a.map(s=>s.dist))});
   if(zx.length>=8){const r=corr(zx,zy);out.tilt={r,n:zx.length,rho:shrinkRho(r,zx.length)};if(out.app)out.app.rho=out.tilt.rho}
   return out}
-// ON_COURSE holds logged tee shot distances to the range test (see teeNorm); PLAN_K is how much Plan widens the range test
-const ON_COURSE=1.15,PLAN_K=1.3;
+// how much wider the course is than the range test: Plan, Dispersion testing (TSG.course) and the limit on logged tee distances (teeNorm)
+const ON_COURSE=TSG.course;
 // Which spread Plan uses: 'est' = range test +30%, 'round' = shots logged in your rounds, 'tour' = the average tour player (PL.src 'demo').
 // Logged shots already have wind, lie and roll taken out (see ocShot), so they need no 30%. The hole being played is left out until
 // you move on, and the fit is kept until the rounds change, so drags and redraws cost nothing.
@@ -2634,12 +2634,12 @@ function ocFit(){const k=ocKey();if(OCF&&OCF.k===k)return OCF.f;const c=S.view==
 function spInfo(h,r){const f=ocFit(),t=dtFit(),st=h.shots[r.ti];if(r.tee)return{t:!!t.tee[HP.club],n:f.n.tee[HP.club]||0,min:SPMIN.tee,cap:f.cap[HP.club],what:teeName(HP.club).toLowerCase()+' tee shot'};
   const w=dist(st,h.pin)<=105;return{t:!!(w&&t.wedge||t.app),n:f.n[w?'wedge':'app'],min:SPMIN[w?'wedge':'app'],what:w?'wedge shot':'approach'}}
 function spText(i){const p=i.n===1?i.what:i.what==='approach'?'approaches':i.what+'s';
-  return i.n>=i.min?`Spread from ${i.n} ${p} you logged, accurate to about ±${Math.round(100/Math.sqrt(2*(i.n-1)))}%.${i.cap?` Long/short is held to ${i.cap.mine?'your range test':'the tour player\'s spread'} +15%, because logged tee distances include entry mistakes, slope and conditions.`:''}`:`${i.n?`Only ${i.n}`:'No'} ${p} logged yet. Plan needs ${i.min}, so it's using ${i.t?'your range test +30%':'the tour player\'s spread'} for now.`}
+  return i.n>=i.min?`Spread from ${i.n} ${p} you logged, accurate to about ±${Math.round(100/Math.sqrt(2*(i.n-1)))}%.${i.cap?` Long/short is held to ${i.cap.mine?'your range test':'the tour player\'s spread'} +30%, because logged tee distances include entry mistakes, slope and conditions.`:''}`:`${i.n?`Only ${i.n}`:'No'} ${p} logged yet. Plan needs ${i.min}, so it's using ${i.t?'your range test +30%':'the tour player\'s spread'} for now.`}
 function bag(){
   const b=DEMO_BAG.map(([c,d,lat,lon])=>({c,d,lat,lon,bl:0,bd:0,rho:DEMO_RHO}));
   if(PL.src!=='mine')return b;
   // your range test is tighter than the course (lies, pressure, conditions): +30%
-  const f=dtFit(),g=spm()==='round'?ocFit():null,K=PLAN_K,tl=(g&&g.tilt)||f.tilt,rho=tl?tl.rho:DEMO_RHO;
+  const f=dtFit(),g=spm()==='round'?ocFit():null,K=ON_COURSE,tl=(g&&g.tilt)||f.tilt,rho=tl?tl.rho:DEMO_RHO;
   const from=(x,f,k)=>{const t=f.tee[x.c];if(t)return{c:x.c,d:Math.round(t.d),lat:t.lat*k,lon:t.lon*k,bl:t.bl,bd:0,rho,mine:true};
     if(f.app&&!['D','3','H','5W'].includes(x.c))return{...x,lat:f.app.lat*k,lon:f.app.lon*k,bl:f.app.bl,bd:f.app.bd,rho,mine:true}};
   const o=b.map(x=>(g&&from(x,g,1))||from(x,f,K)||x),w=(g&&g.wedge)||f.wedge,k=g&&g.wedge?1:K;
