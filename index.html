@@ -2,8 +2,8 @@
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SG tracker"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
-<title>Strokes gained tracker</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="TrueGolf"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
+<title>TrueGolf</title>
 <meta name="claude:search" content="A mobile web app for logging golf rounds shot by shot and scoring every shot in strokes gained against an approximate PGA Tour baseline. You drag ball markers onto a schematic hole, move the pin, and see the live distance to the hole while dragging. Results break down into off the tee, approach, around the green and putting, like golf stat apps such as Upgame or Golfmetrics.">
 <style>
 /* no double-tap zoom on taps; maps and sliders keep their own touch handling */
@@ -41,7 +41,7 @@ h1,h2,h3{letter-spacing:-.025em;font-weight:700}
 #sync{display:block;font-size:13px;color:var(--mute);padding:6px 16px 0;max-width:820px;margin:0 auto}
 </style>
 <header class="top"><div class="wrap">
-<a href="#" class="brand" id="home"><svg width="22" height="26" viewBox="0 0 22 26" aria-hidden="true"><path d="M3 1v24" stroke="currentColor" stroke-width="2.4"/><path d="M4 2l15 5-15 5z" fill="#e4002b"/></svg>SG tracker</a>
+<a href="#" class="brand" id="home"><svg width="22" height="26" viewBox="0 0 22 26" aria-hidden="true"><path d="M3 1v24" stroke="currentColor" stroke-width="2.4"/><path d="M4 2l15 5-15 5z" fill="#e4002b"/></svg>TrueGolf</a>
 <button data-go="rounds">Rounds</button><button data-go="stats">Stats</button><button id="thm" class="thm" aria-label="Change appearance"></button>
 </div></header>
 <span id="sync"></span>
@@ -3042,7 +3042,7 @@ function gone(kind,id){GONE[kind][id]=Date.now();try{localStorage.setItem(GONEK,
 function snapshot(){let theme=null;try{theme=localStorage.getItem('sgtracker.theme')}catch(e){}
   return{app:'sg-tracker',v:1,at:new Date().toISOString(),rounds,dt:DT,wt:WT,pt:PTD,ce:CE,uc:UC,gone:GONE,prefs:{theme}}}
 function mergeIn(sn){
-  if(!sn||sn.app!=='sg-tracker')throw new Error('That file is not an SG tracker backup.');
+  if(!sn||sn.app!=='sg-tracker')throw new Error('That file is not a TrueGolf backup.');
   const g=sn.gone||{r:{},d:{}};let nR=0,nD=0;
   for(const k of ['r','d','w','p','u'])for(const[id,t] of Object.entries(g[k]||{}))if(!GONE[k][id]||GONE[k][id]<t)GONE[k][id]=t;
   const map=new Map(rounds.map(r=>[r.id,r]));
@@ -3065,9 +3065,10 @@ function mergeIn(sn){
   lsSave0();dtSave0();wtSave0();ptSave0();return{nR,nD}}
 function bkExport(){
   const blob=new Blob([JSON.stringify(snapshot())],{type:'application/json'}),a=document.createElement('a');
-  a.href=URL.createObjectURL(blob);a.download=`SG tracker backup ${new Date().toISOString().slice(0,10)}.json`;document.body.appendChild(a);a.click();
+  a.href=URL.createObjectURL(blob);a.download=`TrueGolf backup ${new Date().toISOString().slice(0,10)}.json`;document.body.appendChild(a);a.click();
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);BK.file=Date.now();bkSave()}
 /* GitHub gist sync: the user's own token, stored only on this device */
+/* Saved-data names keep the app's old name on purpose: changing them would lose existing backups */
 const GH='https://api.github.com',GFILE='sg-tracker-backup.json',GDESC='SG tracker backup (private)';
 async function gh(path,opt={}){const r=await fetch(GH+path,{...opt,headers:{'Authorization':'Bearer '+BK.tok,'Accept':'application/vnd.github+json',...(opt.body?{'Content-Type':'application/json'}:{})}});
   if(r.status===401)throw new Error('GitHub rejected the token. Check it has the gist permission and hasn\'t expired.');
@@ -3096,11 +3097,11 @@ function vBackup(){
   const n=rounds.length,ns=DT.sessions.length+WT.sessions.length+PTD.sessions.length,std=!!(window.navigator.standalone||matchMedia('(display-mode: standalone)').matches);
   app.innerHTML=`<div class="wrap"><h2>Backup &amp; sync</h2>
   <p class="note">This device has ${n} round${n===1?'':'s'} and ${ns} testing session${ns===1?'':'s'}. They're stored in this browser only, unless you back them up.</p>
-  ${std?'':`<div class="card"><b>Add SG tracker to your Home Screen</b><p class="note">Safari can delete a website's saved data after about 7 days without a visit. Apps on the Home Screen are exempt. In Safari tap Share, then Add to Home Screen, and open it from there. The Home Screen app has its own storage, so turn on cloud sync (or download a backup) here first, then sync or restore inside the app.</p></div>`}
+  ${std?'':`<div class="card"><b>Add TrueGolf to your Home Screen</b><p class="note">Safari can delete a website's saved data after about 7 days without a visit. Apps on the Home Screen are exempt. In Safari tap Share, then Add to Home Screen, and open it from there. The Home Screen app has its own storage, so turn on cloud sync (or download a backup) here first, then sync or restore inside the app.</p></div>`}
   <h3>Cloud sync (recommended)</h3>
   <p class="note">Saves everything to a secret gist on your GitHub account and keeps every device that uses the same token in sync, automatically after each change.</p>
   ${BK.tok?`<p id="bkst" class="note">${bkLine()}</p><div class="row"><button class="pri" id="bksync">Sync now</button><button id="bkoff" class="ghost">Turn off on this device</button></div>`
-  :`<ol class="note steps"><li>On github.com go to Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token (classic).</li><li>Name it "SG tracker", set no expiration (or a long one), and tick only <b>gist</b>.</li><li>Generate, copy the token, and paste it here. Do the same on any other device to share your data.</li></ol>
+  :`<ol class="note steps"><li>On github.com go to Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token (classic).</li><li>Name it "TrueGolf", set no expiration (or a long one), and tick only <b>gist</b>.</li><li>Generate, copy the token, and paste it here. Do the same on any other device to share your data.</li></ol>
    <label class="pl" for="bktok">GitHub token</label><input id="bktok" type="password" autocomplete="off" placeholder="ghp_…" style="width:100%">
    <div class="row"><button class="pri" id="bkon">Turn on cloud sync</button></div><p id="bkst" class="note"></p>`}
   <h3>Backup file</h3>
