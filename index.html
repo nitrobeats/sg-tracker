@@ -221,6 +221,21 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .bagc{padding:4px 0 8px}.bagc button{min-width:48px}.bagc button.on{background:var(--deep);color:#fff;border-color:var(--deep)}
 .dtsr{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.dtsr span{margin-right:auto}
 .play.dtp{background:var(--bg);color:var(--ink)}
+.vts{flex:1;min-height:0;position:relative;overflow:hidden;background:#1c1c1e;touch-action:none;cursor:crosshair;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.vts img{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;pointer-events:none}.vts>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.vts text{font:600 12px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;fill:#fff;stroke:#000a;stroke-width:3px;paint-order:stroke;stroke-linejoin:round}.vts .vtb{font-size:15px;font-weight:700}
+.vtk{stroke:#fff;stroke-opacity:.38}.vtt{stroke:#ff3b30;stroke-width:2}
+.vth{position:absolute;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top));z-index:3;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;pointer-events:none}.vth>*{pointer-events:auto;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 8px #0003;border-radius:14px}
+.vth>div{padding:8px 14px;display:grid;line-height:1.2;pointer-events:none}.vth b{font-size:20px;white-space:nowrap}.vth small{color:var(--mute);font-size:13px}.vth button{flex:none}
+.vtl{position:absolute;width:116px;height:116px;border-radius:50%;border:3px solid #fff;box-shadow:0 4px 16px #0006;z-index:4;pointer-events:none;background-repeat:no-repeat;background-color:#1c1c1e;transform:translate(-50%,-50%)}
+.vtl::before,.vtl::after{content:"";position:absolute;background:#ff3b30}.vtl::before{left:50%;top:0;bottom:0;width:1px}.vtl::after{top:50%;left:0;right:0;height:1px}
+.vtw{flex:1;min-height:0;display:flex}.vtw .vts{min-width:0}.vtw .dsv{position:static;width:72px;padding:12px 0;box-sizing:border-box}
+.vtn{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:4px;padding:3px;border-radius:26px;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 8px #0003;cursor:default}.vtn button{width:46px;min-height:46px;padding:0;border-radius:50%;font-size:22px;font-weight:400}.vtn b{min-width:76px;text-align:center;font-size:17px}
+.vtp{padding:12px 14px;display:grid;gap:10px;background:var(--bg);border-top:.5px solid var(--line);max-height:52%;overflow-y:auto}.vtp .note{margin:0;font-size:14px}
+.vtr{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.vtr>span{margin-right:auto;font-weight:600}.vtr input[type=number]{width:92px;background:var(--card);font-weight:700;text-align:center}.vtr input.need{box-shadow:0 0 0 2px var(--acc)}
+.vte{flex:1;display:grid;place-content:center;justify-items:stretch;gap:12px;padding:24px;text-align:center}.vte h2{margin:0}.vte .note{margin:0 auto 8px;max-width:320px}
+.vtf{position:relative;display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:14px;padding:0 18px;font-weight:600;background:var(--card);cursor:pointer}.vtf.pri{background:var(--deep)}.vtf input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.vtf:focus-within{outline:3px solid color-mix(in srgb,var(--deep) 55%,transparent);outline-offset:2px}.vtf.sm{min-height:44px;padding:0 14px}
+.vtmd{display:flex;margin:14px 0 8px}.vtmd button{flex:1;min-height:42px}
 .dtmain{flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column}
 .dthd{position:absolute;left:0;right:0;text-align:center;transition:top .45s ease,transform .45s ease;line-height:1}
 .dthd.intro{top:50%;transform:translateY(-55%)}
@@ -1661,21 +1676,22 @@ const sdv=a=>{if(a.length<2)return null;const m=avg(a);return Math.sqrt(a.reduce
 function vDT(){
   const st=DT.set;
   const editor=(k,v)=>`<form class="dte" data-f="${k}"><input type="number" inputmode="numeric" min="20" max="350" value="${v}" aria-label="Yards"><span>yds</span><button class="pri">Save</button></form>`;
-  let body='';
+  let body='';const vis=st.vis===true;
   if(dtTab.t==='play'){
     body=`<label class="pl" for="dtName">Your name</label><input id="dtName" class="dtname" autocomplete="name" placeholder="First and last name" value="${esc(st.name||'')}">
     <p class="note" id="dtNameMsg" hidden>Add your name first, so your results are labelled when you send them.</p>
-    <button class="pri dtgo" id="dtStart">Start game</button>
+    <div class="seg vtmd" id="dtMd"><button data-md="grid" class="${vis?'':'on'}">Grid</button><button data-md="vis" class="${vis?'on':''}">Visual target</button></div>
+    <button class="pri dtgo" id="dtStart">${vis?'Start visual target':'Start game'}</button>
     <div class="dtset">
-      <button class="dtr" data-e="min"><span>Shortest full-swing club<small>Carry with a full swing of your shortest wedge</small></span><b>${st.min} yds</b></button>
+      ${vis?'':`<button class="dtr" data-e="min"><span>Shortest full-swing club<small>Carry with a full swing of your shortest wedge</small></span><b>${st.min} yds</b></button>
       ${dtTab.edit==='min'?editor('min',st.min):''}
       <button class="dtr" data-e="max"><span>Longest club off the ground<small>Carry with your longest club from the fairway</small></span><b>${st.max} yds</b></button>
-      ${dtTab.edit==='max'?editor('max',st.max):''}
-      <button class="dtr" data-e="bag"><span>Tee shot bag<small>Clubs the game asks for on tee shots</small></span><b>${st.bag.map(esc).join(' · ')||'None'}</b></button>
-      <button class="dtr" id="dtWg"><span>Wedge shots, 50–100 yds<small>Yards long/short, feet left/right, and strokes gained</small></span><b>${st.wedge===false?'Off':'On'}</b></button>
+      ${dtTab.edit==='max'?editor('max',st.max):''}`}
+      <button class="dtr" data-e="bag"><span>Tee shot bag<small>${vis?'Clubs you can pick for tee shots':'Clubs the game asks for on tee shots'}</small></span><b>${st.bag.map(esc).join(' · ')||'None'}</b></button>
+      ${vis?'':`<button class="dtr" id="dtWg"><span>Wedge shots, 50–100 yds<small>Yards long/short, feet left/right, and strokes gained</small></span><b>${st.wedge===false?'Off':'On'}</b></button>`}
       ${dtTab.edit==='bag'?`<div class="chips bagc">${TEEBAG.map(c=>`<button data-c="${c}" class="${st.bag.includes(c)?'on':''}" aria-label="${teeName(c)}">${c}</button>`).join('')}</div>`:''}
     </div>
-    <p class="note">Each game is one round of full swings, 32 shots in random order: 14 tee shots (8 driver, 4 three wood, 2 hybrid or long iron from your tee bag) and 18 approaches${st.wedge===false?' (wedges from 50 to 100 are off, so 14)':''}: 4 from 50–100 yds, 3 from 100–125, 3 from 125–150, 3 from 150–175, 2 from 175–200, 2 from 200–225 and 1 from 225+ (capped at your longest club). Everything you hit here feeds the strokes gained projections in Plan.</p>`;
+    ${vis?'<p class="note">Take a photo of the range, pick your target and its distance, then drag the ball to where each shot landed. Left and right come from the angle in the photo, and you set the carry with the slider. Hit as many as you like: every shot is saved with your other testing and feeds Plan.</p>':`<p class="note">Each game is one round of full swings, 32 shots in random order: 14 tee shots (8 driver, 4 three wood, 2 hybrid or long iron from your tee bag) and 18 approaches${st.wedge===false?' (wedges from 50 to 100 are off, so 14)':''}: 4 from 50–100 yds, 3 from 100–125, 3 from 125–150, 3 from 150–175, 2 from 175–200, 2 from 200–225 and 1 from 225+ (capped at your longest club). Everything you hit here feeds the strokes gained projections in Plan.</p>`}`;
   } else body=dtTab.t==='oc'?ocResults():dtResults();
   app.innerHTML=`<div class="wrap"><h2>Dispersion testing</h2><div class="tabs">${[['play','Play'],['res','Dispersion testing results'],['oc','On course']].map(([k,l])=>`<button data-dt="${k}" class="${dtTab.t===k?'on':''}">${l}</button>`).join('')}</div>${body}</div>`;
   app.querySelectorAll('[data-dt]').forEach(b=>b.onclick=()=>{dtTab.t=b.dataset.dt;dtTab.edit=null;vDT()});
@@ -1683,9 +1699,11 @@ function vDT(){
   app.querySelectorAll('.dte').forEach(f=>f.onsubmit=e=>{e.preventDefault();const k=f.dataset.f,v=Math.round(+f.querySelector('input').value);if(!v)return;
     if(k==='min')st.min=Math.max(20,Math.min(v,st.max-20));else st.max=Math.min(350,Math.max(v,st.min+20));dtTab.edit=null;dtSave();vDT()});
   app.querySelectorAll('.bagc [data-c]').forEach(b=>b.onclick=()=>{const c=b.dataset.c,i=st.bag.indexOf(c);if(i>=0)st.bag.splice(i,1);else st.bag.push(c);st.bag.sort((a,b2)=>TEEBAG.indexOf(a)-TEEBAG.indexOf(b2));dtSave();vDT()});
+  app.querySelectorAll('[data-md]').forEach(b=>b.onclick=()=>{st.name=$('#dtName').value.trim();st.vis=b.dataset.md==='vis';dtTab.edit=null;dtSave();vDT()});
   if($('#dtWg'))$('#dtWg').onclick=()=>{st.wedge=st.wedge===false;dtSave();vDT()};
   if($('#dtName'))$('#dtName').onchange=e=>{st.name=e.target.value.trim();dtSave()};
   if($('#dtStart'))$('#dtStart').onclick=()=>{st.name=($('#dtName')?$('#dtName').value:st.name||'').trim();dtSave();if(!st.name){$('#dtNameMsg').hidden=false;$('#dtName').focus();return}
+    if(vis){vtStart(st);return}
     const q=dtRound(st);DS={mode:'dt',id:uid(),date:today(),player:st.name,set:JSON.parse(JSON.stringify(st)),shots:[],teeQ:[],queue:q,n:q.length};dtNext(true);go('dtplay')};
   dtBindResults();
 }
@@ -1733,6 +1751,7 @@ const dtR=c=>Math.max(dtR0(c),Math.ceil(Math.max(Math.abs(c.long||0),Math.abs(c.
 const dtL=c=>Math.max(40,Math.ceil(Math.abs(c.right||0)/10)*10+10);
 function vDTPlay(){
   if(!DS)return go('dt');
+  if(DS.vis)return vVisual();
   const c=DS.cur,n=DS.shots.length+1,intro=DS.phase==='intro',G=c.type!=='tee',U=c.type==='wedge'?'foot':'yard';c.R=G?dtR(c):dtL(c);
   const title=c.type==='tee'?esc(teeName(c.club)):String(c.target),sub=c.type==='tee'?'Tee shot':c.type==='wedge'&&DS.mode!=='wt'?'yds · wedge':'yds';
   let inp='';
@@ -1805,6 +1824,156 @@ function vDTPlay(){
 function dtStore(){if(!DS||!DS.shots.length)return;
   if(DS.mode==='wt'){const rec={id:DS.id,date:DS.date,player:myName()||undefined,mode:DS.queue?'combine':'random',n:DS.n,shots:DS.shots};const i=WT.sessions.findIndex(s=>s.id===DS.id);if(i>=0)WT.sessions[i]=rec;else WT.sessions.unshift(rec);wtSave();return}
   const rec={id:DS.id,date:DS.date,player:DS.player||myName()||undefined,set:DS.set,shots:DS.shots};const i=DT.sessions.findIndex(s=>s.id===DS.id);if(i>=0)DT.sessions[i]=rec;else DT.sessions.unshift(rec);dtSave()}
+/* ---------- visual target: dispersion testing on a photo of the range ----------
+   Sideways distance comes from the angle between the target and where the ball landed, seen from where the photo was taken:
+   yards offline = carry x tan(angle). The photo's scale (focal length) is read from the file, else from the zoom picked, and
+   can be corrected against one known distance. VT is the target in use, VD the one being set up. */
+const VT={db:null,ready:null,cur:null,url:'',v:null,sel:-1,msg:''};let VD=null;
+// the scale correction belongs to this phone's camera, so it isn't synced or shared
+const VKK='sgtracker.vk';let VK=null;try{VK=+localStorage.getItem(VKK)||null}catch(e){}
+function vkSet(k){VK=k;try{if(k)localStorage.setItem(VKK,String(k));else localStorage.removeItem(VKK)}catch(e){}}
+const vtClone=t=>t&&{...t,tgt:{...t.tgt},marks:t.marks.map(m=>({...m}))};
+function vtTx(mode,fn){return new Promise((res,rej)=>{try{const t=VT.db.transaction('photo',mode),r=fn(t.objectStore('photo'));t.oncomplete=()=>res(r&&r.result);t.onerror=t.onabort=()=>rej(t.error||new Error('save failed'))}catch(e){rej(e)}})}
+function vtLoad(){return VT.ready=VT.ready||(async()=>{try{
+    VT.db=await new Promise((res,rej)=>{const q=indexedDB.open('sgtracker-visual',1);q.onupgradeneeded=()=>q.result.createObjectStore('photo',{keyPath:'id'});q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});
+    const x=await vtTx('readonly',s=>s.get('cur'));if(x&&x.buf&&x.tgt)VT.cur={...x,url:URL.createObjectURL(new Blob([x.buf],{type:'image/jpeg'}))}}catch(e){}})()}
+// the photo stays on this device: it isn't part of backups or cloud sync
+function vtSave(){if(!VT.db||!VT.cur)return;const{url,...x}=VT.cur;vtTx('readwrite',s=>s.put({...x,id:'cur'})).catch(()=>{})}
+// 35mm-equivalent focal length from a JPEG's EXIF, or null
+function vtF35(buf){try{const d=new DataView(buf);if(d.getUint16(0)!==0xFFD8)return null;let o=2;
+    while(o+10<d.byteLength){const m=d.getUint16(o),n=d.getUint16(o+2);if((m&0xFF00)!==0xFF00||m===0xFFDA)return null;
+      if(m===0xFFE1&&d.getUint32(o+4)===0x45786966){const t=o+10,le=d.getUint16(t)===0x4949,u2=p=>d.getUint16(p,le),u4=p=>d.getUint32(p,le);
+        const find=(ifd,tag)=>{const c=u2(ifd);for(let i=0;i<c;i++){const e=ifd+2+i*12;if(u2(e)===tag)return e}return 0};
+        const ex=find(t+u4(t+4),0x8769);if(!ex)return null;const f=find(t+u4(ex+8),0xA405);if(!f)return null;const v=u2(f+8);return v>=8&&v<=600?v:null}
+      o+=2+n}}catch(e){}return null}
+async function vtPhoto(file){
+  const buf=await file.arrayBuffer(),f35=vtF35(buf),src=URL.createObjectURL(file),im=new Image();
+  try{im.src=src;await im.decode();const s=Math.min(1,2600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);
+    c.getContext('2d').drawImage(im,0,0,c.width,c.height);const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.86));if(!b)throw new Error('no picture');
+    return{buf:await b.arrayBuffer(),url:URL.createObjectURL(b),w:c.width,h:c.height,f35,zoom:1,tgt:{x:.5,y:.45},marks:[]}}
+  finally{URL.revokeObjectURL(src)}}
+// ---- geometry. Points are fractions of the photo. The target sits near the horizon, which gives the phone's up/down tilt ----
+const VT1X=26; // a typical phone's 1x lens, 35mm equivalent
+const vtFpx=(t,k)=>(t.f35||VT1X*t.zoom)/43.267*Math.hypot(t.w,t.h)*(k||VK||1);
+const vtFwd=(t,y,f)=>{const a=Math.atan(-(t.tgt.y-.5)*t.h/f);return f*Math.cos(a)-(y-.5)*t.h*Math.sin(a)};
+const vtAz=(t,p,f=vtFpx(t))=>Math.atan((p.x-.5)*t.w/vtFwd(t,p.y,f));
+const vtTan=(t,p,k)=>{const f=vtFpx(t,k);return Math.tan(vtAz(t,p,f)-vtAz(t,t.tgt,f))};
+const vtX=(t,y,tan)=>{const f=vtFpx(t);return .5+Math.tan(vtAz(t,t.tgt,f)+Math.atan(tan))*vtFwd(t,y,f)/t.w};
+const vtLR=(v,u='yds')=>{const r=Math.round(v);return r?`${Math.abs(r)} ${u} ${r<0?'L':'R'}`:'On line'};
+// the scale correction that puts mark p at yds offline
+function vtSolve(t,p,yds){const g=k=>Math.abs(vtTan(t,p,k))*t.dist;let lo=.4,hi=2.5;if(!(yds>0)||g(lo)<yds||g(hi)>yds)return null;for(let i=0;i<40;i++){const m=(lo+hi)/2;if(g(m)>yds)lo=m;else hi=m}return(lo+hi)/2}
+const vtType=t=>t.kind==='tee'?'tee':t.dist<100?'wedge':'app';
+function vtShot(){const t=VT.cur;DS.cur={type:vtType(t),target:t.dist,club:t.club,long:0,right:0,p:{...t.tgt}};if(DS.cur.type==='tee')DS.cur.dist=t.dist}
+async function vtStart(st){
+  await vtLoad();DS={mode:'dt',vis:true,id:uid(),date:today(),player:st.name,set:JSON.parse(JSON.stringify(st)),shots:[],hit:false};
+  VD=vtClone(VT.cur);DS.phase='aim';VT.v=null;VT.msg='';go('dtplay')}
+
+function vVisual(){
+  const ph=DS.phase,hit=ph==='hit',t=hit?VT.cur:VD,n=DS.shots.length;
+  const file=(l,cap,c)=>`<label class="vtf ${c}">${l}<input type="file" data-vf accept="image/jpeg,image/png" ${cap?'capture="environment"':''} aria-label="${l}"></label>`;
+  let main='',bar='';
+  if(!t){
+    main=`<div class="vte"><h2>Visual target</h2><p class="note">Stand where you'll hit from. Hold the phone level and fit the whole landing area in the picture.</p>${file('Take a photo',1,'pri')}${file('Choose a photo',0,'')}<p class="note" id="vtMsg" role="alert">${esc(VT.msg)}</p></div>`;
+    bar=`<button id="vtBack">${DS.hit?'Back':'Cancel'}</button>`;
+  }else if(hit){const c=DS.cur;
+    main=`<div class="vtw"><div class="vts" id="vts"><img src="${t.url}" alt="Your photo of the range"><svg id="vtg" aria-hidden="true"></svg>
+      <div class="vth"><div><b>${t.dist} yds</b><small>${t.kind==='tee'?esc(teeName(t.club)):'Target'}</small></div><button id="vtSw">Switch target</button></div>
+      <div class="vtn"><button id="dRm" aria-label="One ${c.type==='wedge'?'foot':'yard'} left">−</button><b id="vtRt"></b><button id="dRp" aria-label="One ${c.type==='wedge'?'foot':'yard'} right">+</button></div></div>
+      <div class="dsv"><button id="dLp" aria-label="One yard longer">+</button><div class="dst" id="dsL" role="slider" aria-label="Carry"><i></i><b id="dsLt"></b></div><button id="dLm" aria-label="One yard shorter">−</button></div></div>`;
+    bar=`<button id="dtLeave">Leave game</button><span class="dtn">Shot ${n+1}</span><button id="dtNx" class="hol">Next shot</button>`;
+  }else{const aim=ph==='aim',bag=DS.set.bag.length?DS.set.bag:TEEBAG,mk=t.marks[VT.sel];
+    main=`<div class="vts" id="vts"><img src="${t.url}" alt="Your photo of the range"><svg id="vtg" aria-hidden="true"></svg><div class="vth"><div><b style="font-size:17px">${aim?'Tap your target':'Tap other targets'}</b><small>${aim?'Drag to fine-tune, pinch to zoom':`Yards offline at ${t.dist} yds`}</small></div>${aim?file('New photo',1,'sm'):''}</div></div>
+    <div class="vtp">${aim?`
+      <div class="vtr"><span class="seg"><button data-k="app" class="${t.kind!=='tee'?'on':''}">Approach</button><button data-k="tee" class="${t.kind==='tee'?'on':''}">Tee shot</button></span><input id="vtD" type="number" inputmode="numeric" placeholder="Yards" value="${t.dist||''}" aria-label="Distance to target in yards"><b>yds</b></div>
+      ${t.kind==='tee'?`<div class="chips bagc" style="padding:0">${bag.map(c=>`<button data-c="${c}" class="${t.club===c?'on':''}" aria-label="${teeName(c)}">${c}</button>`).join('')}</div>`:''}
+      ${t.f35?'':`<div class="vtr"><span>Camera zoom used</span><span class="seg" style="margin:0">${[.5,1,2,3].map(z=>`<button data-z="${z}" class="${t.zoom===z?'on':''}">${z}×</button>`).join('')}</span></div>`}
+      <p class="note" id="vtMsg" role="alert">${esc(VT.msg)}</p>`
+      :mk?`<div class="vtr"><span id="vtMk"></span><button id="vtRm">Remove</button></div>
+      <form class="vtr" id="vtCal"><span style="font-weight:400">Real yards offline</span><input id="vtO" type="number" inputmode="decimal" step="any" min="0" placeholder="Yards" aria-label="Real yards offline"><button>Set scale</button></form><p class="note" id="vtMsg" role="alert">${esc(VT.msg)}</p>`
+      :`<p class="note">Optional. Tap any flag or green to see how far left or right of your target it is.</p>${VT.msg?`<p class="note" id="vtMsg">${esc(VT.msg)}</p>`:''}`}
+      ${!aim&&VK?`<div class="vtr"><span class="note" style="font-weight:400">Scale corrected by ${Math.abs(Math.round((1/VK-1)*100))}%</span><button id="vtK0">Reset</button></div>`:''}</div>`;
+    bar=`<button id="vtBack">${aim?(DS.hit?'Back':'Cancel'):'Back'}</button><span class="dtn"></span><button id="vtGo" class="hol">${aim?'Next':'Start hitting'}</button>`}
+  app.innerHTML=`<div class="play dtp">${main}<div class="bar"><div class="br2">${bar}</div></div>
+    <div class="dtm" id="dtm" hidden><div class="dtmc"><b>Finish session?</b><p>${n} shot${n===1?'':'s'} recorded. The shot on screen isn't saved until you press Next shot.</p><div class="row"><button id="dtNo">No</button><button id="dtYes" class="pri">Yes</button></div></div></div></div>`;
+  app.querySelectorAll('[data-vf]').forEach(i=>i.onchange=async()=>{const f=i.files[0],ds=DS;if(!f)return;const o=VD||VT.cur;
+    try{const p=await vtPhoto(f);if(DS!==ds||DS.phase!=='aim')return;VD={...p,kind:o?o.kind:'app',club:o?o.club:null,dist:o?o.dist:null};VT.msg='';VT.v=null}catch(e){VT.msg="That picture couldn't be opened. Try taking it again."}
+    vVisual()});
+  const back=$('#vtBack');if(back)back.onclick=()=>{VT.msg='';if(ph==='marks')DS.phase='aim';else if(DS.hit){DS.phase='hit';VT.v=null}else{DS=null;VD=null;go('dt');return}vVisual()};
+  if(!t)return;
+  const say=m=>{VT.msg=m;const e=$('#vtMsg');if(e)e.textContent=m};
+  const paint=vtStage(t,ph);
+  if(ph==='aim'){
+    const rd=()=>{const v=Math.round(+$('#vtD').value);t.dist=v>0?v:null};
+    $('#vtD').oninput=()=>{rd();$('#vtD').classList.remove('need');say('');paint()};
+    app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{t.kind=b.dataset.k;const bag=DS.set.bag.length?DS.set.bag:TEEBAG;if(t.kind==='tee'&&!bag.includes(t.club))t.club=bag.includes('D')?'D':bag.at(-1);VT.msg='';vVisual()});
+    app.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{t.club=b.dataset.c;vVisual()});
+    app.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{t.zoom=+b.dataset.z;vVisual()});
+    $('#vtGo').onclick=()=>{rd();const lo=t.kind==='tee'?100:50,hi=t.kind==='tee'?400:300;if(!t.dist||t.dist<lo||t.dist>hi){say(`Enter a distance from ${lo} to ${hi} yards.`);$('#vtD').classList.add('need');$('#vtD').focus();return}
+      VT.sel=-1;VT.msg='';DS.phase='marks';vVisual()}}
+  else if(ph==='marks'){
+    if($('#vtRm'))$('#vtRm').onclick=()=>{t.marks.splice(VT.sel,1);VT.sel=-1;VT.msg='';vVisual()};
+    if($('#vtCal'))$('#vtCal').onsubmit=e=>{e.preventDefault();const p=t.marks[VT.sel],v=Math.abs(+$('#vtO').value),far=Math.abs(vtTan(t,p))>.04,k=far?vtSolve(t,p,v):null;
+      if(!k){say(!v?'Type the real yards offline first.':far?"That's too far from what the picture shows. Check the target, the distance and the number.":'Use a target further from the line, so the scale is accurate.');return}
+      vkSet(k);VT.msg='Scale set.';vVisual()};
+    if($('#vtK0'))$('#vtK0').onclick=()=>{vkSet(null);VT.msg='';vVisual()};
+    $('#vtGo').onclick=()=>{VT.cur=vtClone(VD);vtSave();DS.hit=true;DS.phase='hit';VT.v=null;VT.msg='';vtShot();vVisual()}}
+  else{const c=DS.cur,W=c.type==='wedge';
+    const lim=()=>Math.max(10,Math.round(c.target*.2),Math.ceil(Math.abs(c.long)/(W?3:1)));
+    const setL=y=>{c.long=Math.max(20-c.target,y)*(W?3:1);paint()},ly=()=>Math.round(c.long/(W?3:1));
+    $('#dLp').onclick=()=>setL(ly()+1);$('#dLm').onclick=()=>setL(ly()-1);
+    const nud=d=>{c.p.x=vtX(t,c.p.y,(c.right+d)/(W?3:1)/(c.target+ly()));c.p.x=Math.max(0,Math.min(1,c.p.x));paint()};
+    $('#dRp').onclick=()=>nud(1);$('#dRm').onclick=()=>nud(-1);
+    const el=$('#dsL');let L=0;const set=e=>{const r=el.getBoundingClientRect();setL(Math.round((1-2*Math.max(0,Math.min(1,(e.clientY-r.top)/r.height)))*L))};
+    el.onpointerdown=e=>{e.preventDefault();L=lim();el.setPointerCapture(e.pointerId);el.classList.add('on');set(e);el.onpointermove=set};
+    el.onpointerup=el.onpointercancel=()=>{el.onpointermove=null;el.classList.remove('on');paint()};
+    c.sl=()=>{const b=$('#dsLt'),y=ly();b.style.top=(50-Math.max(-1,Math.min(1,y/(el.classList.contains('on')?L:lim())))*50)+'%';b.textContent=c.target+y;$('#vtRt').textContent=vtLR(c.right,W?'ft':'yds');};paint();
+    $('#vtSw').onclick=()=>{VD=vtClone(VT.cur);DS.phase='aim';VT.v=null;VT.msg='';vVisual()};
+    $('#dtNx').onclick=()=>{DS.shots.push(c.type==='tee'?{type:'tee',club:c.club,dist:c.dist,right:c.right}:{type:c.type,target:c.target,long:c.long,right:c.right});dtStore();vtShot();VT.v=null;vVisual()};
+    $('#dtLeave').onclick=()=>{$('#dtm').hidden=false};$('#dtNo').onclick=()=>{$('#dtm').hidden=true};
+    $('#dtYes').onclick=()=>{dtStore();const any=DS.shots.length;DS=null;VD=null;if(any){dtTab.t='res';dtTab.sess='all'}go('dt')}}
+}
+// the photo with its overlay: one finger places, two fingers zoom and pan
+function vtStage(t,ph){
+  const el=$('#vts'),im=el.querySelector('img'),g=$('#vtg'),c=DS.cur,hit=ph==='hit';let W=0,H=0,loupe=null;
+  const clamp=()=>{const v=VT.v,mn=Math.min(W/t.w,H/t.h);v.s=Math.max(mn,Math.min(Math.max(6,mn*4),v.s));const ax=(o,p,q)=>p<=q?(q-p)/2:Math.max(q-p,Math.min(0,o));v.x=ax(v.x,t.w*v.s,W);v.y=ax(v.y,t.h*v.s,H)};
+  const fit=()=>{W=el.clientWidth;H=el.clientHeight;if(!W||!H)return;if(!VT.v){let s=Math.max(W/t.w,H/t.h);if(hit)s=Math.max(s,W/2/(vtFpx(t)*Math.tan(15*Math.PI/180)));
+      VT.v={s,x:W/2-t.tgt.x*t.w*s,y:H*.45-t.tgt.y*t.h*s}}clamp()};
+  const sx=p=>[VT.v.x+p.x*t.w*VT.v.s,VT.v.y+p.y*t.h*VT.v.s],inv=(x,y)=>({x:Math.max(0,Math.min(1,(x-VT.v.x)/(t.w*VT.v.s))),y:Math.max(0,Math.min(1,(y-VT.v.y)/(t.h*VT.v.s)))});
+  const draw=()=>{if(!VT.v)return;const v=VT.v;im.style.width=t.w+'px';im.style.height=t.h+'px';im.style.transform=`translate(${v.x}px,${v.y}px) scale(${v.s})`;
+    const [tx,ty]=sx(t.tgt);let o='';
+    const wd=hit&&c.type==='wedge',D=t.dist;
+    if(hit){const D=c.target+(wd?c.long/3:c.long);c.right=Math.round(vtTan(t,c.p)*D*(wd?3:1));if(c.type==='tee')c.dist=D}
+    // guide lines and other targets, in yards (feet for wedges) at the target's distance; the ball uses its own carry
+    if(D&&ph!=='aim'){const u=wd?3:1,at=n=>v.x+vtX(t,t.tgt.y,n/u/D)*t.w*v.s,st=[5,10,20,25,50,100].find(q=>at(q)-tx>=46)||100,yl=hit?H-78:H-12;
+      for(const sg of [-1,1])for(let i=1;i<40&&i*st/u/D<1;i++){const x=at(sg*i*st);if(x<0||x>W)break;o+=`<line x1="${x}" y1="0" x2="${x}" y2="${H}" class="vtk"/><text x="${x}" y="${yl}" text-anchor="middle">${i*st}${i===1?(wd?' ft':' yds'):''}</text>`}}
+    o+=`<line x1="${tx}" y1="0" x2="${tx}" y2="${H}" class="vtt" stroke-opacity="${hit?.7:.9}"/><circle cx="${tx}" cy="${ty}" r="9" fill="none" stroke="#fff" stroke-width="4"/><circle cx="${tx}" cy="${ty}" r="9" fill="none" stroke="#ff3b30" stroke-width="2.500"/>`;
+    const lb=[];if(ph!=='aim')t.marks.forEach((m,i)=>{const [x,y]=sx(m),on=!hit&&i===VT.sel;let ly=y-14;while(lb.some(q=>Math.abs(q[0]-x)<68&&Math.abs(q[1]-ly)<17))ly-=17;lb.push([x,ly]);o+=`<circle cx="${x}" cy="${y}" r="${on?8:5}" fill="#ffd60a" stroke="#fff" stroke-width="2"/><text x="${x}" y="${ly}" text-anchor="middle" class="${on?'vtb':''}">${vtLR(vtTan(t,m)*D*(wd?3:1),wd?'ft':'yds')}</text>`});
+    if(hit){const [x,y]=sx(c.p);o+=`<line x1="${tx}" y1="${y}" x2="${x}" y2="${y}" stroke="#fff" stroke-width="2" stroke-dasharray="4 4"/><circle cx="${x}" cy="${y}" r="11" class="dbl"/>`}
+    g.innerHTML=o;const mk=$('#vtMk');if(mk&&t.marks[VT.sel])mk.textContent=vtLR(vtTan(t,t.marks[VT.sel])*D);
+    if(hit&&c.sl)c.sl()};
+  const lp=(p,x,y)=>{if(!p){if(loupe)loupe.remove();loupe=null;return}if(!loupe){loupe=document.createElement('div');loupe.className='vtl';loupe.style.backgroundImage=`url(${t.url})`;el.appendChild(loupe)}
+    const z=VT.v.s*2.5,ly=y<170?y+110:y-100;loupe.style.left=Math.max(62,Math.min(W-62,x))+'px';loupe.style.top=ly+'px';loupe.style.backgroundSize=`${t.w*z}px ${t.h*z}px`;loupe.style.backgroundPosition=`${55-p.x*t.w*z}px ${55-p.y*t.h*z}px`};
+  const ps=new Map();let act=null,pin=null,raf=0;
+  const xy=e=>{const r=el.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+  const put=()=>{if(!act)return;const p=inv(act.x,act.y);act.o.x=p.x;act.o.y=p.y;lp(p,act.x,act.y);draw()};
+  // holding a drag near the edge slides the photo along
+  const slide=()=>{raf=0;if(!act||!el.isConnected)return;const e=act.moved?(act.x<34?6:act.x>W-34?-6:0):0;if(e){const x0=VT.v.x;VT.v.x+=e;clamp();if(VT.v.x!==x0)put()}raf=requestAnimationFrame(slide)};
+  el.onpointerdown=e=>{if(e.target.closest('button,.dsv,.vtn,label'))return;e.preventDefault();if(!VT.v)return;const ae=document.activeElement;if(ae&&ae.tagName==='INPUT')ae.blur();
+    try{el.setPointerCapture(e.pointerId)}catch(x){}const q=xy(e);ps.set(e.pointerId,q);
+    if(ps.size===2){if(act){if(act.isNew)t.marks.pop();else{act.o.x=act.x0;act.o.y=act.y0}act=null;lp()}const[a,b]=[...ps.values()];pin={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,m:[(a[0]+b[0])/2,(a[1]+b[1])/2],v:{...VT.v}};draw();return}
+    if(ps.size>2||pin)return;
+    let o=hit?c.p:t.tgt,isNew=false;
+    if(ph==='marks'){let bi=-1,bd=26;t.marks.forEach((m,i)=>{const s=sx(m),d=Math.hypot(s[0]-q[0],s[1]-q[1]);if(d<bd){bd=d;bi=i}});
+      if(bi<0){if(t.marks.length>=8)return;t.marks.push(inv(...q));bi=t.marks.length-1;isNew=true}act={i:bi};o=t.marks[bi]}
+    act={...act,o,isNew,x0:o.x,y0:o.y,x:q[0],y:q[1],sx:q[0],sy:q[1],keep:ph==='marks'&&!isNew};if(act.keep){lp(o,q[0],q[1])}else put();if(!raf)raf=requestAnimationFrame(slide)};
+  el.onpointermove=e=>{if(!ps.has(e.pointerId))return;const q=xy(e);ps.set(e.pointerId,q);
+    if(pin&&ps.size>=2){const[a,b]=[...ps.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2],v=VT.v;v.s=pin.v.s*d/pin.d;const s0=v.s;clamp();const r=v.s/pin.v.s;v.x=m[0]-(pin.m[0]-pin.v.x)*r;v.y=m[1]-(pin.m[1]-pin.v.y)*r;clamp();draw();return}
+    if(!act)return;if(Math.hypot(q[0]-act.sx,q[1]-act.sy)>5)act.moved=true;act.x=q[0];act.y=q[1];if(!act.keep||act.moved)put()};
+  el.onpointerup=el.onpointercancel=e=>{if(!ps.delete(e.pointerId))return;if(pin){if(!ps.size)pin=null;return}lp();const a=act;act=null;if(a&&ph==='marks'){VT.sel=a.i;VT.msg='';vVisual()}};
+  el.onwheel=e=>{e.preventDefault();if(!VT.v)return;const[x,y]=xy(e),v=VT.v,s0=v.s;v.s*=Math.exp(-e.deltaY*.002);clamp();const r=v.s/s0;v.x=x-(x-v.x)*r;v.y=y-(y-v.y)*r;clamp();draw()};
+  const ro=new ResizeObserver(()=>{if(!el.isConnected){ro.disconnect();return}if(W&&VT.v&&(el.clientWidth!==W)&&!act)VT.v=null;fit();draw()});ro.observe(el);
+  fit();draw();return draw}
+
 function dtResults(){
   const ss=plFilter(DT.sessions),own=plCur()===plOf(null),tabsH=`<div class="dtwho"><b>${esc(plCur())}</b>${own?'<button id="dtShare" class="ghost">Send my results</button>':`<button id="plmine" class="ghost">${dtTab.mine===plCur()?`Tap again to add to ${esc(plOf(null))}`:'These are mine'}</button>`}</div>${plChips()}<div class="tabs" id="dtrt">${[['true','True SG'],['wedge','Wedges'],['app','Approach'],['tee','Driver'],['putt','Putting']].map(([k,l])=>`<button data-rt="${k}" class="${dtTab.r===k?'on':''}">${l}</button>`).join('')}</div>`;
   if(dtTab.r==='putt')return tabsH+puttTab();
