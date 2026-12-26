@@ -282,6 +282,8 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .dtn{margin:0 auto;color:var(--mute);font-size:14px}
 .dtm{position:absolute;inset:0;background:#0008;display:grid;place-items:center;z-index:20}
 .dtmc{background:var(--bg);color:var(--ink);border-radius:16px;padding:18px;width:min(320px,90%);display:grid;gap:6px}.dtmc b{font-size:20px}.dtmc p{margin:0;color:var(--mute);font-size:14px}.dtmc .row button{flex:1}
+.dtb1{justify-content:space-between}.bar .dtb1 button{min-height:38px;font-size:15px;background:none;color:var(--deep);padding:0 8px}.dtb1 .dtn{margin:0}.bar .br2:not(.dtb1)>.hol{flex:1}
+.dtls{max-height:80%;box-sizing:border-box;grid-template-rows:auto auto minmax(0,1fr) auto}.dtlb{overflow-y:auto;display:grid;gap:6px;margin:6px 0;align-content:start}.dtlb button{display:flex;align-items:center;gap:12px;text-align:left;height:auto;padding:9px 12px;flex:none}.dtlb i{font-style:normal;color:var(--mute);min-width:20px}.dtlb span{display:grid}.dtlb small{color:var(--mute);font-weight:400;font-size:14px}
 
 .hml{position:absolute;left:0;top:0}
 .hm{position:absolute;left:0;top:0;touch-action:none;cursor:grab}
@@ -1727,7 +1729,7 @@ function dtRound(set){
   for(let k=0;k<4;k++)for(let i=1;i<q.length;i++)if(q[i].type==='tee'&&q[i-1].type==='tee'){const j=q.findIndex((x,m)=>x.type!=='tee'&&(m===0||q[m-1].type!=='tee')&&(m+1>=q.length||q[m+1].type!=='tee'));if(j>=0)[q[i],q[j]]=[q[j],q[i]]}
   return q}
 function dtNext(first){
-  if(DS.mode==='dt'&&DS.queue){const x=DS.queue[DS.shots.length];DS.cur=x.type==='tee'?{type:'tee',club:x.club,right:0,dist:null}:{type:x.type,target:x.target,long:0,right:0};DS.phase='intro';return}
+  if(DS.mode==='dt'&&DS.queue){const x=DS.queue[dtLog().length];DS.cur=x.type==='tee'?{type:'tee',club:x.club,right:0,dist:null}:{type:x.type,target:x.target,long:0,right:0};DS.phase='intro';return}
   if(DS.mode==='wt'){const done=DS.shots.length,prev=DS.shots.at(-1);
     const y=DS.queue?DS.queue[done]:pickY(50,125,prev&&prev.target,8,DS.shots.map(x=>x.target));
     DS.cur={type:'wedge',target:y,long:0,right:0};DS.phase='intro';return}
@@ -1749,6 +1751,28 @@ function dtFmt(c){
 const dtR0=c=>c.type==='wedge'?Math.max(24,Math.round(c.target*0.33)):Math.max(12,Math.round(c.target*0.12));
 const dtR=c=>Math.max(dtR0(c),Math.ceil(Math.max(Math.abs(c.long||0),Math.abs(c.right||0))*1.15));
 const dtL=c=>Math.max(40,Math.ceil(Math.abs(c.right||0)/10)*10+10);
+// every shot asked for in this game, in order: {x: what was recorded, or null if skipped, c: what was asked, t,p: visual target's photo and ball}
+const dtSpec=c=>c.type==='tee'?{type:'tee',club:c.club,right:0,dist:null}:{type:c.type,target:c.target,long:0,right:0};
+const dtRec=c=>c.type==='tee'?{type:'tee',club:c.club,dist:c.dist,right:c.right}:{type:c.type,target:c.target,long:c.long,right:c.right};
+const dtLog=()=>DS.log=DS.log||[];
+function dtKeep(c){const v=DS.vis?{t:DS.edit?dtLog()[DS.edit.k].t:VT.cur,p:{...c.p}}:{},e={x:dtRec(c),c:dtSpec(c),...v};if(DS.edit)DS.log[DS.edit.k]=e;else dtLog().push(e);DS.shots=DS.log.filter(q=>q.x).map(q=>q.x);dtStore()}
+function dtEdit(k){const e=dtLog()[k];clearTimeout(dtTimer);if(!DS.edit)DS.edit={cur:DS.cur,phase:DS.phase};DS.edit.k=k;DS.cur=e.x?{...e.c,...e.x}:{...e.c};if(e.p)DS.cur.p={...e.p};DS.phase=DS.vis?'hit':'input';VT.v=null;vDTPlay()}
+function dtEditEnd(){const e=DS.edit;DS.edit=null;DS.cur=e.cur;DS.phase=e.phase;VT.v=null;vDTPlay()}
+// a skipped shot isn't recorded. The wedge test needs all its shots, so there it comes round again at the end
+function dtSkip(){clearTimeout(dtTimer);
+  if(DS.mode==='wt'){if(DS.queue){const i=DS.shots.length;DS.queue.push(DS.queue.splice(i,1)[0])}}else dtLog().push({x:null,c:dtSpec(DS.cur)});
+  if(!dtDone()){dtNext();vDTPlay()}}
+function dtDone(){if(DS.vis||!DS.n||(DS.mode==='wt'?DS.shots.length:dtLog().length)<DS.n)return false;clearTimeout(dtTimer);
+  if(DS.mode==='wt'){wtTab.t='res';wtTab.last=DS.id;DS=null;go('wt')}else{const any=DS.shots.length;DS=null;if(any){dtTab.t='res';dtTab.sess='all'}go('dt')}return true}
+function dtBar(){const L=dtLog();if(DS.edit)return`<div class="br2"><button id="dtEx">Cancel</button><span class="dtn">Shot ${DS.edit.k+1}</span><button id="dtNx" class="hol">Save</button></div>`;
+  const n=(DS.mode==='wt'||DS.vis?DS.shots.length:L.length)+1;
+  return`<div class="br2 dtb1"><button id="dtPv" ${L.length?'':'disabled'}>Previous shots</button><span class="dtn">Shot ${n}${DS.n?'/'+DS.n:''}${DS.mode==='wt'?`<small>SG ${f2(DS.shots.reduce((a,x)=>a+wSG(x),0))}</small>`:''}</span>${DS.vis?'':'<button id="dtSk">Skip</button>'}</div>
+    <div class="br2"><button id="dtLeave">Leave game</button><button id="dtNx" class="hol">Next shot</button></div>`}
+function dtBarBind(){
+  if($('#dtEx'))$('#dtEx').onclick=dtEditEnd;if($('#dtSk'))$('#dtSk').onclick=dtSkip;
+  if($('#dtPv'))$('#dtPv').onclick=()=>{const d=document.createElement('div'),off=()=>d.remove();d.className='dtm';
+    d.innerHTML=`<div class="dtmc dtls" role="dialog" aria-label="Previous shots"><b>Previous shots</b><p>Tap a shot to change it.</p><div class="dtlb">${DS.log.map((e,k)=>`<button data-k="${k}"><i>${k+1}</i><span>${e.c.type==='tee'?esc(teeName(e.c.club)):e.c.target+' yds'}<small>${e.x?esc(dtFmt(e.x)):'Skipped'}</small></span></button>`).reverse().join('')}</div><button id="dtLx" class="pri">Done</button></div>`;
+    app.querySelector('.play').appendChild(d);d.onclick=e=>{if(e.target===d)off()};d.querySelector('#dtLx').onclick=off;d.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>dtEdit(+b.dataset.k))}}
 function vDTPlay(){
   if(!DS)return go('dt');
   if(DS.vis)return vVisual();
@@ -1773,7 +1797,7 @@ function vDTPlay(){
       <div class="dthd ${intro?'intro':'up'} ${c.type==='tee'?'tee':''}" id="dthd"><div class="dtt">${title}</div><div class="dtsub">${sub}</div><div class="dtro" id="dtro">${intro?'':esc(dtFmt(c))}</div></div>
       <div class="dtin ${G?'app':''} ${intro?'hid':''}">${inp}</div>
     </div>
-    <div class="bar"><div class="br2"><button id="dtLeave">Leave game</button><span class="dtn">${DS.mode==='wt'?`Shot ${n}/${DS.n}<small>SG ${f2(DS.shots.reduce((a,x)=>a+wSG(x),0))}</small>`:DS.n?`Shot ${n}/${DS.n}`:`Shot ${n}`}</span><button id="dtNx" class="hol">Next shot</button></div></div>
+    <div class="bar">${dtBar()}</div>
     <div class="dtm" id="dtm" hidden><div class="dtmc"><b>Finish session?</b><p>${DS.shots.length} shot${DS.shots.length===1?'':'s'} recorded. The shot on screen isn't saved until you press Next shot.${DS.mode==='wt'&&DS.queue?' An unfinished combine is saved but not scored.':''}</p><div class="row"><button id="dtNo">No</button><button id="dtYes" class="pri">Yes</button></div></div></div>
   </div>`;
   const grid=()=>{const g=$('#dtsvg');if(!g)return;const w=g.clientWidth||360,hh=g.clientHeight||480,R=c.R,cy=Math.max(60,(hh-84)/2),T=-cy,B=hh-cy,k=Math.min(w/2,cy)/(R*1.25);c.k=k;c.vx=w/2/k;c.vy=cy/k;
@@ -1814,10 +1838,10 @@ function vDTPlay(){
   $('#dtNx').onclick=()=>{
     if(DS.phase==='intro')return;
     if(c.type==='tee'&&!c.dist){const d=$('#dtDist');d.classList.add('need');d.focus();return}
-    DS.shots.push(c.type==='tee'?{type:'tee',club:c.club,dist:c.dist,right:c.right}:{type:c.type,target:c.target,long:c.long,right:c.right});
-    dtStore();if(DS.mode==='wt'&&DS.shots.length>=DS.n){clearTimeout(dtTimer);wtTab.t='res';wtTab.last=DS.id;DS=null;go('wt');return}
-    if(DS.mode==='dt'&&DS.n&&DS.shots.length>=DS.n){clearTimeout(dtTimer);DS=null;dtTab.t='res';dtTab.sess='all';go('dt');return}dtNext();vDTPlay()};
-  $('#dtLeave').onclick=()=>{$('#dtm').hidden=false};
+    dtKeep(c);if(DS.edit){dtEditEnd();return}
+    if(!dtDone()){dtNext();vDTPlay()}};
+  dtBarBind();
+  if($('#dtLeave'))$('#dtLeave').onclick=()=>{$('#dtm').hidden=false};
   $('#dtNo').onclick=()=>{$('#dtm').hidden=true};
   $('#dtYes').onclick=()=>{clearTimeout(dtTimer);dtStore();const m=DS.mode;DS=null;if(m==='wt'){wtTab.t='res';go('wt')}else{dtTab.t='res';dtTab.sess='all';go('dt')}};
 }
@@ -1869,7 +1893,7 @@ async function vtStart(st){
   VD=vtClone(VT.cur);DS.phase='aim';VT.v=null;VT.msg='';go('dtplay')}
 
 function vVisual(){
-  const ph=DS.phase,hit=ph==='hit',t=hit?VT.cur:VD,n=DS.shots.length;
+  const ph=DS.phase,hit=ph==='hit',t=hit?(DS.edit?DS.log[DS.edit.k].t:VT.cur):VD,n=DS.shots.length;
   const file=(l,cap,c)=>`<label class="vtf ${c}">${l}<input type="file" data-vf accept="image/jpeg,image/png" ${cap?'capture="environment"':''} aria-label="${l}"></label>`;
   let main='',bar='';
   if(!t){
@@ -1877,10 +1901,10 @@ function vVisual(){
     bar=`<button id="vtBack">${DS.hit?'Back':'Cancel'}</button>`;
   }else if(hit){const c=DS.cur;
     main=`<div class="vtw"><div class="vts" id="vts"><img src="${t.url}" alt="Your photo of the range"><svg id="vtg" aria-hidden="true"></svg>
-      <div class="vth"><div><b>${t.dist} yds</b><small>${t.kind==='tee'?esc(teeName(t.club)):'Target'}</small></div><button id="vtSw">Switch target</button></div>
+      <div class="vth"><div><b>${t.dist} yds</b><small>${t.kind==='tee'?esc(teeName(t.club)):'Target'}</small></div>${DS.edit?'':'<button id="vtSw">Switch target</button>'}</div>
       <div class="vtn"><button id="dRm" aria-label="One ${c.type==='wedge'?'foot':'yard'} left">−</button><b id="vtRt"></b><button id="dRp" aria-label="One ${c.type==='wedge'?'foot':'yard'} right">+</button></div></div>
       <div class="dsv"><button id="dLp" aria-label="One yard longer">+</button><div class="dst" id="dsL" role="slider" aria-label="Carry"><i></i><b id="dsLt"></b></div><button id="dLm" aria-label="One yard shorter">−</button></div></div>`;
-    bar=`<button id="dtLeave">Leave game</button><span class="dtn">Shot ${n+1}</span><button id="dtNx" class="hol">Next shot</button>`;
+    bar=dtBar();
   }else{const aim=ph==='aim',bag=DS.set.bag.length?DS.set.bag:TEEBAG,mk=t.marks[VT.sel];
     main=`<div class="vts" id="vts"><img src="${t.url}" alt="Your photo of the range"><svg id="vtg" aria-hidden="true"></svg><div class="vth"><div><b style="font-size:17px">${aim?'Tap your target':'Tap other targets'}</b><small>${aim?'Drag to fine-tune, pinch to zoom':`Yards offline at ${t.dist} yds`}</small></div>${aim?file('New photo',1,'sm'):''}</div></div>
     <div class="vtp">${aim?`
@@ -1893,7 +1917,7 @@ function vVisual(){
       :`<p class="note">Optional. Tap any flag or green to see how far left or right of your target it is.</p>${VT.msg?`<p class="note" id="vtMsg">${esc(VT.msg)}</p>`:''}`}
       ${!aim&&VK?`<div class="vtr"><span class="note" style="font-weight:400">Scale corrected by ${Math.abs(Math.round((1/VK-1)*100))}%</span><button id="vtK0">Reset</button></div>`:''}</div>`;
     bar=`<button id="vtBack">${aim?(DS.hit?'Back':'Cancel'):'Back'}</button><span class="dtn"></span><button id="vtGo" class="hol">${aim?'Next':'Start hitting'}</button>`}
-  app.innerHTML=`<div class="play dtp">${main}<div class="bar"><div class="br2">${bar}</div></div>
+  app.innerHTML=`<div class="play dtp">${main}<div class="bar">${hit?bar:`<div class="br2">${bar}</div>`}</div>
     <div class="dtm" id="dtm" hidden><div class="dtmc"><b>Finish session?</b><p>${n} shot${n===1?'':'s'} recorded. The shot on screen isn't saved until you press Next shot.</p><div class="row"><button id="dtNo">No</button><button id="dtYes" class="pri">Yes</button></div></div></div></div>`;
   app.querySelectorAll('[data-vf]').forEach(i=>i.onchange=async()=>{const f=i.files[0],ds=DS;if(!f)return;const o=VD||VT.cur;
     try{const p=await vtPhoto(f);if(DS!==ds||DS.phase!=='aim')return;VD={...p,kind:o?o.kind:'app',club:o?o.club:null,dist:o?o.dist:null};VT.msg='';VT.v=null}catch(e){VT.msg="That picture couldn't be opened. Try taking it again."}
@@ -1927,9 +1951,9 @@ function vVisual(){
     el.onpointerdown=e=>{e.preventDefault();L=lim();el.setPointerCapture(e.pointerId);el.classList.add('on');set(e);el.onpointermove=set};
     el.onpointerup=el.onpointercancel=()=>{el.onpointermove=null;el.classList.remove('on');paint()};
     c.sl=()=>{const b=$('#dsLt'),y=ly();b.style.top=(50-Math.max(-1,Math.min(1,y/(el.classList.contains('on')?L:lim())))*50)+'%';b.textContent=c.target+y;$('#vtRt').textContent=vtLR(c.right,W?'ft':'yds');};paint();
-    $('#vtSw').onclick=()=>{VD=vtClone(VT.cur);DS.phase='aim';VT.v=null;VT.msg='';vVisual()};
-    $('#dtNx').onclick=()=>{DS.shots.push(c.type==='tee'?{type:'tee',club:c.club,dist:c.dist,right:c.right}:{type:c.type,target:c.target,long:c.long,right:c.right});dtStore();vtShot();VT.v=null;vVisual()};
-    $('#dtLeave').onclick=()=>{$('#dtm').hidden=false};$('#dtNo').onclick=()=>{$('#dtm').hidden=true};
+    if($('#vtSw'))$('#vtSw').onclick=()=>{VD=vtClone(VT.cur);DS.phase='aim';VT.v=null;VT.msg='';vVisual()};
+    $('#dtNx').onclick=()=>{dtKeep(c);if(DS.edit){dtEditEnd();return}vtShot();VT.v=null;vVisual()};dtBarBind();
+    if($('#dtLeave'))$('#dtLeave').onclick=()=>{$('#dtm').hidden=false};$('#dtNo').onclick=()=>{$('#dtm').hidden=true};
     $('#dtYes').onclick=()=>{dtStore();const any=DS.shots.length;DS=null;VD=null;if(any){dtTab.t='res';dtTab.sess='all'}go('dt')}}
 }
 // the photo with its overlay: one finger places, two fingers zoom and pan
