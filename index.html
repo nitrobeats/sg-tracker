@@ -307,7 +307,7 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.g2 button{min-height:48px;padding:0 6px}
 .pn{margin:0;font-size:14px;font-weight:600}.pn.sm{font-size:12px;font-weight:400;color:var(--mute)}
 .wc{width:150px;height:150px;justify-self:center;touch-action:none;cursor:grab}.wc .wr{fill:var(--card);stroke:var(--line)}.wc .wa{stroke:var(--deep);stroke-width:5;stroke-linecap:round}.wc .wh{fill:var(--deep)}.wc .wd{fill:var(--acc)}
-.spd{display:grid;grid-template-columns:repeat(3,1fr)}
+.spd{display:grid;grid-template-columns:repeat(3,1fr)}.pane .spd button{padding:0 2px}
 
 #putt{position:absolute;left:8px;right:8px;bottom:8px;z-index:6;background:color-mix(in srgb,var(--bg) 72%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-radius:16px;box-shadow:0 6px 24px #0004;padding:8px 10px;max-height:calc(100% - 70px);overflow-y:auto}
 .ps{max-width:560px;margin:0 auto;display:grid;gap:8px}
@@ -458,7 +458,7 @@ function ssiOf(h,s){const d=dist(s,h.pin);if(!isSG(s,d))return null;return s.ssi
 // Short-siding costs more on firm, fast greens and out of thick rough, less on soft ones. The firm + thick end is set so
 // Riviera's 10th plays like it does on tour; the softer steps are estimates.
 const SSI_FIRM={soft:.6,normal:1.25,firm:2.25},SSI_ROUGH={sparse:.85,normal:1,thick:1.2};
-function ssiMul(h,lie){const r=h?roundOf(h):R(),fk=HP.firmOv||(r&&r.firm)||'normal',rk=HP.roughOv||(r&&r.rough)||'normal';return(SSI_FIRM[fk]||1)*(lie==='rough'?SSI_ROUGH[rk]||1:1)}
+function ssiMul(h,lie){const r=h?roundOf(h):R(),hi=h&&r?r.holes.indexOf(h):r?r.cur||0:-1,fk=HP.firmOv||condAt(r,hi,'firm'),rk=HP.roughOv||condAt(r,hi,'rough');return(SSI_FIRM[fk]||1)*(lie==='rough'?SSI_ROUGH[rk]||1:1)}
 function ssiAdj(v,h,lie){return(v>SSI_AVG?(v-SSI_AVG)*SSI_K_HARD:(v-SSI_AVG)*SSI_K_EASY)*ssiMul(h,lie)}
 function Es(s,yds,h){
   if(s.lie==='green')return E('green',yds);
@@ -662,9 +662,8 @@ function sugUI(){let el=$('#sug');const mw=$('#mw');if(!mw)return;const o=S.sug;
 
 // A finished hole keeps the figures it was first fully scored with: h.fz={k: what was scored, e: expected strokes per shot, at}.
 // App updates, newly found trees and course edits don't move it. Changing its shots, pin or conditions rescores the whole hole.
-function fzKey(h,r){const hi=r?r.holes.indexOf(h):-1,n=v=>(+v).toFixed(2);let rt=null;
-  for(let j=hi;j>=0&&rt==null;j--)rt=r.holes[j].rollT;
-  return[h.cid||'',h.ci??'',h.par,h.len,n(h.pin.x),n(h.pin.y),(r&&r.rough)||'normal',(r&&r.firm)||'normal',rt??'',
+function fzKey(h,r){const hi=r?r.holes.indexOf(h):-1,n=v=>(+v).toFixed(2),rt=rollTAt(r,hi);
+  return[h.cid||'',h.ci??'',h.par,h.len,n(h.pin.x),n(h.pin.y),condAt(r,hi,'rough'),condAt(r,hi,'firm'),rt??'',
     ...h.shots.map((s,i)=>{const w=hi>=0?windAt(r,hi,i):null;return[n(s.x),n(s.y),s.lie,s.lieD||'',s.circ||'',s.ssiR||'',w&&w.mph?w.mph+'@'+n(w.brg):'',hi>=0?dadjAt(r,hi,i)||0:0].join(',')})].join('|')}
 // two copies of the same round (another device, a backup): the first figures given to a hole win
 function fzMerge(to,from){to.holes.forEach((h,i)=>{const o=from.holes[i];if(o&&o.fz&&(!h.fz||(o.fz.k===h.fz.k&&o.fz.at<h.fz.at)))h.fz=o.fz})}
@@ -1570,6 +1569,17 @@ function windAt(r,hi,si){const k=atK(hi,si),w=(r.winds||[]).filter(x=>wAtK(x)<=k
 function setWindAt(r,hi,si,brg,mph){const k=atK(hi,si);r.winds=(r.winds||[]).filter(x=>wAtK(x)!==k);r.winds.push({at:k,from:hi,brg:((brg%360)+360)%360,mph:Math.max(0,Math.min(40,Math.round(mph)))})}
 function dadjAt(r,hi,si){const k=atK(hi,si),d=(r.dadj||[]).filter(x=>x.at<=k).sort((a,b)=>b.at-a.at)[0];return d?d.v:0}
 function setDadj(r,hi,si,v){const k=atK(hi,si);r.dadj=(r.dadj||[]).filter(x=>x.at!==k);r.dadj.push({at:k,v})}
+// firmness and rough: r.firm and r.rough are what the round started with. A change is kept in r.conds ({from: hole index, firm, rough})
+// and applies from that hole on, until a later change. Earlier holes keep what they were played in.
+function condAt(r,hi,k){if(!r)return'normal';let b=null;for(const c of r.conds||[])if(c[k]&&c.from<=hi&&(!b||c.from>b.from))b=c;return(b?b[k]:r[k])||'normal'}
+function setCond(r,hi,k,v){if(condAt(r,hi,k)===v)return;
+  let c=(r.conds||[]).find(x=>x.from===hi);if(!c){c={from:hi};(r.conds=r.conds||[]).push(c)}
+  delete c[k];if(condAt(r,hi,k)!==v)c[k]=v;
+  r.conds=r.conds.filter(x=>x.firm||x.rough);if(!r.conds.length)delete r.conds;
+  if(k==='firm')delete r.holes[hi].rollT}
+// tee roll set by hand: carries on to later holes until the firmness changes, which brings back that firmness's own roll
+function rollTAt(r,hi){for(let j=hi;j>=0;j--){const v=r.holes[j]&&r.holes[j].rollT;if(v!=null)return v;if((r.conds||[]).some(c=>c.from===j&&c.firm))return null}return null}
+function changeCond(k,v){const r=R();setCond(r,r.cur||0,k,v);persist(r);HP.key=null;drawMap();hinfo()}
 const curShot=h=>{const a=activeT(h);return a!=null?a:(detIdx(h)??0)};
 function windFor(r,hi){const h=r.holes[hi];return windAt(r,hi,h?curShot(h):0)}
 function setWind(r,hi,brg,mph){const h=r.holes[hi];setWindAt(r,hi,h?curShot(h):0,brg,mph)}
@@ -1582,6 +1592,7 @@ function renderRail(noPane){
   const tabs=[];
   if(s&&!isPutt)tabs.push(['club','Club',effClub(h,i)||'–']);
   tabs.push(['wind','Wind',w&&w.mph?`<span class="wi"><svg width="16" height="16" viewBox="-8 -8 16 16" style="transform:rotate(${(w.brg-screenUp(h)).toFixed(0)}deg)"><path d="M0 7V-3" stroke="currentColor" stroke-width="2.2"/><path d="M0 -8l5 6h-10z" fill="currentColor"/></svg>${w.mph}</span>`:'–']);
+  tabs.push(['course','Course',fm().n]);
   if(s&&!isPutt&&!isTee){tabs.push(['lie','Lie',({thick:'Thick'})[s.lieD]||({fairway:'Fwy',rough:'Rgh',sand:'Sand',recovery:'Rec',tee:'Tee',green:'Grn'})[s.lie]]);tabs.push(['circ','Shot',s.circ?({clear:'Clear',obstructed:'Obst',chipout:'Rec',recovery:'Rec',penalty:'Pen'})[s.circ]:'–'])}
   if(S.pane&&!tabs.some(t=>t[0]===S.pane))S.pane=null;
   el.innerHTML=tabs.map(([k,l,v])=>`<button data-p="${k}" class="${S.pane===k?'on':''}"><small>${l}</small><b>${v}</b></button>`).join('');
@@ -1591,7 +1602,7 @@ function renderRail(noPane){
 function renderPane(){
   const el=$('#pane');if(!el)return;const h=H(),r=R(),i=detIdx(h),s=i==null?null:h.shots[i];
   if(!S.pane){el.hidden=true;return}el.hidden=false;
-  const head=s?`<div class="pnh"><b>${S.pane==='wind'?'Wind · hole '+(h.num||(r.cur||0)+1):'Shot '+(i+1)+' · '+fmtD(s.lie,dist(s,h.pin))}</b><button id="pcx" aria-label="Close">✕</button></div>`:'';
+  const hn=h.num||(r.cur||0)+1,head=s||S.pane==='course'?`<div class="pnh"><b>${S.pane==='wind'?'Wind · hole '+hn:S.pane==='course'?'Course · hole '+hn:'Shot '+(i+1)+' · '+fmtD(s.lie,dist(s,h.pin))}</b><button id="pcx" aria-label="Close">✕</button></div>`:'';
   let b='';
   if(S.pane==='club'){const limit=(i===0||s.lie==='tee')&&h.par>=4&&!S.allClubs&&!(s.club&&!['4','H','3','D'].includes(s.club));
     const list=limit?['4','H','3','D']:CLUBS;
@@ -1601,6 +1612,8 @@ function renderPane(){
       <p class="pn">${has?windWords(windRel(h,w))+' · arrow shows where it blows':'Drag the arrow to set the wind'}</p>
       <div class="wmph"><input type="range" id="wmph" min="0" max="40" step="1" value="${w.mph||0}" aria-label="Wind speed in mph"><b id="wmphv">${w.mph||0} mph</b></div>
       <p class="pn sm">Set for this shot and carries on to later shots and holes, turning with each one. Earlier shots keep their wind.</p>`}
+  else if(S.pane==='course'){const row=(n,a,o,k)=>`<div class="pl">${n}</div><div class="spd seg">${Object.entries(o).map(([v,x])=>`<button data-${a}="${v}" class="${k===v?'on':''}" aria-pressed="${k===v}">${x.n}</button>`).join('')}</div>`;
+    b=row('Firmness','cf',FIRM,firmKey())+row('Rough','cr',ROUGH,roughKey())+`<p class="pn sm">${(r.cur||0)?`Applies from hole ${hn} on. Earlier holes keep their conditions and strokes gained.`:'Applies from this hole on. You can change it again on any hole.'}</p>`}
   else if(S.pane==='lie'){b=`<div class="g2">${LIED.map(([k,l])=>`<button data-l2="${k}" class="${(s.lieD==='thick'&&s.lie==='rough'?'thick':s.lie)===k?'on':''}">${l}</button>`).join('')}</div>
       <p class="pn sm">${s.lieD==='thick'&&s.lie==='rough'?(isMapped(h)?'Judged against a tour player hitting from thick rough here.':'Thick rough counts as rough plus '+THICK.toFixed(2)+' strokes.'):''}</p>
       ${isSG(s,dist(s,h.pin))?(()=>{const auto=ssiCalc(h,s),cur=s.ssiR||ssiRate(auto),v=ssiOf(h,s),a=ssiAdj(v,h,s.lie);return`<div class="pl">Green to work with</div><div class="spd seg">${['easy','med','hard'].map(k=>`<button data-sr="${k}" class="${cur===k?'on':''}">${RATEN[k]}</button>`).join('')}</div><p class="pn sm">Short-sided index ${auto.toFixed(2)} from the map${s.ssiR?', overridden':''}. ${a>=0?'+':'−'}${Math.abs(a).toFixed(2)} strokes vs an average leave.</p>`})():''}`}
@@ -1618,6 +1631,8 @@ function renderPane(){
     s.circ=s.circ===k&&k!=='penalty'?null:k;if(k==='penalty'&&p)p.pen=Math.max(1,p.pen||0);else S.pane=null;persist(r);suggestFix(h,i);drawMap();hinfo()});
   el.querySelectorAll('[data-pn]').forEach(x=>x.onclick=()=>{const m=x.dataset.pn,p=h.shots[i-1];if(!s.hz)s.hz={x:s.x,y:s.y};s.pmode=m;
     if(m==='tee'){s.x=p.x;s.y=p.y;s.lie=p.lie;s.lieD=null;s.tgt=null}else{s.x=s.hz.x;s.y=s.hz.y;s.lie=guess(s,h)}S.pane=null;persist(r);drawMap();hinfo()});
+  el.querySelectorAll('[data-cf]').forEach(x=>x.onclick=()=>changeCond('firm',x.dataset.cf));
+  el.querySelectorAll('[data-cr]').forEach(x=>x.onclick=()=>changeCond('rough',x.dataset.cr));
   const wm=q('#wmph');if(wm){wm.oninput=()=>{q('#wmphv').textContent=wm.value+' mph'};wm.onchange=()=>{const w=windFor(r,r.cur||0)||{brg:holeBrg(h)};setWind(r,r.cur||0,w.brg,+wm.value);persist(r);renderRail(true);if(S.plan){HP.key=null;drawMap()}}}
   const wc=q('#wc');if(wc){const set=e=>{const b=wc.getBoundingClientRect(),dx=e.clientX-(b.left+b.width/2),dy=e.clientY-(b.top+b.height/2);
       const ang=Math.round(Math.atan2(dx,-dy)*180/Math.PI/5)*5,w=windFor(r,r.cur||0);setWind(r,r.cur||0,ang+screenUp(h),w?w.mph:10);wc.querySelector('g').setAttribute('transform',`rotate(${ang})`);
@@ -2633,9 +2648,9 @@ function outcome(R,h,st,eSt,x,y,sf){const c=rAt(R,x,y);
   if(c===1){const L=Math.hypot(st.x-x,st.y-y)||1,ux=(st.x-x)/L,uy=(st.y-y)/L;let t=0;while(t<L&&rAt(R,x+ux*t,y+uy*t)===1)t+=1;t=Math.min(L,t+2);return vAt(R,h,x+ux*t,y+uy*t,sf)+1}
   return vAt(R,h,x,y,sf)}
 // ---- roll-out ----
-// rough setting for the round: share of roll a ball keeps in rough or trees, and how much more a shot hit from rough releases
+// rough setting: share of roll a ball keeps in rough or trees, and how much more a shot hit from rough releases
 const ROUGH={sparse:{keep:.75,mul:1,n:'Sparse'},normal:{keep:.5,mul:1.5,n:'Normal'},thick:{keep:.25,mul:2,n:'Thick'}};
-const roughKey=()=>HP.roughOv||(R()&&R().rough)||'normal',rgh=()=>ROUGH[roughKey()]||ROUGH.normal;
+const roughKey=()=>HP.roughOv||condAt(R(),(R()||{}).cur||0,'rough'),rgh=()=>ROUGH[roughKey()]||ROUGH.normal;
 // approach roll in feet by shot length: with normal spin, and with no spin (landing in rough, or hit from rough)
 const baseFt=D=>D<=80?-3:D<=150?-3+(D-80)*8/70:D<=200?5+(D-150)*10/50:15+(D-200)*.2;
 const noSpinFt=D=>D<=80?Math.max(1,6*D/80):D<=150?6+(D-80)*6/70:D<=200?12+(D-150)*8/50:20+(D-200)*.16;
@@ -2649,9 +2664,9 @@ function rollLim(s,D){const T=ROLL_LIM[fromRough(s)?'rough':'fairway'];if(D<=T[0
   return T[T.length-1].slice(1)}
 // the same limits in whole feet, for the slider
 const appRange=(s,D)=>{const[a,b]=rollLim(s,D);return[Math.ceil(a)||0,Math.round(b)]};
-// course firmness for the round: default driver roll (yards), approach release (feet), and roll kept after landing in rough
+// course firmness: default driver roll (yards), approach release (feet), and roll kept after landing in rough
 const FIRM={soft:{tee:4,app:-8,rf:.5,n:'Soft'},normal:{tee:10,app:0,rf:1,n:'Normal'},firm:{tee:25,app:10,rf:1.5,n:'Firm'}};
-const firmKey=()=>HP.firmOv||(R()&&R().firm)||'normal',fm=()=>FIRM[firmKey()]||FIRM.normal;
+const firmKey=()=>HP.firmOv||condAt(R(),(R()||{}).cur||0,'firm'),fm=()=>FIRM[firmKey()]||FIRM.normal;
 // starting roll from the rough: Owen's preset of 30 ft at 250 yards (normal rough and firmness), other distances in proportion
 const ROUGH_START=30/42;
 const appRollDef=(s,D)=>{const[a,b]=rollLim(s,D);return Math.max(a,Math.min(b,(fromRough(s)?noSpinFt(D)*rgh().mul*ROUGH_START:baseFt(D))+fm().app))};
@@ -2659,7 +2674,7 @@ const appRollDef=(s,D)=>{const[a,b]=rollLim(s,D);return Math.max(a,Math.min(b,(f
 const appRollFt=(s,D)=>Math.max(rollLim(s,D)[0],appRollDef(s,D)+(HP.rollOff||0));
 // tee roll (driver, yards): set on a hole, carries on to later holes, 10 by default; other tee clubs land steeper
 const TEE_RS={D:1,'3':.8,'5W':.75,H:.6};
-function teeRoll(){if(HP.rollTOv!=null)return HP.rollTOv;const r=R();if(!r)return fm().tee;for(let j=r.cur||0;j>=0;j--){const v=r.holes[j]&&r.holes[j].rollT;if(v!=null)return v}return fm().tee}
+function teeRoll(){if(HP.rollTOv!=null)return HP.rollTOv;const r=R();return(r?rollTAt(r,r.cur||0):null)??fm().tee}
 // roll for one planned shot: fw = on green, fringe or fairway (yards, minus = spins back); rf = landing in rough or trees (forward)
 function rollCtx(h,st,tee,D,cl){const rg=rgh();
   if(tee){const v=teeRoll()*(TEE_RS[cl&&cl.c]??.5);return{fw:v,rf:v*rg.keep,keep:rg.keep,tee:true}}
@@ -2750,9 +2765,8 @@ function warmUp(sf,done,prog){if(sf.warm){done();return}(sf.cb=sf.cb||[]).push(d
 // conditions a logged shot was played in, from its own round
 const RND=new WeakMap();
 function roundOf(h){let r=RND.get(h);if(r&&r.holes.includes(h)&&rounds.includes(r))return r;r=rounds.find(q=>q.holes.includes(h));if(r)RND.set(h,r);return r}
-function condOf(r,h,i){const hi=r?r.holes.indexOf(h):-1,w=hi>=0?windAt(r,hi,i):null,fk=HP.firmOv||(r&&r.firm)||'normal';let rt=HP.rollTOv;
-  if(rt==null){for(let j=hi;j>=0&&rt==null;j--)rt=r.holes[j].rollT;if(rt==null)rt=(FIRM[fk]||FIRM.normal).tee}
-  return{windOv:HP.windOv||(w&&w.mph?{mph:w.mph,rel:windRel(h,w)}:{mph:0,rel:0}),dOv:HP.dOv!=null?HP.dOv:hi>=0?dadjAt(r,hi,i):0,roughOv:HP.roughOv||(r&&r.rough)||'normal',firmOv:fk,rollTOv:rt,rollOff:0}}
+function condOf(r,h,i){const hi=r?r.holes.indexOf(h):-1,w=hi>=0?windAt(r,hi,i):null,fk=HP.firmOv||condAt(r,hi,'firm'),rt=HP.rollTOv??rollTAt(r,hi)??(FIRM[fk]||FIRM.normal).tee;
+  return{windOv:HP.windOv||(w&&w.mph?{mph:w.mph,rel:windRel(h,w)}:{mph:0,rel:0}),dOv:HP.dOv!=null?HP.dOv:hi>=0?dadjAt(r,hi,i):0,roughOv:HP.roughOv||condAt(r,hi,'rough'),firmOv:fk,rollTOv:rt,rollOff:0}}
 // expected strokes for the tour player from a logged shot's spot; null while its hole is still being solved
 const isMapped=h=>!!(h&&h.cid&&COURSES[h.cid]);
 function needV(h,s,d){return isMapped(h)&&s.lie!=='green'&&(d>SGR||isRec(s))}
@@ -2832,7 +2846,7 @@ const SPM=['est','round','tour'],SPN={est:'Range +30%',round:'On course',tour:'T
 function setSpm(k){PL.src=k==='tour'?'demo':'mine';if(k!=='tour')HP.sp=k}
 let OCF=null;
 function ocKey(){const c=S.view==='hole'?R():null,h=c&&c.holes[c.cur||0];
-  return DT.sessions.map(s=>plOf(s)+s.shots.length).join()+plOf(null)+'|'+ ocRounds().map(r=>r===c?[r.id,r.cur||0,r.firm,r.rough,r.holes.reduce((a,x)=>a+(x===h?0:x.shots.length+(x.holed?1:0)),0)].join(','):r.id+','+r.upd).join('|')+'|'+DT.set.max}
+  return DT.sessions.map(s=>plOf(s)+s.shots.length).join()+plOf(null)+'|'+ ocRounds().map(r=>r===c?[r.id,r.cur||0,r.firm,r.rough,JSON.stringify(r.conds||''),r.holes.reduce((a,x)=>a+(x===h?0:x.shots.length+(x.holed?1:0)),0)].join(','):r.id+','+r.upd).join('|')+'|'+DT.set.max}
 function ocFit(){const k=ocKey();if(OCF&&OCF.k===k)return OCF.f;const c=S.view==='hole'?R():null,{sh,cap}=ocShots(ocRounds(),c&&c.holes[c.cur||0]),f=dtFit(sh);f.cap=cap;
   f.n={app:sh.filter(s=>s.type==='app').length,wedge:sh.filter(s=>s.type==='wedge').length,tee:{}};sh.forEach(s=>{if(s.type==='tee')f.n.tee[s.club]=(f.n.tee[s.club]||0)+1});
   OCF={k,f};return f}
@@ -3151,8 +3165,8 @@ function hpInfo(h){
   const psl=$('#plsl');if(psl)psl.onclick=()=>{HP.sl=!HP.sl;hpInfo(h)};
   const pbi=$('#plbias');if(pbi)pbi.onclick=()=>{HP.bias=!HP.bias;HP.key=null;drawMap()};
   const prg=$('#plrng');if(prg)prg.onclick=()=>{setSpm(SPM[(SPM.indexOf(spm())+1)%3]);HP.key=null;S.note='';if(spm()==='round'&&!r.rec){const i=spInfo(h,r);if(i.n<i.min)S.note=spText(i)}renderNote();drawMap()};
-  el.querySelectorAll('[data-rg]').forEach(b=>b.onclick=()=>{const rd=R();rd.rough=b.dataset.rg;persist(rd);HP.key=null;drawMap()});
-  el.querySelectorAll('[data-fm]').forEach(b=>b.onclick=()=>{const rd=R();rd.firm=b.dataset.fm;persist(rd);HP.key=null;drawMap()});
+  el.querySelectorAll('[data-rg]').forEach(b=>b.onclick=()=>{changeCond('rough',b.dataset.rg)});
+  el.querySelectorAll('[data-fm]').forEach(b=>b.onclick=()=>{changeCond('firm',b.dataset.fm)});
   el.querySelectorAll('[data-pc]').forEach(b=>b.onclick=()=>{HP.club=b.dataset.pc;HP.picked=true;drawMap()});
   const g=$('#plgo');if(g)g.onclick=()=>{const c=r.tee?(r.clubs[HP.club]||r.best):r.best,s=h.shots[r.ti];s.tgt=hpFinOf(h,r,c);persist(R());drawMap()};
   hpSliders(h,r&&r.ti===ti&&ti!=null&&!r.rec?r:null);
