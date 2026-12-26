@@ -2617,11 +2617,12 @@ function dtFit(oc){
   TEEBAG.forEach(c=>{const a=sh.filter(s=>s.type==='tee'&&s.club===c&&s.dist);push(a.map(s=>s.right),a.map(s=>s.dist))});
   if(zx.length>=8){const r=corr(zx,zy);out.tilt={r,n:zx.length,rho:shrinkRho(r,zx.length)};if(out.app)out.app.rho=out.tilt.rho}
   return out}
-const ON_COURSE=1.15;
-// Which spread Plan uses: 'est' = range test +15%, 'round' = shots logged in your rounds, 'tour' = the average tour player (PL.src 'demo').
-// Logged shots already have wind, lie and roll taken out (see ocShot), so they need no 15%. The hole being played is left out until
+// ON_COURSE holds logged tee shot distances to the range test (see teeNorm); PLAN_K is how much Plan widens the range test
+const ON_COURSE=1.15,PLAN_K=1.3;
+// Which spread Plan uses: 'est' = range test +30%, 'round' = shots logged in your rounds, 'tour' = the average tour player (PL.src 'demo').
+// Logged shots already have wind, lie and roll taken out (see ocShot), so they need no 30%. The hole being played is left out until
 // you move on, and the fit is kept until the rounds change, so drags and redraws cost nothing.
-const SPM=['est','round','tour'],SPN={est:'Range +15%',round:'On course',tour:'Tour average'},SPMIN={tee:5,app:8,wedge:8},spm=()=>PL.src!=='mine'?'tour':HP.sp||'est';
+const SPM=['est','round','tour'],SPN={est:'Range +30%',round:'On course',tour:'Tour average'},SPMIN={tee:5,app:8,wedge:8},spm=()=>PL.src!=='mine'?'tour':HP.sp||'est';
 function setSpm(k){PL.src=k==='tour'?'demo':'mine';if(k!=='tour')HP.sp=k}
 let OCF=null;
 function ocKey(){const c=S.view==='hole'?R():null,h=c&&c.holes[c.cur||0];
@@ -2633,12 +2634,12 @@ function ocFit(){const k=ocKey();if(OCF&&OCF.k===k)return OCF.f;const c=S.view==
 function spInfo(h,r){const f=ocFit(),t=dtFit(),st=h.shots[r.ti];if(r.tee)return{t:!!t.tee[HP.club],n:f.n.tee[HP.club]||0,min:SPMIN.tee,cap:f.cap[HP.club],what:teeName(HP.club).toLowerCase()+' tee shot'};
   const w=dist(st,h.pin)<=105;return{t:!!(w&&t.wedge||t.app),n:f.n[w?'wedge':'app'],min:SPMIN[w?'wedge':'app'],what:w?'wedge shot':'approach'}}
 function spText(i){const p=i.n===1?i.what:i.what==='approach'?'approaches':i.what+'s';
-  return i.n>=i.min?`Spread from ${i.n} ${p} you logged, accurate to about ±${Math.round(100/Math.sqrt(2*(i.n-1)))}%.${i.cap?` Long/short is held to ${i.cap.mine?'your range test':'the tour player\'s spread'} +15%, because logged tee distances include entry mistakes, slope and conditions.`:''}`:`${i.n?`Only ${i.n}`:'No'} ${p} logged yet. Plan needs ${i.min}, so it's using ${i.t?'your range test +15%':'the tour player\'s spread'} for now.`}
+  return i.n>=i.min?`Spread from ${i.n} ${p} you logged, accurate to about ±${Math.round(100/Math.sqrt(2*(i.n-1)))}%.${i.cap?` Long/short is held to ${i.cap.mine?'your range test':'the tour player\'s spread'} +15%, because logged tee distances include entry mistakes, slope and conditions.`:''}`:`${i.n?`Only ${i.n}`:'No'} ${p} logged yet. Plan needs ${i.min}, so it's using ${i.t?'your range test +30%':'the tour player\'s spread'} for now.`}
 function bag(){
   const b=DEMO_BAG.map(([c,d,lat,lon])=>({c,d,lat,lon,bl:0,bd:0,rho:DEMO_RHO}));
   if(PL.src!=='mine')return b;
-  // your range test is tighter than the course (lies, pressure, conditions): +15%
-  const f=dtFit(),g=spm()==='round'?ocFit():null,K=ON_COURSE,tl=(g&&g.tilt)||f.tilt,rho=tl?tl.rho:DEMO_RHO;
+  // your range test is tighter than the course (lies, pressure, conditions): +30%
+  const f=dtFit(),g=spm()==='round'?ocFit():null,K=PLAN_K,tl=(g&&g.tilt)||f.tilt,rho=tl?tl.rho:DEMO_RHO;
   const from=(x,f,k)=>{const t=f.tee[x.c];if(t)return{c:x.c,d:Math.round(t.d),lat:t.lat*k,lon:t.lon*k,bl:t.bl,bd:0,rho,mine:true};
     if(f.app&&!['D','3','H','5W'].includes(x.c))return{...x,lat:f.app.lat*k,lon:f.app.lon*k,bl:f.app.bl,bd:f.app.bd,rho,mine:true}};
   const o=b.map(x=>(g&&from(x,g,1))||from(x,f,K)||x),w=(g&&g.wedge)||f.wedge,k=g&&g.wedge?1:K;
@@ -2928,11 +2929,11 @@ function hpInfo(h){
     html+=`<div class="plbtns">`;
     // wind / distance / roll sliders live behind one button so they don't cover the map or the wind picker
     {const rd=R(),ti0=r.ti,wv=windAt(rd,rd.cur||0,ti0),set=(wv&&wv.mph)||dadjAt(rd,rd.cur||0,ti0)||HP.rollOff||(r.tee&&teeRoll()!==fm().tee);
-      html+=`<button class="plsm ${HP.sl?'on':''}" id="plsl" aria-pressed="${!!HP.sl}" aria-label="Wind, distance and roll sliders"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 2v16M10 2v16M15 2v16"/><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="13" r="2" fill="currentColor"/></svg>${set&&!HP.sl?'<i class="pldot"></i>':''}</button>${PL.src==='mine'?`<button class="plsm plw ${HP.bias?'on':''}" id="plbias" aria-pressed="${!!HP.bias}" aria-label="Include your usual miss and aim to allow for it">Bias</button>`:''}${hasMine()?`<button class="plsm plw" id="plrng" aria-label="Spread: your range test plus 15%, shots from your rounds, or the average tour player. Now ${SPN[spm()]}">${SPN[spm()]}${spm()==='round'&&!r.rec?(i=>` · ${i.n>=i.min?i.n:i.n+' of '+i.min}`)(spInfo(h,r)):''}</button>`:''}</div>`}
+      html+=`<button class="plsm ${HP.sl?'on':''}" id="plsl" aria-pressed="${!!HP.sl}" aria-label="Wind, distance and roll sliders"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 2v16M10 2v16M15 2v16"/><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="13" r="2" fill="currentColor"/></svg>${set&&!HP.sl?'<i class="pldot"></i>':''}</button>${PL.src==='mine'?`<button class="plsm plw ${HP.bias?'on':''}" id="plbias" aria-pressed="${!!HP.bias}" aria-label="Include your usual miss and aim to allow for it">Bias</button>`:''}${hasMine()?`<button class="plsm plw" id="plrng" aria-label="Spread: your range test plus 30%, shots from your rounds, or the average tour player. Now ${SPN[spm()]}">${SPN[spm()]}${spm()==='round'&&!r.rec?(i=>` · ${i.n>=i.min?i.n:i.n+' of '+i.min}`)(spInfo(h,r)):''}</button>`:''}</div>`}
     html+=`<div class="plrow">${r.tee?`<div class="plc">${teeClubs(B).filter(c=>r.clubs[c.c]).map(c=>`<button data-pc="${c.c}" class="${HP.club===c.c?'on':''}"><b>${esc(c.c)}</b><small>${f2(r.clubs[c.c].sg)}</small></button>`).join('')}</div>`:''}</div>${more}`;
     // the best spot is a smoothed value; a target scored a hair above it is the same aim
     if(a&&!a.bad){const bs=(r.tee?(r.clubs[HP.club]||r.best):r.best).sg;if(a.sg>bs&&a.sg-bs<0.03)a.sg=bs}
-    const srcB=hasMine()?`<small>Spread: <b>${{est:'your range test +15%',round:'your logged rounds',tour:'average tour player'}[spm()]}</b></small>${spm()==='round'&&!r.rec?`<small>${spText(spInfo(h,r))}</small>`:''}`:'<small>Pattern: average tour player (play Dispersion testing to use yours)</small>';
+    const srcB=hasMine()?`<small>Spread: <b>${{est:'your range test +30%',round:'your logged rounds',tour:'average tour player'}[spm()]}</b></small>${spm()==='round'&&!r.rec?`<small>${spText(spInfo(h,r))}</small>`:''}`:'<small>Pattern: average tour player (play Dispersion testing to use yours)</small>';
     if(HP.open)html+=`<div class="pli">${srcB}${r.rec?`<small>Recovery: only chip-outs that leave the line to the pin by more than 15° or go less than 40% of the way, with a clear path out. Scored against the best chip-out from this spot.</small><small>This spot is <b class="${cls(r.spot)}">${f2(r.spot)}</b> vs an average recovery position. That counts against the shot that put you here.</small>`:''}${lm&&(lm[0]!==1||lm[1]!==1)?`<small>${esc(LIEMN[lieKey(h.shots[r.ti])]||LN[h.shots[r.ti].lie])}${lieKey(h.shots[r.ti])==='obstructed'?'':' lie'}: spread ×${lm[0]} left/right, ×${lm[1]} long/short</small>`:''}
       <span class="plrg"><small>Rough</small>${Object.entries(ROUGH).map(([k,v])=>`<button data-rg="${k}" class="${roughKey()===k?'on':''}">${v.n}</button>`).join('')}</span>
       <span class="plrg"><small>Firmness</small>${Object.entries(FIRM).map(([k,v])=>`<button data-fm="${k}" class="${firmKey()===k?'on':''}">${v.n}</button>`).join('')}</span>
