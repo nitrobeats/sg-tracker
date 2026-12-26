@@ -2317,7 +2317,8 @@ const PRS={r:null,ms:null,man:false,msg:''};
 const prFlip=()=>PRS.dbl?Math.max(.5,Math.min(PR.len-.5,PRS.flip||PR.len/2)):null;
 // where each reading goes, in feet from the ball: 1/3 and 2/3, or the middle of each break
 const prAt=i=>{const f=prFlip();return f?(i?(f+PR.len)/2:f/2):PR.len*(i+1)/3};
-const PR_HOLD=2000,PR_WOB=.5,PR_MAX=12;
+// still for 1 s locks a slope reading; the one-off level check keeps 2 s. PR_DRIFT: still creeping (settling into the grass), so wait
+const PR_HOLD=1000,PR_HOLD0=2000,PR_WOB=.5,PR_DRIFT=.08,PR_MAX=12;
 let prAC=null,prWake=null;
 let prHum=null,prQuiet=0;
 // iPhone: "playback" keeps the ding audible with the ringer on silent. It is only claimed while measuring
@@ -2365,8 +2366,11 @@ function prTick(){
   for(;k>=0;k--){const s=m.buf[k];lo=[Math.min(lo[0],s.l),Math.min(lo[1],s.u)];hi=[Math.max(hi[0],s.l),Math.max(hi[1],s.u)];if(hi[0]-lo[0]>PR_WOB||hi[1]-lo[1]>PR_WOB)break}
   m.buf=m.buf.slice(k+1);
   const held=now-m.buf[0].t;
-  if(held<PR_HOLD)return prPaint(held/PR_HOLD);
-  const w=m.buf.filter(s=>now-s.t<=1000),rd={l:avg(w.map(s=>s.l)),u:avg(w.map(s=>s.u)),a:q.a};
+  const hold=m.kind==='zero'?PR_HOLD0:PR_HOLD;
+  if(held<hold)return prPaint(held/hold);
+  const w=m.buf.filter(s=>now-s.t<=500),w0=m.buf.filter(s=>now-s.t>500&&now-s.t<=1000),creep=k=>w0.length?Math.abs(avg(w.map(s=>s[k]))-avg(w0.map(s=>s[k]))):0;
+  if(Math.max(creep('l'),creep('u'))>PR_DRIFT)return prPaint(1);
+  const rd={l:avg(w.map(s=>s.l)),u:avg(w.map(s=>s.u)),a:q.a};
   m.buf=[];prGot(rd)}
 function prGot(rd){
   const m=PRS.ms;m.got.push(rd);
@@ -2443,7 +2447,7 @@ function vRead(){
     <p>${zero?(n?'Put the phone face down in exactly the same place, with the top edge pointing the opposite way.':'Lay the phone face down and let go.'):'Lay the phone face down, square to the straight line from ball to hole. Right side facing you, top to your left. Then let go.'}</p>
     ${again&&m.res?`<p class="prok">Reading 1 locked: ${prSide(m.res[0])}, ${prUp(m.res[0])}</p>`:''}
     <div class="prtr"><i id="prbar"></i></div><span id="prst" role="status"></span>
-    <p class="note">It locks after 2 seconds still. ${zero||m.kind==='one'?'':'One ding for the first reading, two when the read is ready.'}</p></div>
+    <p class="note">It locks after ${zero?'2 seconds':'1 second'} still. ${zero||m.kind==='one'?'':'One ding for the first reading, two when the read is ready.'}</p></div>
     <div class="bar"><div class="br2"><button id="prx">Cancel</button></div></div></div>`;
     $('#prx').onclick=()=>{prStop();vRead()};prPaint(0);return}
   const st=(k,lab,v,un)=>`<div class="prf"><label for="pr${k}">${lab}</label><div><button data-pd="${k}" data-s="-1" aria-label="Less ${lab.toLowerCase()}">−</button><input type="number" inputmode="decimal" id="pr${k}" value="${v}"><button data-pd="${k}" data-s="1" aria-label="More ${lab.toLowerCase()}">+</button></div><small>${un}</small></div>`;
