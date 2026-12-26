@@ -807,8 +807,8 @@ function vHole(){
       <div id="hinfo"></div>
       <div class="row"><button id="rsum" class="pri">Round summary</button><button id="exit">Exit to rounds</button></div>
       ${h.cid?`<div class="row"><button id="edit">Edit course hazards</button><button id="teesv">Save tee box</button>${teeSaved(h)?'<button id="teers">Reset tee box</button>':''}</div>
-      <p class="help">Tee box in the wrong place? Tap the tee ball, then drag it to where it really is, then tap Save tee box. Every future round${h.tee?` from the ${esc((getCard(h.cid)||{tees:[]}).tees.find(t=>t.k===h.tee)?.name||'same')} tees`:''} and Plan will start there.</p>`:''}
-      <p class="help">Drag the target to where you want the ball to finish, or tap Auto lock for the best one. Then drag the ball to where the shot finished. Within 50 yards of the hole there is no target: just drag the ball. Hold the ball still over the green to zoom in close. Drop an icon back on the tray to cancel. Swipe to move the map. To move the tee or an earlier ball, tap it first, then drag it. Tap a ball, target or the flag to zoom in, and tap again to zoom out.</p>
+      <p class="help">Tee box in the wrong place? Drag the tee ball to where it really is, then tap Save tee box. Every future round${h.tee?` from the ${esc((getCard(h.cid)||{tees:[]}).tees.find(t=>t.k===h.tee)?.name||'same')} tees`:''} and Plan will start there.</p>`:''}
+      <p class="help">Drag the target to where you want the ball to finish, or tap Auto lock for the best one. Then drag the ball to where the shot finished. Within 50 yards of the hole there is no target: just drag the ball. Hold the ball still over the green to zoom in close. Drop an icon back on the tray to cancel. Swipe to move the map. To move an earlier ball, tap it first, then drag it. Tap a ball, target or the flag to zoom in, and tap again to zoom out.</p>
     </div>
   </div>
   <div class="bar" id="bar"></div>
@@ -1387,8 +1387,8 @@ const XHAIR=`<svg width="30" height="30" viewBox="0 0 36 36" aria-hidden="true">
 const AUTOI='<svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H6a2 2 0 0 0-2 2v3M21 4h3a2 2 0 0 1 2 2v3M9 26H6a2 2 0 0 1-2-2v-3M21 26h3a2 2 0 0 0 2-2v-3"/><circle cx="15" cy="15" r="5"/><circle cx="15" cy="15" r="1.4" fill="currentColor"/></svg>';
 const BALLI='<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="11" fill="#fff" stroke="#1d1d1f" stroke-width="1.5"/><g fill="#b9b9c0"><circle cx="11" cy="11" r="1.2"/><circle cx="15.5" cy="9.5" r="1.2"/><circle cx="19.5" cy="12" r="1.2"/><circle cx="10" cy="15.5" r="1.2"/><circle cx="14.7" cy="14.3" r="1.2"/><circle cx="19" cy="16.7" r="1.2"/><circle cx="13" cy="19" r="1.2"/><circle cx="17" cy="20.3" r="1.2"/></g></svg>';
 const FLAG='<svg width="26" height="40" viewBox="0 0 26 40"><line x1="3" y1="4" x2="3" y2="37" stroke="#fff" stroke-width="2.5"/><path d="M3 4l18 6-18 6z" fill="#e4002b"/><circle cx="3" cy="37" r="3" fill="#0e1a13"/></svg>';
-// the tee and earlier balls let swipes through to the map: tap one to select it, then drag it
-const oldBall=(h,i)=>S.sel!==i&&(h.holed||i===0||i<h.shots.length-1);
+// earlier balls let swipes through to the map: tap one to select it, then drag it. The tee can always be dragged until the hole is finished
+const oldBall=(h,i)=>S.sel!==i&&(h.holed||(i>0&&i<h.shots.length-1));
 // the ball in play, and any ball being dragged, is a dot the size of the target; earlier balls keep their numbers
 const dotBall=(h,i)=>(!h.holed&&i===h.shots.length-1)||!!(drag&&drag.moved&&drag.k===String(i));
 function hmHTML(h,ti){
