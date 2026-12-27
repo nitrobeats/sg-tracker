@@ -298,7 +298,7 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .hm.ball.dot b{width:12px;height:12px;left:-6px;top:-6px;border-width:1.5px;font-size:0}
 .hm span{position:absolute;left:17px;top:-9px;white-space:nowrap;color:#fff;font:700 12px -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;text-shadow:0 1px 2px #000a;pointer-events:none}
 .hm.pin svg{position:absolute;left:-3px;top:-37px}.hm.pin::before{top:-40px;height:50px}
-.hm.t span{white-space:pre;top:0;transform:translateY(-50%);line-height:14px}.hm.t span,.hm.ball.dot span{left:12px}.hm.t.drag span{left:24px}
+.hm.t .to{left:auto!important;right:12px}.hm.t.drag .to{right:24px}.hm.t.sl .to,.hm.t.sr .to{top:-16px}.hm.t.sl .lf,.hm.t.sr .lf{top:-2px}.hm.t.sr .to{left:12px!important;right:auto}.hm.t.sr.drag .to{left:24px!important}.hm.t.sl .lf{left:auto;right:12px}.hm.t.sl.drag .lf{right:24px}.hm.t span,.hm.ball.dot span{left:12px}.hm.t.drag span{left:24px}
 .hm.t i{position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:#ff3b30;border:1.5px solid #fff;box-sizing:border-box}
 .hm.t svg{position:absolute;left:-18px;top:-18px;display:none}.hm.t.drag svg{display:block}
 .rail{position:absolute;right:10px;top:10px;display:grid;gap:6px;z-index:3}
@@ -888,7 +888,7 @@ function vHole(){
       <div class="row"><button id="rsum" class="pri">Round summary</button><button id="exit">Exit to rounds</button></div>
       ${h.cid?`<div class="row"><button id="edit">Edit course hazards</button><button id="teesv">Save tee box</button>${teeSaved(h)?'<button id="teers">Reset tee box</button>':''}</div>
       <p class="help">Tee box in the wrong place? Drag the tee ball to where it really is, then tap Save tee box. Every future round${h.tee?` from the ${esc((getCard(h.cid)||{tees:[]}).tees.find(t=>t.k===h.tee)?.name||'same')} tees`:''} and Plan will start there.</p>`:''}
-      <p class="help">Drag the target to where you want the ball to finish, or tap Auto lock for the best one. The number beside it is the measured distance from the ball to the target. Off the tee on par 4s and 5s, a second number shows what that leaves to the hole. Then drag the ball to where the shot finished. Within 50 yards of the hole there is no target: just drag the ball. Hold the ball still over the green to zoom in close. If the map has the green's edge wrong, tap On green or Off green after you drop the ball, or use the Lie button. Drop an icon back on the tray to cancel. Swipe to move the map. To move an earlier ball, tap it first, then drag it. Tap a ball, target or the flag to zoom in, and tap again to zoom out.</p>
+      <p class="help">Drag the target to where you want the ball to finish, or tap Auto lock for the best one. The numbers beside it are the measured distance from the ball to the target, and from the target to the hole. Then drag the ball to where the shot finished. Within 50 yards of the hole there is no target: just drag the ball. Hold the ball still over the green to zoom in close. If the map has the green's edge wrong, tap On green or Off green after you drop the ball, or use the Lie button. Drop an icon back on the tray to cancel. Swipe to move the map. To move an earlier ball, tap it first, then drag it. Tap a ball, target or the flag to zoom in, and tap again to zoom out.</p>
     </div>
   </div>
   <div class="bar" id="bar"></div>
@@ -1042,7 +1042,7 @@ function drawMap(){
   const ti=activeT(h);
   if(ti!=null&&h.shots[ti].tgt&&!(drag&&drag.zoomed)){const s=h.shots[ti],t=s.tgt,M='#ff3b30',on=drag&&drag.k==='t';
     o+=`<line x1="${s.x}" y1="${-s.y}" x2="${t.x}" y2="${-t.y}" stroke="${M}" stroke-width="${3*k}" stroke-linecap="round" stroke-dasharray="0 ${7*k}"/><g data-k="t" style="cursor:grab"><circle cx="${t.x}" cy="${-t.y}" r="${22*k}" fill="transparent"/><circle cx="${t.x}" cy="${-t.y}" r="${5.25*k}" fill="${M}" stroke="#fff" stroke-width="${1.5*k}"/>${on?`<g transform="translate(${t.x-18*k} ${-t.y-18*k}) scale(${k})">${XH}</g>`:''}</g>
-    ${(L=>L.map((q,j)=>`<text x="${t.x+(on?24:12)*k}" y="${-t.y+(4+(j-(L.length-1)/2)*14)*k}" font-size="${11*k}" fill="#fff">${q}</text>`).join(''))(tLabel(h,ti).split('\n'))}`}
+    ${(()=>{const sd=tSide((t.x-VB.x)/k,cw),g=(on?24:12)*k;return tLabel(h,ti).map((q,j)=>{const L=sd?sd==='l':!j;return`<text x="${t.x+(L?-g:g)}" y="${-t.y+(4+(sd?j*14-7:0))*k}" font-size="${11*k}" fill="#fff" stroke="#0e1a13" stroke-width="${2.5*k}" paint-order="stroke" text-anchor="${L?'end':'start'}">${q}</text>`}).join('')})()}`}
   // balls
   h.shots.forEach((s,i)=>{
     const sel=S.sel===i,dot=dotBall(h,i),d=dist(s,h.pin),x=s.x,y=-s.y,r=(dot?5.25:sel?10:8.5)*k;
@@ -1474,7 +1474,7 @@ const oldBall=(h,i)=>S.sel!==i&&(h.holed||(i>0&&i<h.shots.length-1));
 const dotBall=(h,i)=>(!h.holed&&i===h.shots.length-1)||!!(drag&&drag.moved&&drag.k===String(i));
 function hmHTML(h,ti){
   let o=`<div class="hm pin" data-k="pin">${FLAG}</div>`;
-  if(ti!=null&&h.shots[ti].tgt)o+=`<div class="hm t" data-k="t"><i></i><svg width="36" height="36" viewBox="0 0 36 36">${XH}</svg><span></span></div>`;
+  if(ti!=null&&h.shots[ti].tgt)o+=`<div class="hm t" data-k="t"><i></i><svg width="36" height="36" viewBox="0 0 36 36">${XH}</svg><span class="to"></span><span class="lf"></span></div>`;
   h.shots.forEach((s,i)=>{o+=`<div class="hm ball ${S.sel===i?'sel':''} ${oldBall(h,i)?'old':''}" data-k="${i}"><b>${i+1}</b>${(i===h.shots.length-1||S.sel===i||S.mode==='green')?'<span></span>':''}</div>`});
   return o;
 }
@@ -1482,11 +1482,12 @@ function syncHM(h){
   const el=GM.ov.el,ti=activeT(h),key=[h.shots.length,ti,S.sel,S.mode,h.holed,ti!=null&&!!h.shots[ti].tgt].join('|');
   if(el.dataset.key!==key){el.dataset.key=key;el.innerHTML=hmHTML(h,ti)}
   el.querySelectorAll('.hm').forEach(d=>{const k=d.dataset.k,sp=d.querySelector('span');
-    if(k==='pin')d._p=h.pin;else if(k==='t'){d._p=h.shots[ti].tgt;d.classList.toggle('drag',!!drag&&drag.k==='t');if(sp)sp.textContent=tLabel(h,ti)}else{const s=h.shots[+k];d._p=s;d.classList.toggle('dot',dotBall(h,+k));if(sp)sp.textContent=fmtD(s.lie,dist(s,h.pin))}});
+    if(k==='pin')d._p=h.pin;else if(k==='t'){d._p=h.shots[ti].tgt;d.classList.toggle('drag',!!drag&&drag.k==='t');const L=tLabel(h,ti);sp.textContent=L[0];d.querySelector('.lf').textContent=L[1]}else{const s=h.shots[+k];d._p=s;d.classList.toggle('dot',dotBall(h,+k));if(sp)sp.textContent=fmtD(s.lie,dist(s,h.pin))}});
   posHM();
 }
 function posHM(){if(!GM||!GM.ov.getProjection())return;const pr=GM.ov.getProjection(),h=H();
-  GM.ov.el.querySelectorAll('.hm').forEach(d=>{if(!d._p)return;const ll=toLL(h,d._p),pt=pr.fromLatLngToDivPixel(new google.maps.LatLng(ll.lat,ll.lng));d.style.transform=`translate(${pt.x}px,${pt.y}px)${GSC===1?'':` scale(${1/GSC})`}`})}
+  GM.ov.el.querySelectorAll('.hm').forEach(d=>{if(!d._p)return;const ll=toLL(h,d._p),pt=pr.fromLatLngToDivPixel(new google.maps.LatLng(ll.lat,ll.lng));if(d.dataset.k==='t'){const sd=tSide(pr.fromLatLngToContainerPixel(new google.maps.LatLng(ll.lat,ll.lng)).x,GM.div.clientWidth);d.classList.toggle('sl',sd==='l');d.classList.toggle('sr',sd==='r')}
+    d.style.transform=`translate(${pt.x}px,${pt.y}px)${GSC===1?'':` scale(${1/GSC})`}`})}
 function drawMapG(){
   const h=H(),div=$('#gmap');if(!div)return;
   if(!GM||GM.div!==div){
@@ -1538,8 +1539,10 @@ const shortG=(h,i)=>isSG(h.shots[i],dist(h.shots[i],h.pin));
 const aims=(h,i)=>h.shots[i].lie!=='green'&&!shortG(h,i);
 function activeT(h){const n=h.shots.length;if(drag&&drag.moved&&drag.dock&&drag.dock.kind==='ball')return aims(h,n-2)?n-2:null;if(S.sel!=null&&S.sel<n&&h.shots[S.sel].lie!=='green')return aims(h,S.sel)?S.sel:null;if(!h.holed&&aims(h,n-1))return n-1;return null}
 const planOn=h=>S.plan&&activeT(h)!=null;
-// the measured distance from the ball to the target, with no wind, roll or lie in it. Tee shots on par 4s and 5s add a second line: what the target leaves to the hole
-function tLabel(h,i){const s=h.shots[i],t=s.tgt;return Math.round(dist(s,t))+' yds'+(isLineT(h,i)?'\n'+Math.round(dist(t,h.pin))+' to hole':'')}
+// [ball to target, target to hole], both measured, with no wind, roll or lie in them. Drawn left and right of the target
+function tLabel(h,i){const s=h.shots[i],t=s.tgt,d=dist(t,h.pin);return[Math.round(dist(s,t))+' yds',d*3<1?'at the hole':(guess(t,h)==='green'?Math.round(d*3)+' ft':Math.round(d))+' to hole']}
+// too close to a side of the screen for a label there: 'r' puts both on the right, 'l' both on the left
+const tSide=(x,w)=>x<80?'r':x>w-100?'l':'';
 function isLineT(h,i){return(i===0||h.shots[i].lie==='tee')&&h.par>=4}
 function defT(h,i){const s=h.shots[i];
   if(isLineT(h,i)){if(h.cid){const d=Math.min(260,dist(s,h.pin)*.65),an=fwAng(raster(h),h,s,d);return{x:s.x+Math.sin(an)*d,y:s.y+Math.cos(an)*d}}
