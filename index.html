@@ -1240,6 +1240,7 @@ function endDrag(e){
       if(S.zoomOn===d.k)zoomOut(h);
       else if(d.k==='pin'||ti!=null){zoomCenter(d.k==='pin'?44:(isLineT(h,ti)?70:44),d.k==='pin'?h.pin:h.shots[ti].tgt);S.zoomV=useG(h)?null:VB;S.zoomOn=d.k}}
     else if(!useG(h))S.zoomV=VB;
+    if(d.moved&&d.k==='t')keepClub(h);
     persist(r);drawMap();hinfo()}
   else if(!d.moved)tapBall(+d.k);
   else afterDrop(+d.k,d.zoomed,d.was);
@@ -1622,7 +1623,7 @@ function renderPutt(){
 function firstPutt(h){const k=h.shots.findIndex(s=>s.lie==='green');return k<0?h.shots.length-1:k}
 /* ---------- shot details: club, wind, lie, situation ---------- */
 const CLUBS=['L','S','G','P','9','8','7','6','5','4','H','3','D'];
-const CLUBN={L:'Lob wedge',S:'Sand wedge',G:'Gap wedge',P:'Pitching wedge',H:'Hybrid',3:'3 wood',D:'Driver'};
+const CLUBN={L:'Lob wedge',S:'Sand wedge',G:'Gap wedge',P:'Pitching wedge',H:'Hybrid','5W':'5 wood',3:'3 wood',D:'Driver'};
 const clubName=c=>CLUBN[c]||(c+' iron');
 const teeD=(h,i)=>(i===0||h.shots[i].lie==='tee')&&h.par>=4;
 const effClub=(h,i)=>h.shots[i].club||(teeD(h,i)?'D':null);
@@ -1673,7 +1674,7 @@ function renderPane(){
   const hn=h.num||(r.cur||0)+1,head=s||S.pane==='course'?`<div class="pnh"><b>${S.pane==='wind'?'Wind · hole '+hn:S.pane==='course'?'Course · hole '+hn:'Shot '+(i+1)+' · '+fmtD(s.lie,dist(s,h.pin))}</b><button id="pcx" aria-label="Close">✕</button></div>`:'';
   let b='';
   if(S.pane==='club'){const limit=(i===0||s.lie==='tee')&&h.par>=4&&!S.allClubs&&!(s.club&&!['4','H','3','D'].includes(s.club));
-    const list=limit?['4','H','3','D']:CLUBS;
+    const list=limit?['4','H','3','D']:s.club==='5W'?[...CLUBS.slice(0,-2),'5W','3','D']:CLUBS;
     const ec=effClub(h,i);b=`<div class="clubs">${list.map(c=>`<button data-c="${c}" class="${ec===c?'on':''}" aria-label="${clubName(c)}">${c}</button>`).join('')}${limit?'<button id="cAll" class="wide">Other</button>':''}</div><p class="pn">${ec?clubName(ec):'Pick the club for this shot'}</p>`}
   else if(S.pane==='wind'){const w=windFor(r,r.cur||0)||{brg:holeBrg(h),mph:0},ang=w.brg-screenUp(h),has=!!windFor(r,r.cur||0);
     b=`<svg id="wc" viewBox="-60 -60 120 120" class="wc" role="slider" aria-label="Wind direction, drag to set"><circle r="56" class="wr"/>${['N','E','S','W'].map((t,j)=>'').join('')}<g transform="rotate(${ang.toFixed(1)})"><line y1="40" y2="-34" class="wa"/><path d="M0 -50l11 18h-22z" class="wh"/></g><circle r="5" class="wd"/></svg>
@@ -1690,7 +1691,8 @@ function renderPane(){
   el.innerHTML=head+b;
   const q=x=>el.querySelector(x);
   if(q('#pcx'))q('#pcx').onclick=()=>{S.pane=null;renderRail();if(S.plan&&S.view==='hole')hpInfo(H())};
-  el.querySelectorAll('[data-c]').forEach(x=>x.onclick=()=>{const c=x.dataset.c;s.club=(s.club===c&&!teeD(h,i))?null:c;S.pane=null;S.allClubs=false;persist(r);hinfo()});
+  el.querySelectorAll('[data-c]').forEach(x=>x.onclick=()=>{const c=x.dataset.c;s.club=(s.club===c&&!teeD(h,i))?null:c;S.pane=null;S.allClubs=false;const pr=HP.res;
+    if(s.club&&S.plan&&pr&&!pr.busy&&pr.tee&&pr.ti===i&&pr.clubs[s.club])pickClub(h,s.club);persist(r);if(S.plan||HP.lock)drawMap();hinfo()});
   if(q('#cAll'))q('#cAll').onclick=()=>{S.allClubs=true;renderPane()};
   el.querySelectorAll('[data-sr]').forEach(x=>x.onclick=()=>{const k=x.dataset.sr;s.ssiR=(s.ssiR===k||(!s.ssiR&&ssiRate(ssiCalc(h,s))===k))?null:k;S.pane=null;persist(r);hinfo()});
   el.querySelectorAll('[data-l2]').forEach(x=>x.onclick=()=>{const k=x.dataset.l2;setLie(h,i,k);S.pane=null;suggestFix(h,i);drawMap();hinfo()});
@@ -3116,7 +3118,7 @@ function hpCompute(h,ti,fast){
       for(const c of Object.keys(res.clubs)){const cb=res.clubs[c],top=cb.far?[]:res.cells.filter(x=>x.c===c&&!x.far&&x.sg>=cb.sg-0.02);let W=0,ax=0,ay=0;
         top.forEach(x=>{const w=x.sg-cb.sg+0.03;W+=w;ax+=x.x*w;ay+=x.y*w});if(W>0){ax/=W;ay/=W;const d0=dist(cb,st),k=d0/(Math.hypot(ax-st.x,ay-st.y)||1);res.clubs[c]={...cb,x:st.x+(ax-st.x)*k,y:st.y+(ay-st.y)*k}}}
       res.best=Object.values(res.clubs).reduce((a,x)=>beats(x,a)?x:a,null);zero();
-      if(!HP.picked||!HP.club||!res.clubs[HP.club])HP.club=res.best.c;if(!fast)drawMap();return}
+      if(!HP.picked||!HP.club||!res.clubs[HP.club])HP.club=res.clubs[st.club]?st.club:res.best.c;if(!fast)drawMap();return}
     // the best region is flat and the simulation is noisy: aim at the centre of the near-best cells
     const top=res.best&&res.best.far?[]:res.cells.filter(c=>!c.far&&c.sg>=res.best.sg-0.015);let W=0,cx=0,cy=0;top.forEach(c=>{const w=c.sg-res.best.sg+0.02;W+=w;cx+=c.x*w;cy+=c.y*w});
     if(W>0&&!res.rec){const p={x:cx/W,y:cy/W},sg2=evalAim(R,h,st,eSt,p,lieClub(spreadAt(B,swingD(h,st,p,dist(p,st))),st,false),NS,rollCtx(h,st,false,dist(p,st)));if(sg2>=res.best.sg-0.01)res.best={x:p.x,y:p.y,sg:Math.max(sg2,res.best.sg)}}
@@ -3240,8 +3242,8 @@ function hpInfo(h){
   const prg=$('#plrng');if(prg)prg.onclick=()=>{setSpm(SPM[(SPM.indexOf(spm())+1)%3]);HP.key=null;S.note='';if(spm()==='round'&&!r.rec){const i=spInfo(h,r);if(i.n<i.min)S.note=spText(i)}renderNote();drawMap()};
   el.querySelectorAll('[data-rg]').forEach(b=>b.onclick=()=>{changeCond('rough',b.dataset.rg)});
   el.querySelectorAll('[data-fm]').forEach(b=>b.onclick=()=>{changeCond('firm',b.dataset.fm)});
-  el.querySelectorAll('[data-pc]').forEach(b=>b.onclick=()=>{HP.club=b.dataset.pc;HP.picked=true;drawMap()});
-  const g=$('#plgo');if(g)g.onclick=()=>{const c=r.tee?(r.clubs[HP.club]||r.best):r.best,s=h.shots[r.ti];s.tgt=hpFinOf(h,r,c);persist(R());drawMap()};
+  el.querySelectorAll('[data-pc]').forEach(b=>b.onclick=()=>{pickClub(h,b.dataset.pc);drawMap();hinfo()});
+  const g=$('#plgo');if(g)g.onclick=()=>{const c=r.tee?(r.clubs[HP.club]||r.best):r.best,s=h.shots[r.ti];s.tgt={...hpFinOf(h,r,c),pl:1};keepClub(h);persist(R());drawMap();hinfo()};
   hpSliders(h,r&&r.ti===ti&&ti!=null&&!r.rec?r:null);
 }
 function hpSlider(h,show){hpSliders(h,show?HP.res:null)}
@@ -3293,17 +3295,27 @@ function hpSliders(h,r){
   const topLim=(pa&&!pa.hidden&&pa.offsetHeight?pa.getBoundingClientRect().bottom-mr.top:64)+8,room=mr.height-bt-topLim,trk=Math.max(56,Math.min(230,room-86));
   const tight=room-86<56;[ew,ed,er].forEach((e,k)=>{e.style.display=tight?'none':'';e.style.left=(10+58*k)+'px';e.style.top='auto';e.style.bottom=bt+'px';const w=e.querySelector('.plrw'),i=e.querySelector('input');w.style.height=trk+'px';i.style.width=trk+'px'});
 }
+// What you choose in Plan stays with the shot when Plan is off. A shot already hit keeps the club it was hit with.
+// tgt.pl marks a target Plan placed: it moves to the next club's best aim. Dragging one makes it your own line.
+function keepClub(h){const r=HP.res;if(!S.plan||!r||r.busy||!r.tee||!r.clubs[HP.club]||r.ti!==activeT(h)||h.holed||r.ti!==h.shots.length-1)return false;
+  const s=h.shots[r.ti];if(s.club===HP.club)return false;s.club=HP.club;return true}
+function pickClub(h,c){const r=HP.res,same=HP.club===c;HP.club=c;HP.picked=true;if(!r||r.busy||!r.clubs[c]||r.ti!==activeT(h)||h.holed||r.ti!==h.shots.length-1)return;
+  const s=h.shots[r.ti];keepClub(h);
+  if(!s.tgt||s.tgt.pl)s.tgt={...hpFinOf(h,r,r.clubs[c]),pl:1};
+  else if(!same){const a=hpAim0(h);if(a)s.tgt=hpFinOf(h,r,{x:a.t.x,y:a.t.y,c})} // your own line, at this club's distance
+  persist(R())}
 // auto lock: puts this shot's target on the best aim and keeps it there if the wind, club or lie changes; dragging the target releases it
 const lockKey=h=>R().id+':'+(R().cur||0)+':'+activeT(h);
 function autoLock(h){
   const r=HP.res;if(!HP.lock||drag||!r||r.busy||r.ti!==activeT(h))return;const s=h.shots[r.ti];
   if(!r.best){HP.lock=null;S.note='No clear chip-out found from here, so there is no best aim. Drag the target yourself.';dockUI();renderNote();return}
   const c=r.tee?(S.plan&&r.clubs[HP.club])||(s.club&&r.clubs[s.club])||r.best:r.best;
-  const f=hpFinOf(h,r,c);if(s.tgt&&dist(s.tgt,f)<=.5)return;
-  s.tgt=f;persist(R());if(c.c&&c.c!==effClub(h,r.ti))S.note=`Best aim is with ${teeName(c.c)}, carry ${Math.round(dist(s,c))} yds.`;
+  if(keepClub(h)){persist(R());renderRail()}
+  const f=hpFinOf(h,r,c);if(s.tgt&&dist(s.tgt,f)<=.5){s.tgt.pl=1;return}
+  s.tgt={...f,pl:1};persist(R());if(c.c&&c.c!==effClub(h,r.ti))S.note=`Best aim is with ${teeName(c.c)}, carry ${Math.round(dist(s,c))} yds.`;
   requestAnimationFrame(()=>{if(S.view==='hole'&&!drag){drawMap();hinfo()}})}
 function planSync(h){
-  const hk=R().id+':'+(R().cur||0);if(HP.hole!==hk){HP.hole=hk;HP.picked=false}
+  const hk=R().id+':'+(R().cur||0),sk=hk+':'+activeT(h);if(HP.shot!==sk){HP.shot=sk;HP.picked=false}
   const rk=hk+':'+activeT(h)+(fromRough(h.shots[activeT(h)])?'r':'');if(HP.rollFor!==rk){HP.rollFor=rk;HP.rollOff=0}
   if(HP.lock&&HP.lock!==lockKey(h))HP.lock=null;
   if(!S.plan&&!HP.lock){HP.key=null;HP.job++;hpInfo(h);hpG(h);return}
