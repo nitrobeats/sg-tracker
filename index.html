@@ -169,7 +169,7 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .ptp #putt{position:static;width:min(420px,100%);box-shadow:none;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;max-height:none;overflow:visible;padding:0}
 .dtname{width:100%;font-size:17px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin:4px 0 10px}
 .dtwho{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 8px}.dtwho b{font-size:20px}.dtwho small{color:var(--mute)}
-.editing .mtop,.editing .rail,.editing .pane,.editing #note,.editing #pbtn,.editing #putt,.editing #plinfo,.editing #pladj,.editing #sug,.editing .bar,.editing #tip{display:none!important}
+.editing .mtop,.editing .rail,.editing .pane,.editing #note,.editing #pbtn,.editing #putt,.editing #plinfo,.editing #pladj,.editing #sug,.editing #gsw,.editing .bar,.editing #tip{display:none!important}
 .edl{position:absolute;inset:0;z-index:4;pointer-events:none}.edl svg{position:absolute;inset:0;width:100%;height:100%}
 .vh{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#fff;border:3px solid #1d1d1f;pointer-events:auto;touch-action:none;box-shadow:0 1px 4px #0006}
 .edui{position:absolute;inset:0;z-index:8;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between}
@@ -178,6 +178,8 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .edp{margin:10px;padding:12px;border-radius:16px;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 8px #0003;display:grid;gap:8px}
 .edp small{color:var(--mute)}.edc{flex-wrap:nowrap;overflow-x:auto}.edc button{flex:none;min-height:38px;font-size:14px;padding:0 12px}.edp .row button{min-height:40px}.edc button i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;border:1px solid #0004}
 .sug{position:absolute;left:10px;right:10px;bottom:calc(12px + var(--dk,0px));z-index:7;padding:12px;border-radius:16px;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 1px 8px #0003;display:grid;gap:8px;font-size:15px}
+.gsw{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(20px + var(--dk,0px));z-index:5;display:flex;align-items:center;gap:10px;padding:5px 5px 5px 14px;border-radius:18px;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);color:var(--ink);box-shadow:0 1px 8px #0003;font-size:14px;font-weight:600;white-space:nowrap}
+.gsw .seg button{min-height:44px;padding:0 14px;font-size:15px}.gsw .seg button.on{background:var(--deep);color:#fff}
 .dtcup{fill:#1d1d1f;stroke:#fff;stroke-width:1.5}
 .wtres{display:grid;gap:2px;text-align:center;padding:18px}.wtres b{font-size:44px;letter-spacing:-.03em}.wtres small,.wtres span{color:var(--mute)}
 .plinfo{position:absolute;left:10px;right:76px;top:58px;z-index:5;display:grid;gap:6px;pointer-events:none}
@@ -694,7 +696,24 @@ function suggestFix(h,i){const s=h.shots[i];if(!h.cid||!s||i===0)return;const G=
   else if(s.lie==='sand'&&c!==3)o={t:'waste',r:6,msg:"The map doesn't show sand here. Mark a waste area at this spot?"};
   else if(s.lie!=='recovery'&&s.circ!=='recovery'&&c===6&&['fairway','rough'].includes(s.lie))o={t:'safe',r:8,msg:"The map shows trees here. Clear the trees from this spot?"};
   S.sug=o?{...o,p:{x:p.x,y:p.y},hole:R().cur||0}:null;sugUI()}
-function sugUI(){let el=$('#sug');const mw=$('#mw');if(!mw)return;const o=S.sug;
+// On green / Off green: the map's edge can be a yard or two out, so a ball dropped on, off or beside the green can be put right with one tap
+const GNEAR=10; // yards outside the green's edge where the switch still shows
+function nearGreen(h,p){for(let q=1;q<=GNEAR;q++)for(let a=0;a<24;a++)if(guess({x:p.x+Math.cos(a*Math.PI/12)*q,y:p.y+Math.sin(a*Math.PI/12)*q},h)==='green')return true;return false}
+// off the green: the map's lie there, or the nearest fairway or rough if the map has the ball on the green
+function offLie(h,p){const g=guess(p,h);if(g!=='green')return g;
+  for(let q=.5;q<=40;q+=.5)for(let a=0;a<24;a++){const l=guess({x:p.x+Math.cos(a*Math.PI/12)*q,y:p.y+Math.sin(a*Math.PI/12)*q},h);if(l==='fairway'||l==='rough')return l}
+  return'rough'}
+function setLie(h,i,k){const s=h.shots[i],was=s.lie;s.lieD=k;s.lie=k==='thick'?'rough':k;
+  if((was==='green')!==(s.lie==='green')){if(s.lie!=='green')PS.open=false;if(i===h.shots.length-1&&!h.holed){fitShot(h);if(S.mode==='green')S.zoomOn='b'+i}}
+  persist(R())}
+function greenAsk(h,i,was){const s=h.shots[i];S.gsw=i>0&&(s.lie==='green'||(was==='green'&&dist(s,h.pin)<=SGR)||nearGreen(h,s))?{h,i,x:s.x,y:s.y}:null}
+function gswUI(){let el=$('#gsw');const mw=$('#mw'),h=H(),o=S.gsw,s=o&&o.h===h?h.shots[o.i]:null;
+  if(!mw||!s||s.x!==o.x||s.y!==o.y||S.sug||puttingOn(h)||planOn(h)||(drag&&drag.moved)){if(el)el.remove();return}
+  if(!el){el=document.createElement('div');el.id='gsw';el.className='gsw';mw.appendChild(el)}
+  const on=s.lie==='green';
+  el.innerHTML=`<span>Ball ${o.i+1}</span><div class="seg" role="group" aria-label="Is ball ${o.i+1} on the green?"><button data-gs="1" class="${on?'on':''}" aria-pressed="${on}">On green</button><button data-gs="" class="${on?'':'on'}" aria-pressed="${!on}">Off green</button></div>`;
+  el.querySelectorAll('[data-gs]').forEach(b=>b.onclick=()=>{const g=!!b.dataset.gs;if(g===(s.lie==='green'))return;setLie(h,o.i,g?'green':offLie(h,s));drawMap();hinfo()})}
+function sugUI(){gswUI();let el=$('#sug');const mw=$('#mw');if(!mw)return;const o=S.sug;
   if(!o||o.hole!==(R().cur||0)){if(el)el.remove();return}
   if(!el){el=document.createElement('div');el.id='sug';el.className='sug';mw.appendChild(el)}
   el.innerHTML=`<span>${esc(o.msg)}</span><div class="row"><button id="sgNo">Not now</button><button id="sgYes" class="pri">Mark it</button></div>`;
@@ -869,7 +888,7 @@ function vHole(){
       <div class="row"><button id="rsum" class="pri">Round summary</button><button id="exit">Exit to rounds</button></div>
       ${h.cid?`<div class="row"><button id="edit">Edit course hazards</button><button id="teesv">Save tee box</button>${teeSaved(h)?'<button id="teers">Reset tee box</button>':''}</div>
       <p class="help">Tee box in the wrong place? Drag the tee ball to where it really is, then tap Save tee box. Every future round${h.tee?` from the ${esc((getCard(h.cid)||{tees:[]}).tees.find(t=>t.k===h.tee)?.name||'same')} tees`:''} and Plan will start there.</p>`:''}
-      <p class="help">Drag the target to where you want the ball to finish, or tap Auto lock for the best one. Off the tee on par 4s and 5s, the number beside it is what the shot leaves to the hole. On other shots it is the measured distance from the ball to the target. Then drag the ball to where the shot finished. Within 50 yards of the hole there is no target: just drag the ball. Hold the ball still over the green to zoom in close. Drop an icon back on the tray to cancel. Swipe to move the map. To move an earlier ball, tap it first, then drag it. Tap a ball, target or the flag to zoom in, and tap again to zoom out.</p>
+      <p class="help">Drag the target to where you want the ball to finish, or tap Auto lock for the best one. Off the tee on par 4s and 5s, the number beside it is what the shot leaves to the hole. On other shots it is the measured distance from the ball to the target. Then drag the ball to where the shot finished. Within 50 yards of the hole there is no target: just drag the ball. Hold the ball still over the green to zoom in close. If the map has the green's edge wrong, tap On green or Off green after you drop the ball, or use the Lie button. Drop an icon back on the tray to cancel. Swipe to move the map. To move an earlier ball, tap it first, then drag it. Tap a ball, target or the flag to zoom in, and tap again to zoom out.</p>
     </div>
   </div>
   <div class="bar" id="bar"></div>
@@ -891,7 +910,7 @@ function vHole(){
   if($('#teers'))$('#teers').onclick=()=>{const e=ceOf(h.cid);if(e.tees)delete e.tees[teeKey(h)];ceSave();
     const fresh=courseHole(h.cid,h.ci,h.tee||null);h.shots[0]={...h.shots[0],x:fresh.shots[0].x,y:fresh.shots[0].y};if(!h.tee)h.yds=fresh.yds;h.len=fresh.len;persist(r);
     S.note=`Hole ${h.num} is back to the mapped tee box.`;$('#sheet').hidden=true;drawMap();renderNote()};
-  $('#pbtn').onclick=()=>{PS.open=true;renderPutt();fitShot(H());drawMap()};
+  $('#pbtn').onclick=()=>{PS.open=true;S.gsw=null;renderPutt();fitShot(H());drawMap()};
   if(useG(h)){const sl=$('#gslot');if(GM){sl.replaceWith(GM.div);GM.fit=true}else{const d=document.createElement('div');d.id='gmap';sl.replaceWith(d)}}
   bindMap();
   drawMap();hinfo();
@@ -1054,7 +1073,7 @@ function tip(e){
   t.style.left=x+'px';t.style.top=y+'px';
 }
 function startDrag(e,k,isNew){if(k==='t')HP.lock=null;
-  drag={k,id:e.pointerId,x:e.clientX,y:e.clientY,moved:isNew,isNew,ti:k==='t'?activeT(H()):null,touch:e.pointerType==='touch'};S.note='';
+  drag={k,id:e.pointerId,x:e.clientX,y:e.clientY,moved:isNew,isNew,ti:k==='t'?activeT(H()):null,was:/^\d+$/.test(k)&&H().shots[+k]?H().shots[+k].lie:null,touch:e.pointerType==='touch'};S.note='';
   e.preventDefault();
 }
 function dragZoomW(h,k){if(k==='pin')return 44;if(k==='t')return isLineT(h,drag.ti)?70:44;return 0}
@@ -1188,7 +1207,7 @@ window.addEventListener('pointermove',e=>{
   if(!drag.moved&&!drag.dock&&useG(H())&&GM){drag.gm=true;GM.map.setOptions({gestureHandling:'none'})}
   drag.moved=true;e.preventDefault();moveTo(e);
 },{passive:false});
-function afterDrop(i,close){
+function afterDrop(i,close,was){
   S.zoomV=useG(H())||!VB?null:VB;S.zoomOn='b'+i;
   const h=H(),r=R();S.sel=null;const s=h.shots[i],hz=i>0&&hazAt(s,h),p=h.shots[i-1];
   if(hz==='water'||hz==='ob')p.hit={x:s.x,y:s.y}; // where it really finished, before the drop
@@ -1197,6 +1216,7 @@ function afterDrop(i,close){
   if(hz==='ob'){p.pen=Math.max(1,p.pen||0);s.x=p.x;s.y=p.y;s.lie=p.lie;
     S.note=`Shot ${i} went out of bounds: 1 penalty stroke added (stroke and distance). Ball ${i+1} is back where shot ${i} was played.`}
 
+  if(hz)S.gsw=null;else greenAsk(h,i,was);
   // the newest ball: fit the screen to the next shot
   const from=VB,next=i>0&&i===h.shots.length-1;
   if(next){fitShot(h);if(S.mode==='green')S.zoomOn='b'+i}else if(close){setMode(s.lie==='green'?'green':'hole');S.zoomOn='b'+i}
@@ -1222,7 +1242,7 @@ function endDrag(e){
     else if(!useG(h))S.zoomV=VB;
     persist(r);drawMap();hinfo()}
   else if(!d.moved)tapBall(+d.k);
-  else afterDrop(+d.k,d.zoomed);
+  else afterDrop(+d.k,d.zoomed,d.was);
 }
 // a new first finger means any drag still open lost its ending: close it so the map is not left stuck
 window.addEventListener('pointerdown',e=>{if(!drag||!e.isPrimary)return;if(drag.moved)endDrag({type:'pointercancel',pointerId:drag.id,clientX:-1,clientY:-1});else drag=null},true);
@@ -1638,7 +1658,7 @@ function renderRail(noPane){
   if(s&&!isPutt)tabs.push(['club','Club',effClub(h,i)||'–']);
   tabs.push(['wind','Wind',w&&w.mph?`<span class="wi"><svg width="16" height="16" viewBox="-8 -8 16 16" style="transform:rotate(${(w.brg-screenUp(h)).toFixed(0)}deg)"><path d="M0 7V-3" stroke="currentColor" stroke-width="2.2"/><path d="M0 -8l5 6h-10z" fill="currentColor"/></svg>${w.mph}</span>`:'–']);
   tabs.push(['course','Course',fm().n]);
-  if(s&&!isPutt&&!isTee){tabs.push(['lie','Lie',({thick:'Thick'})[s.lieD]||({fairway:'Fwy',rough:'Rgh',sand:'Sand',recovery:'Rec',tee:'Tee',green:'Grn'})[s.lie]]);tabs.push(['circ','Shot',s.circ?({clear:'Clear',obstructed:'Obst',chipout:'Rec',recovery:'Rec',penalty:'Pen'})[s.circ]:'–'])}
+  if(s&&!isTee)tabs.push(['lie','Lie',s.lieD==='thick'&&s.lie==='rough'?'Thick':({fairway:'Fwy',rough:'Rgh',sand:'Sand',recovery:'Rec',tee:'Tee',green:'Grn'})[s.lie]]);if(s&&!isPutt&&!isTee){tabs.push(['circ','Shot',s.circ?({clear:'Clear',obstructed:'Obst',chipout:'Rec',recovery:'Rec',penalty:'Pen'})[s.circ]:'–'])}
   if(S.pane&&!tabs.some(t=>t[0]===S.pane))S.pane=null;
   el.innerHTML=tabs.map(([k,l,v])=>`<button data-p="${k}" class="${S.pane===k?'on':''}"><small>${l}</small><b>${v}</b></button>`).join('');
   el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{S.pane=S.pane===b.dataset.p?null:b.dataset.p;if(S.pane&&HP.open){HP.open=false}renderRail();if(S.plan&&S.view==='hole')hpInfo(H())});
@@ -1659,7 +1679,7 @@ function renderPane(){
       <p class="pn sm">Set for this shot and carries on to later shots and holes, turning with each one. Earlier shots keep their wind.</p>`}
   else if(S.pane==='course'){const row=(n,a,o,k)=>`<div class="pl">${n}</div><div class="spd seg">${Object.entries(o).map(([v,x])=>`<button data-${a}="${v}" class="${k===v?'on':''}" aria-pressed="${k===v}">${x.n}</button>`).join('')}</div>`;
     b=row('Firmness','cf',FIRM,firmKey())+row('Rough','cr',ROUGH,roughKey())+`<p class="pn sm">${(r.cur||0)?`Applies from hole ${hn} on. Earlier holes keep their conditions and strokes gained.`:'Applies from this hole on. You can change it again on any hole.'}</p>`}
-  else if(S.pane==='lie'){b=`<div class="g2">${LIED.map(([k,l])=>`<button data-l2="${k}" class="${(s.lieD==='thick'&&s.lie==='rough'?'thick':s.lie)===k?'on':''}">${l}</button>`).join('')}</div>
+  else if(S.pane==='lie'){b=`<div class="g2">${(s.lie==='green'||dist(s,h.pin)<=SGR?[...LIED,['green','Green']]:LIED).map(([k,l])=>`<button data-l2="${k}" class="${(s.lieD==='thick'&&s.lie==='rough'?'thick':s.lie)===k?'on':''}">${l}</button>`).join('')}</div>
       <p class="pn sm">${s.lieD==='thick'&&s.lie==='rough'?(isMapped(h)?'Judged against a tour player hitting from thick rough here.':'Thick rough counts as rough plus '+THICK.toFixed(2)+' strokes.'):''}</p>
       ${isSG(s,dist(s,h.pin))?(()=>{const auto=ssiCalc(h,s),cur=s.ssiR||ssiRate(auto),v=ssiOf(h,s),a=ssiAdj(v,h,s.lie);return`<div class="pl">Green to work with</div><div class="spd seg">${['easy','med','hard'].map(k=>`<button data-sr="${k}" class="${cur===k?'on':''}">${RATEN[k]}</button>`).join('')}</div><p class="pn sm">Short-sided index ${auto.toFixed(2)} from the map${s.ssiR?', overridden':''}. ${a>=0?'+':'−'}${Math.abs(a).toFixed(2)} strokes vs an average leave.</p>`})():''}`}
   else if(S.pane==='circ'){if(s.circ==='chipout')s.circ='recovery';b=`<div class="g2">${CIRC.map(([k,l])=>`<button data-ci="${k}" class="${s.circ===k?'on':''}">${l}</button>`).join('')}</div>
@@ -1670,7 +1690,7 @@ function renderPane(){
   el.querySelectorAll('[data-c]').forEach(x=>x.onclick=()=>{const c=x.dataset.c;s.club=(s.club===c&&!teeD(h,i))?null:c;S.pane=null;S.allClubs=false;persist(r);hinfo()});
   if(q('#cAll'))q('#cAll').onclick=()=>{S.allClubs=true;renderPane()};
   el.querySelectorAll('[data-sr]').forEach(x=>x.onclick=()=>{const k=x.dataset.sr;s.ssiR=(s.ssiR===k||(!s.ssiR&&ssiRate(ssiCalc(h,s))===k))?null:k;S.pane=null;persist(r);hinfo()});
-  el.querySelectorAll('[data-l2]').forEach(x=>x.onclick=()=>{const k=x.dataset.l2;s.lieD=k;s.lie=k==='thick'?'rough':k;S.pane=null;persist(r);suggestFix(h,i);drawMap();hinfo()});
+  el.querySelectorAll('[data-l2]').forEach(x=>x.onclick=()=>{const k=x.dataset.l2;setLie(h,i,k);S.pane=null;suggestFix(h,i);drawMap();hinfo()});
   el.querySelectorAll('[data-ci]').forEach(x=>x.onclick=()=>{const k=x.dataset.ci,p=h.shots[i-1];
     if(s.circ==='penalty'&&k!=='penalty'){p.pen=0;if(s.hz){s.x=s.hz.x;s.y=s.hz.y;s.lie=guess(s,h);delete s.hz}s.pmode=null}
     s.circ=s.circ===k&&k!=='penalty'?null:k;if(k==='penalty'&&p)p.pen=Math.max(1,p.pen||0);else S.pane=null;persist(r);suggestFix(h,i);drawMap();hinfo()});
