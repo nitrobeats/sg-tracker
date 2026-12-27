@@ -106,7 +106,7 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .prf input[type=number]{flex:1;width:0;padding:0;text-align:center;font-size:28px;font-weight:700;background:transparent;appearance:textfield;-moz-appearance:textfield}
 .prf input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 @media(max-width:350px){.prf{padding:12px 4px}.prf div{gap:0}.prf button{width:38px}.prf input[type=number]{font-size:20px}}
-.prv .dtgo{margin:14px 0 6px}#prout .wtres{margin-top:14px}
+.prv .dtgo{margin:14px 0 6px}.prbk{background:none;border:0;padding:0;min-height:44px;margin-top:8px;color:var(--deep);font-weight:600}#prout .wtres{margin-top:14px}
 .prr{padding:10px 0;border-bottom:1px solid var(--line)}.prh{display:flex;align-items:center;gap:10px}.prh span{display:grid;margin-right:auto}.prh small{color:var(--mute);font-size:14px}
 .prm{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
 .prms{flex:1;overflow-y:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;text-align:center;gap:10px;padding:20px}
@@ -792,7 +792,7 @@ function vRounds(){
     return`<div class="rcw"><button class="rcm" data-rm="${esc(r.id)}" aria-label="Round options" aria-expanded="${m}">⋯</button>${m?`<div class="rcmenu">${RM.ask?`<span>Delete this round and all its shots? This can't be undone.</span><div class="row"><button data-rx>Cancel</button><button class="danger" data-rdel="${esc(r.id)}">Delete</button></div>`:`<button class="danger" data-rask>Delete round</button><button data-rx>Cancel</button>`}</div>`:''}<button class="rc" data-r="${esc(r.id)}"><b>${esc(r.course||'Untitled course')}</b><span class="big ${c.pend?'':cls(c.tot)}"${c.pend?' style="font-size:15px;font-weight:500;color:var(--mute)"':''}>${c.pend?'Scoring…':c.played?f2(c.tot):'–'}</span><small>${esc(r.date)} · ${c.played}/${r.holes.length} holes${sc!=null?` · ${c.strokes} (${sc>0?'+':''}${sc===0?'E':sc})`:''}</small></button></div>`}).join('');
   app.innerHTML=`<section class="hero"><div class="wrap"><h1>Strokes gained, shot by shot</h1><p>Drag each shot onto the hole. The distance to the pin updates as you drag, and every shot is scored against an approximate PGA Tour baseline.</p><div class="row" style="margin-top:0"><button class="pri" id="nb">Start a round</button><button id="dtb" class="ghost">Dispersion testing</button><button id="wtb" class="ghost">Wedge test</button><button id="ptb" class="ghost">Putting test</button><button id="prb" class="ghost">Putt read</button><button id="swb" class="ghost">Swing analysis</button></div></div></section>
   <div class="wrap"><h2>Your rounds</h2>${rounds.length?`<div class="cards">${list}</div>`:`<p class="note">No rounds yet.</p>`}${rounds.some(r=>r.id==='demo-dunes-72')?'':`<div class="row"><button id="smp">Load demo round (72 at the Dunes)</button></div>`}<button class="rc" id="bkcard" style="margin-top:16px;width:100%"><b>Backup &amp; sync ›</b><small>${bkLine()}</small></button></div>`;
-  $('#bkcard').onclick=()=>go('backup');$('#nb').onclick=()=>go('new');$('#dtb').onclick=()=>{dtTab.t='play';go('dt')};$('#wtb').onclick=()=>{wtTab.t='play';go('wt')};$('#prb').onclick=()=>{PRS.msg='';go('read')};$('#swb').onclick=()=>{SW.menu=null;go('swing')};$('#ptb').onclick=()=>{dtTab.t='res';dtTab.r='putt';dtTab.ptLast=null;go('dt')};
+  $('#bkcard').onclick=()=>go('backup');$('#nb').onclick=()=>go('new');$('#dtb').onclick=()=>{dtTab.t='play';go('dt')};$('#wtb').onclick=()=>{wtTab.t='play';go('wt')};$('#prb').onclick=()=>{PRS.msg='';PRS.back=null;go('read')};$('#swb').onclick=()=>{SW.menu=null;go('swing')};$('#ptb').onclick=()=>{dtTab.t='res';dtTab.r='putt';dtTab.ptLast=null;go('dt')};
   if($('#smp'))$('#smp').onclick=()=>{try{const r=JSON.parse($('#demo-round').textContent);r.upd=Date.now();rounds.unshift(r);persist(r);S.rid=r.id;go('summary')}catch(e){}};
   app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{S.rid=b.dataset.r;S.mode='hole';go('hole')});
   app.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{RM.id=RM.id===b.dataset.rm?null:b.dataset.rm;RM.ask=false;vRounds()});
@@ -865,10 +865,11 @@ function vHole(){
         <label class="len"><input type="number" id="len" inputmode="numeric" min="50" max="700" value="${h.len}"> yds</label>
         <div class="chips" id="hz"><button data-z="water" class="${h.water!==false?'on':''}">Water right</button><button data-z="ob" class="${h.ob!==false?'on':''}">OB left</button></div></div>`}
       <div id="hinfo"></div>
+      <div class="row"><button id="rpr">Putt read</button></div>
       <div class="row"><button id="rsum" class="pri">Round summary</button><button id="exit">Exit to rounds</button></div>
       ${h.cid?`<div class="row"><button id="edit">Edit course hazards</button><button id="teesv">Save tee box</button>${teeSaved(h)?'<button id="teers">Reset tee box</button>':''}</div>
       <p class="help">Tee box in the wrong place? Drag the tee ball to where it really is, then tap Save tee box. Every future round${h.tee?` from the ${esc((getCard(h.cid)||{tees:[]}).tees.find(t=>t.k===h.tee)?.name||'same')} tees`:''} and Plan will start there.</p>`:''}
-      <p class="help">Drag the target to where you want the ball to finish, or tap Auto lock for the best one. Then drag the ball to where the shot finished. Within 50 yards of the hole there is no target: just drag the ball. Hold the ball still over the green to zoom in close. Drop an icon back on the tray to cancel. Swipe to move the map. To move an earlier ball, tap it first, then drag it. Tap a ball, target or the flag to zoom in, and tap again to zoom out.</p>
+      <p class="help">Drag the target to where you want the ball to finish, or tap Auto lock for the best one. Off the tee on par 4s and 5s, the number beside it is what the shot leaves to the hole. On other shots it is the measured distance from the ball to the target. Then drag the ball to where the shot finished. Within 50 yards of the hole there is no target: just drag the ball. Hold the ball still over the green to zoom in close. Drop an icon back on the tray to cancel. Swipe to move the map. To move an earlier ball, tap it first, then drag it. Tap a ball, target or the flag to zoom in, and tap again to zoom out.</p>
     </div>
   </div>
   <div class="bar" id="bar"></div>
@@ -884,7 +885,7 @@ function vHole(){
   if($('#vs'))$('#vs').onclick=()=>{S.sat=!S.sat;try{localStorage.setItem('sgtracker.sat',S.sat?'1':'0')}catch(e){}$('#vs').classList.toggle('on',S.sat);drawMap()};
   $('#vh').onclick=()=>setMode('hole');if($('#vp'))$('#vp').onclick=()=>{S.plan=!S.plan;$('#vp').classList.toggle('on',S.plan);if(!S.zoomOn){S.zoomV=null;if(GM)GM.fit=true}drawMap()};$('#vg').onclick=()=>setMode('green');
   $('#shx').onclick=()=>{S.sheet=false;$('#sheet').hidden=true};
-  $('#rsum').onclick=()=>go('summary');$('#exit').onclick=()=>go('rounds');if($('#edit'))$('#edit').onclick=edOn;
+  $('#rpr').onclick=prFromHole;$('#rsum').onclick=()=>go('summary');$('#exit').onclick=()=>go('rounds');if($('#edit'))$('#edit').onclick=edOn;
   if($('#teesv'))$('#teesv').onclick=()=>{const e=ceOf(h.cid);e.tees=e.tees||{};e.tees[teeKey(h)]=toCourse(h,h.shots[0]);ceSave();
     S.note=`Tee box saved for hole ${h.num}. Future rounds and Plan start here.`;$('#sheet').hidden=true;renderNote()};
   if($('#teers'))$('#teers').onclick=()=>{const e=ceOf(h.cid);if(e.tees)delete e.tees[teeKey(h)];ceSave();
@@ -1517,7 +1518,8 @@ const shortG=(h,i)=>isSG(h.shots[i],dist(h.shots[i],h.pin));
 const aims=(h,i)=>h.shots[i].lie!=='green'&&!shortG(h,i);
 function activeT(h){const n=h.shots.length;if(drag&&drag.moved&&drag.dock&&drag.dock.kind==='ball')return aims(h,n-2)?n-2:null;if(S.sel!=null&&S.sel<n&&h.shots[S.sel].lie!=='green')return aims(h,S.sel)?S.sel:null;if(!h.holed&&aims(h,n-1))return n-1;return null}
 const planOn=h=>S.plan&&activeT(h)!=null;
-function tLabel(h,i){const s=h.shots[i],t=s.tgt;if(isLineT(h,i))return Math.round(dist(s,t))+' yds';const d=dist(t,h.pin);return d*3<1?'At the pin':guess(t,h)==='green'?Math.round(d*3)+' ft':Math.round(d)+' yds'}
+// tee shots on par 4s and 5s: what the target leaves to the hole. Every other shot: the measured distance from the ball to the target, with no wind, roll or lie in it
+function tLabel(h,i){const s=h.shots[i],t=s.tgt;return isLineT(h,i)?Math.round(dist(t,h.pin))+' to hole':Math.round(dist(s,t))+' yds'}
 function isLineT(h,i){return(i===0||h.shots[i].lie==='tee')&&h.par>=4}
 function defT(h,i){const s=h.shots[i];
   if(isLineT(h,i)){if(h.cid){const d=Math.min(260,dist(s,h.pin)*.65),an=fwAng(raster(h),h,s,d);return{x:s.x+Math.sin(an)*d,y:s.y+Math.cos(an)*d}}
@@ -2370,6 +2372,12 @@ function prAim(aim){const c=Math.abs(aim),e=c-PR_HOLE,side=aim<0?'left':'right';
 function prTilt(beta,gamma){const b=beta*Math.PI/180,g=gamma*Math.PI/180,z=Math.cos(b)*Math.cos(g);
   return{z,l:Math.sin(b)/Math.abs(z)*100,u:Math.cos(b)*Math.sin(g)/Math.abs(z)*100}}
 const PRS={r:null,ms:null,man:false,msg:''};
+const prClear=()=>Object.assign(PRS,{r:null,man:false,grain:null,gopen:false,dbl:false,flip:null,msg:''});
+// opened from a round's ⋯ menu: a ball on the green fills in the length, and a read from an earlier putt is cleared
+function prFromHole(){const h=H(),b=h.shots.at(-1),on=!h.holed&&b.lie==='green',ft=Math.round(dist(b,h.pin)*3),key=[S.rid,R().cur||0,on?h.shots.length+':'+ft:''].join('|');
+  if(PRS.key!==key){PRS.key=key;prClear();if(on){PR.len=Math.max(2,Math.min(99,ft));prSave()}}
+  PRS.msg='';PRS.back={putt:PS.open};go('read')}
+function prBack(){const o=PRS.back&&PRS.back.putt;PRS.back=null;go('hole');if(o){PS.open=true;renderPutt();fitShot(H());drawMap()}}
 const prFlip=()=>PRS.dbl?Math.max(.5,Math.min(PR.len-.5,PRS.flip||PR.len/2)):null;
 // where each reading goes, in feet from the ball: 1/3 and 2/3, or the middle of each break
 const prAt=i=>{const f=prFlip();return f?(i?(f+PR.len)/2:f/2):PR.len*(i+1)/3};
@@ -2509,7 +2517,7 @@ function vRead(){
   const st=(k,lab,v,un)=>`<div class="prf"><label for="pr${k}">${lab}</label><div><button data-pd="${k}" data-s="-1" aria-label="Less ${lab.toLowerCase()}">−</button><input type="number" inputmode="decimal" id="pr${k}" value="${v}"><button data-pd="${k}" data-s="1" aria-label="More ${lab.toLowerCase()}">+</button></div><small>${un}</small></div>`;
   const rd=(r,i)=>`<div class="prr"><div class="prh"><span><b>${PRS.dbl?(i?'Second break, ':'First break, '):''}${prFt(prAt(i))} from the ball</b><small>${prSide(r)}, ${prUp(r)}</small></span>${PRS.man?'':`<button data-re="${i}">Retake</button>`}</div>
     ${PRS.man?`<div class="prm"><button data-ma="${i},l,1">Left higher</button><button data-ma="${i},l,-1">Right higher</button><button data-ma="${i},u,1">More uphill</button><button data-ma="${i},u,-1">More downhill</button></div>`:''}</div>`;
-  app.innerHTML=`<div class="wrap prv"><h2>Putt read</h2>
+  app.innerHTML=`<div class="wrap prv">${PRS.back?`<button id="prbk" class="prbk">‹ Back to hole ${H().num||(R().cur||0)+1}</button>`:''}<h2>Putt read</h2>
   ${PRS.msg?`<p class="hnote" role="status">${esc(PRS.msg)}</p>`:''}
   <div class="prin">${st('len','Length',PR.len,'feet')}${st('stimp','Stimp',PR.stimp,'green speed')}</div>
   ${prGrainUI()}${prDblUI()}
@@ -2531,7 +2539,8 @@ function vRead(){
   app.querySelectorAll('[data-re]').forEach(b=>b.onclick=()=>prStart('one',+b.dataset.re));
   app.querySelectorAll('[data-ma]').forEach(b=>b.onclick=()=>{const[i,k,s]=b.dataset.ma.split(','),r=PRS.r[i];r[k]=Math.round(Math.max(-PR_MAX,Math.min(PR_MAX,r[k]+s*.5))*10)/10;const y=scrollY;vRead();window.scrollTo(0,y)});
   // a finished read is cleared first, because grain and double breaker belong to one putt
-  $('#prgo').onclick=()=>{if(!PRS.r)return prStart('putt');Object.assign(PRS,{r:null,man:false,grain:null,gopen:false,dbl:false,flip:null,msg:''});vRead();window.scrollTo(0,0)};$('#prz').onclick=()=>prStart('zero');
+  $('#prgo').onclick=()=>{if(!PRS.r)return prStart('putt');prClear();vRead();window.scrollTo(0,0)};$('#prz').onclick=()=>prStart('zero');
+  if($('#prbk'))$('#prbk').onclick=prBack;
   $('#prman').onclick=()=>{PRS.man=!PRS.man;PRS.msg='';if(!PRS.r)PRS.r=[{l:0,u:0},{l:0,u:0}];vRead()};
 }
 
