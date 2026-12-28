@@ -3059,15 +3059,17 @@ function ocFit(){const k=ocKey();if(OCF&&OCF.k===k)return OCF.f;const c=S.view==
 function spInfo(h,r){const f=ocFit(),t=dtFit(),st=h.shots[r.ti];if(r.tee)return{t:!!t.tee[HP.club],n:f.n.tee[HP.club]||0,min:SPMIN.tee,cap:f.cap[HP.club],what:teeName(HP.club).toLowerCase()+' tee shot'};
   const w=dist(st,h.pin)<=105;return{t:!!(w&&t.wedge||t.app),n:f.n[w?'wedge':'app'],min:SPMIN[w?'wedge':'app'],what:w?'wedge shot':'approach'}}
 function spText(i){const p=i.n===1?i.what:i.what==='approach'?'approaches':i.what+'s';
-  return i.n>=i.min?`Spread from ${i.n} ${p} you logged, accurate to about ±${Math.round(100/Math.sqrt(2*(i.n-1)))}%.${i.cap?` Long/short is held to ${i.cap.mine?'your range test':'the tour player\'s spread'} +30%, because logged tee distances include entry mistakes, slope and conditions.`:''}`:`${i.n?`Only ${i.n}`:'No'} ${p} logged yet. Plan needs ${i.min}, so it's using ${i.t?'your range test +30%':'the tour player\'s spread'} for now.`}
+  return i.n>=i.min?`Spread from ${i.n} ${p} you logged, accurate to about ±${Math.round(100/Math.sqrt(2*(i.n-1)))}%.${i.cap?` Long/short is held to ${i.cap.mine?'your range test':'the tour player\'s spread'} +30%, because logged tee distances include entry mistakes, slope and conditions.`:''} The tilt is ${dtFit().tilt?'from your range test':'the tour player\'s'}.`:`${i.n?`Only ${i.n}`:'No'} ${p} logged yet. Plan needs ${i.min}, so it's using ${i.t?'your range test +30%':'the tour player\'s spread'} for now.`}
 function bag(){
   const b=DEMO_BAG.map(([c,d,lat,lon])=>({c,d,lat,lon,bl:0,bd:0,rho:DEMO_RHO}));
   if(PL.src!=='mine')return b;
   // your range test is tighter than the course (lies, pressure, conditions): +30%
-  const f=dtFit(),g=spm()==='round'?ocFit():null,K=ON_COURSE,tl=(g&&g.tilt)||f.tilt,rho=tl?tl.rho:DEMO_RHO;
+  const f=dtFit(),g=spm()==='round'?ocFit():null,K=ON_COURSE,
+    // the tilt always comes from the range test: logged finishes also hold roll, slope and marking errors, which can cancel or flip it
+    rho=f.tilt?f.tilt.rho:DEMO_RHO;
   const from=(x,f,k)=>{const t=f.tee[x.c];if(t)return{c:x.c,d:Math.round(t.d),lat:t.lat*k,lon:t.lon*k,bl:t.bl,bd:0,rho,mine:true};
     if(f.app&&!['D','3','H','5W'].includes(x.c))return{...x,lat:f.app.lat*k,lon:f.app.lon*k,bl:f.app.bl,bd:f.app.bd,rho,mine:true}};
-  const o=b.map(x=>(g&&from(x,g,1))||from(x,f,K)||x),w=(g&&g.wedge)||f.wedge,k=g&&g.wedge?1:K;
+  const o=b.map(x=>(g&&from(x,g,1))||from(x,f,K)||{...x,rho}),w=(g&&g.wedge)||f.wedge,k=g&&g.wedge?1:K;
   if(w)o.wedge={...w,lat:d=>w.lat(d)*k,lon:d=>w.lon(d)*k};
   if(!HP.bias){o.forEach(x=>{x.bl=0;x.bd=0});if(o.wedge)o.wedge={...o.wedge,bl:0,bd:0}}
   return o;
