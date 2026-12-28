@@ -310,7 +310,7 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .clubs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.clubs button{min-height:44px;padding:0;font-size:17px}.clubs button.on,.g2 button.on,.spd button.on{background:var(--deep);color:#fff;border-color:var(--deep)}.clubs .wide{grid-column:span 4}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.g2 button{min-height:48px;padding:0 6px}
 .pn{margin:0;font-size:14px;font-weight:600}.pn.sm{font-size:12px;font-weight:400;color:var(--mute)}
-.wc{width:150px;height:150px;justify-self:center;touch-action:none;cursor:grab}.wc .wr{fill:var(--card);stroke:var(--line)}.wc .wa{stroke:var(--deep);stroke-width:5;stroke-linecap:round}.wc .wh{fill:var(--deep)}.wc .wd{fill:var(--acc)}
+.wc{width:150px;height:150px;justify-self:center;touch-action:none;cursor:grab}.wc .wr{fill:var(--card);stroke:var(--line)}.wc .wa{stroke:var(--deep);stroke-width:5;stroke-linecap:round}.wc .wh{fill:var(--deep)}.wc .wd{fill:var(--acc)}.wc.cp{width:195px;height:195px}.wc .wt{stroke:var(--mute);stroke-width:1;opacity:.6}.wc .wl{fill:var(--mute);font-size:9px;text-anchor:middle;dominant-baseline:central;user-select:none;-webkit-user-select:none}.wc .wl.m{fill:var(--ink);font-size:13px;font-weight:600}.wc .wl.n{fill:#e4002b}
 .spd{display:grid;grid-template-columns:repeat(3,1fr)}.pane .spd button{padding:0 2px}
 
 #putt{position:absolute;left:8px;right:8px;bottom:8px;z-index:6;background:color-mix(in srgb,var(--bg) 72%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-radius:16px;box-shadow:0 6px 24px #0004;padding:8px 10px;max-height:calc(100% - 70px);overflow-y:auto}
@@ -1654,6 +1654,14 @@ function windFor(r,hi){const h=r.holes[hi];return windAt(r,hi,h?curShot(h):0)}
 function setWind(r,hi,brg,mph){const h=r.holes[hi];setWindAt(r,hi,h?curShot(h):0,brg,mph)}
 function windRel(h,w){return((w.brg-holeBrg(h))%360+360)%360}
 function windWords(rel){const a=rel;if(a<22.5||a>=337.5)return'Helping';if(a<67.5)return'Helping, left to right';if(a<112.5)return'Left to right';if(a<157.5)return'Into, left to right';if(a<202.5)return'Into';if(a<247.5)return'Into, right to left';if(a<292.5)return'Right to left';return'Helping, right to left'}
+// compass: only where the course is tied to real north. Named by where the wind comes from, like a forecast (brg is where it blows to)
+const hasNorth=h=>{const c=h&&h.cid&&COURSES[h.cid];return!!c&&c.lat0!=null};
+const PT16=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+function windFrom(brg){const d=Math.round(((brg+180)%360+360)%360)%360;return`Wind from ${PT16[Math.round(d/22.5)%16]} · ${d}°`}
+// the ring turns with the map, so its letters match the hole on screen; the letters themselves stay upright
+function windRing(h){if(!hasNorth(h))return'';const up=screenUp(h),at=(b,r)=>{const a=(b-up)*Math.PI/180;return[(r*Math.sin(a)).toFixed(1),(-r*Math.cos(a)).toFixed(1)]};
+  return[...Array(16).keys()].map(k=>{const b=k*22.5,p=at(b,56),q=at(b,k%4?52:49);return`<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" class="wt"/>`}).join('')
+    +['N','NE','E','SE','S','SW','W','NW'].map((n,k)=>{const p=at(k*45,67);return`<text x="${p[0]}" y="${p[1]}" class="${k%2?'wl':k?'wl m':'wl m n'}">${n}</text>`}).join('')}
 const SPD={L:'Low',M:'Medium',H:'High'};
 function renderRail(noPane){
   const el=$('#rail');if(!el)return;const h=H(),r=R(),i=detIdx(h),s=i==null?null:h.shots[i];
@@ -1677,8 +1685,9 @@ function renderPane(){
     const list=limit?['4','H','3','D']:s.club==='5W'?[...CLUBS.slice(0,-2),'5W','3','D']:CLUBS;
     const ec=effClub(h,i);b=`<div class="clubs">${list.map(c=>`<button data-c="${c}" class="${ec===c?'on':''}" aria-label="${clubName(c)}">${c}</button>`).join('')}${limit?'<button id="cAll" class="wide">Other</button>':''}</div><p class="pn">${ec?clubName(ec):'Pick the club for this shot'}</p>`}
   else if(S.pane==='wind'){const w=windFor(r,r.cur||0)||{brg:holeBrg(h),mph:0},ang=w.brg-screenUp(h),has=!!windFor(r,r.cur||0);
-    b=`<svg id="wc" viewBox="-60 -60 120 120" class="wc" role="slider" aria-label="Wind direction, drag to set"><circle r="56" class="wr"/>${['N','E','S','W'].map((t,j)=>'').join('')}<g transform="rotate(${ang.toFixed(1)})"><line y1="40" y2="-34" class="wa"/><path d="M0 -50l11 18h-22z" class="wh"/></g><circle r="5" class="wd"/></svg>
+    b=`<svg id="wc" viewBox="${hasNorth(h)?'-78 -78 156 156':'-60 -60 120 120'}" class="wc${hasNorth(h)?' cp':''}" role="slider" aria-label="Wind direction, drag to set"><circle r="56" class="wr"/>${windRing(h)}<g transform="rotate(${ang.toFixed(1)})"><line y1="40" y2="-34" class="wa"/><path d="M0 -50l11 18h-22z" class="wh"/></g><circle r="5" class="wd"/></svg>
       <p class="pn">${has?windWords(windRel(h,w))+' · arrow shows where it blows':'Drag the arrow to set the wind'}</p>
+      ${hasNorth(h)?`<p class="pn" id="wfrom"${has?'':' hidden'}>${windFrom(w.brg)}</p>`:''}
       <div class="wmph"><input type="range" id="wmph" min="0" max="40" step="1" value="${w.mph||0}" aria-label="Wind speed in mph"><b id="wmphv">${w.mph||0} mph</b></div>
       <p class="pn sm">Set for this shot and carries on to later shots and holes, turning with each one. Earlier shots keep their wind.</p>`}
   else if(S.pane==='course'){const row=(n,a,o,k)=>`<div class="pl">${n}</div><div class="spd seg">${Object.entries(o).map(([v,x])=>`<button data-${a}="${v}" class="${k===v?'on':''}" aria-pressed="${k===v}">${x.n}</button>`).join('')}</div>`;
@@ -1703,10 +1712,12 @@ function renderPane(){
     if(m==='tee'){s.x=p.x;s.y=p.y;s.lie=p.lie;s.lieD=null;s.tgt=null}else{s.x=s.hz.x;s.y=s.hz.y;s.lie=guess(s,h)}S.pane=null;persist(r);drawMap();hinfo()});
   el.querySelectorAll('[data-cf]').forEach(x=>x.onclick=()=>changeCond('firm',x.dataset.cf));
   el.querySelectorAll('[data-cr]').forEach(x=>x.onclick=()=>changeCond('rough',x.dataset.cr));
-  const wm=q('#wmph');if(wm){wm.oninput=()=>{q('#wmphv').textContent=wm.value+' mph'};wm.onchange=()=>{const w=windFor(r,r.cur||0)||{brg:holeBrg(h)};setWind(r,r.cur||0,w.brg,+wm.value);persist(r);renderRail(true);if(S.plan){HP.key=null;drawMap()}}}
+  const wtxt=()=>{const w=windFor(r,r.cur||0),pn=el.querySelector('.pn'),wf=q('#wfrom');if(!w)return;
+    if(pn)pn.textContent=windWords(windRel(h,w))+' · arrow shows where it blows';if(wf){wf.hidden=false;wf.textContent=windFrom(w.brg)}
+    const sl=q('#wmph');if(sl){sl.value=w.mph;q('#wmphv').textContent=w.mph+' mph'}};
+  const wm=q('#wmph');if(wm){wm.oninput=()=>{q('#wmphv').textContent=wm.value+' mph'};wm.onchange=()=>{const w=windFor(r,r.cur||0)||{brg:holeBrg(h)};setWind(r,r.cur||0,w.brg,+wm.value);wtxt();persist(r);renderRail(true);if(S.plan){HP.key=null;drawMap()}}}
   const wc=q('#wc');if(wc){const set=e=>{const b=wc.getBoundingClientRect(),dx=e.clientX-(b.left+b.width/2),dy=e.clientY-(b.top+b.height/2);
-      const ang=Math.round(Math.atan2(dx,-dy)*180/Math.PI/5)*5,w=windFor(r,r.cur||0);setWind(r,r.cur||0,ang+screenUp(h),w?w.mph:10);wc.querySelector('g').setAttribute('transform',`rotate(${ang})`);
-      const pn=el.querySelector('.pn');if(pn)pn.textContent=windWords(windRel(h,windFor(r,r.cur||0)))+' · arrow shows where it blows'};
+      const up=screenUp(h),z=hasNorth(h)?up:0,ang=Math.round((Math.atan2(dx,-dy)*180/Math.PI+z)/5)*5-z,w=windFor(r,r.cur||0);setWind(r,r.cur||0,ang+up,w?w.mph:10);wc.querySelector('g').setAttribute('transform',`rotate(${ang})`);wtxt()};
     wc.onpointerdown=e=>{e.preventDefault();wc.setPointerCapture(e.pointerId);set(e);wc.onpointermove=set;wc.onpointerup=wc.onpointercancel=()=>{wc.onpointermove=null;persist(r);renderRail(true);if(S.plan){HP.key=null;drawMap()}}}}
 }
 
