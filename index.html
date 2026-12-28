@@ -311,6 +311,7 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .pane.cam{left:10px;top:58px;width:auto;gap:4px}.pane.cam .seg{display:grid;grid-template-columns:1fr 1fr}.pane.cam .seg button{padding:0 4px;min-height:40px;font-size:15px}.pane.cam .seg button.on{color:var(--deep)}
 .pnl{position:absolute;inset:0;z-index:4;pointer-events:none}.pnl svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .pnl button{position:absolute;left:0;top:0;pointer-events:auto;width:52px;min-height:46px;padding:3px 0;border-radius:14px;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);color:var(--mute);box-shadow:0 1px 6px #0003;display:grid;place-items:center;align-content:center;line-height:1.1}.pnl button b{font-size:20px}.pnl button small{font-size:11px;font-weight:600}.pnl button.set{color:var(--ink)}.pnl button.on{background:var(--deep);color:#fff}
+.pgrab{position:absolute;left:-24px;top:-46px;width:52px;height:64px;pointer-events:auto;touch-action:none;cursor:grab}
 .pinning .mtop,.pinning .rail,.pinning .pane,.pinning #note,.pinning #dock,.pinning #putt,.pinning #tip,.pinning #sheet{display:none!important}
 .pk{display:grid;grid-template-columns:repeat(3,1fr) 1.15fr;gap:6px;touch-action:manipulation}.pk button{min-height:46px;padding:0;font-size:21px;font-weight:500}.pk .pkf,.pk #pun{font-size:16px;font-weight:600}.pk .pkf{color:var(--deep)}.pk .pkf.on{background:var(--deep);color:#fff}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.g2 button{min-height:48px;padding:0 6px}
@@ -894,7 +895,7 @@ function vHole(){
       <div class="row"><button id="rsum" class="pri">Round summary</button><button id="exit">Exit to rounds</button></div>
       ${h.cid?`<div class="row"><button id="edit">Edit course hazards</button><button id="teesv">Save tee box</button>${teeSaved(h)?'<button id="teers">Reset tee box</button>':''}</div>
       <p class="help">Tee box in the wrong place? Drag the tee ball to where it really is, then tap Save tee box. Every future round${h.tee?` from the ${esc((getCard(h.cid)||{tees:[]}).tees.find(t=>t.k===h.tee)?.name||'same')} tees`:''} and Plan will start there.</p>`:''}
-      <p class="help">Drag the target to where you want the ball to finish, or tap Auto lock for the best one. The numbers beside it are the measured distance from the ball to the target, and from the target to the hole. Then drag the ball to where the shot finished. Within 50 yards of the hole there is no target: just drag the ball. Hold the ball still over the green to zoom in close. If the map has the green's edge wrong, tap On green or Off green after you drop the ball, or use the Lie button. Drop an icon back on the tray to cancel. Swipe to move the map. Tap Pin to set the hole from a pin sheet: yards from the front, then yards from the left or right edge, or Center. Tap Angle, or twist the map with two fingers, to turn it and face the approach. To move an earlier ball, tap it first, then drag it. Tap a ball, target or the flag to zoom in, and tap again to zoom out.</p>
+      <p class="help">Drag the target to where you want the ball to finish, or tap Auto lock for the best one. The numbers beside it are the measured distance from the ball to the target, and from the target to the hole. Then drag the ball to where the shot finished. Within 50 yards of the hole there is no target: just drag the ball. Hold the ball still over the green to zoom in close. If the map has the green's edge wrong, tap On green or Off green after you drop the ball, or use the Lie button. Drop an icon back on the tray to cancel. Swipe to move the map. Tap Pin to set the hole from a pin sheet: yards from the front, then yards from the left or right edge, or Center. You can also drag the flag there. Tap Angle, or twist the map with two fingers, to turn it and face the approach. To move an earlier ball, tap it first, then drag it. Tap a ball, target or the flag to zoom in, and tap again to zoom out.</p>
     </div>
   </div>
   <div class="bar" id="bar"></div>
@@ -996,19 +997,21 @@ const degTxt=a=>(a<0?'−':'')+Math.abs(a)+'°';
 let pinSide='R';
 // everything is measured with the green turned to face the approach: the front is the green's nearest point, and the sides are its edges level with the hole
 function pinMk(h){const g=greenOf(h);if(!g)return null;const a=apprDeg(h),q=g.map(([x,y])=>toV({x,y},a)),c=toV(h.pin,a),ys=q.map(p=>p.y),xs=q.map(p=>p.x);
-  return{h,a,q,y0:Math.min(...ys),y1:Math.max(...ys),x0:Math.min(...xs),x1:Math.max(...xs),was:{...h.pin},base:c,f:null,s:null,mid:false,fld:'f',fresh:true,msg:''}}
+  return{h,a,q,y0:Math.min(...ys),y1:Math.max(...ys),x0:Math.min(...xs),x1:Math.max(...xs),was:{...h.pin},base:c,f:null,s:null,mid:false,moved:false,fld:'f',fresh:true,msg:''}}
 function pinOpen(){const h=H(),P=pinMk(h);if(!P){S.note="This hole's green isn't on the map yet. Draw it with Edit course hazards in the ⋯ menu, then set the pin.";renderNote();return}
   S.pin=P;S.pane=null;S.sel=null;S.note='';S.sug=null;S.gsw=null;vHole()}
 function pinClose(){S.pin=null;vHole()}
 function pinChord(P,y){const X=[];y=Math.max(P.y0+.05,Math.min(P.y1-.05,y));P.q.forEach((a,i)=>{const b=P.q[(i+1)%P.q.length];if((a.y>y)!==(b.y>y))X.push(a.x+(b.x-a.x)*(y-a.y)/(b.y-a.y))});return[Math.min(...X),Math.max(...X)]}
-const pinSet=P=>P.f!=null||P.s!=null||P.mid;
-function pinPut(){const P=S.pin,h=P.h;P.msg='';
+const pinSet=P=>P.f!=null||P.s!=null||P.mid||P.moved;
+// live: the flag is being dragged, so only it and the numbers are redrawn
+function pinPut(live){const P=S.pin,h=P.h;P.msg='';
   if(!pinSet(P))h.pin={...P.was};
   else{const deep=P.y1-P.y0;let y=P.f==null?P.base.y:P.y0+P.f;
     if(y>P.y1-.3||y<P.y0+.3){if(P.f>deep)P.msg=`The map has this green ${Math.round(deep)} yards deep`;y=Math.max(P.y0+.3,Math.min(P.y1-.3,y))}
     const[l,r]=pinChord(P,y),w=r-l,e=Math.min(.3,w/2);let x=P.mid?(l+r)/2:P.s==null?P.base.x:P.side==='L'?l+P.s:r-P.s;
     if(P.s>w&&!P.msg)P.msg=`The map has this green ${Math.round(w)} yards wide here`;
     x=Math.max(l+e,Math.min(r-e,x));const p=fromV({x,y},P.a);h.pin={x:+p.x.toFixed(2),y:+p.y.toFixed(2)}}
+  if(live)return pinDraw();
   persist(R());drawMap();renderBar()}
 function pinNums(P){const p=toV(P.h.pin,P.a),[l,r]=pinChord(P,p.y),n=v=>Math.max(0,Math.round(v));
   return{p,l,r,F:P.f??n(p.y-P.y0),L:P.s!=null&&P.side==='L'?P.s:n(p.x-l),R:P.s!=null&&P.side==='R'?P.s:n(r-p.x)}}
@@ -1028,24 +1031,33 @@ function pinBar(el){const P=S.pin,h=P.h,r=R(),n=(r.cur||0)+1,last=n>=r.holes.len
   el.innerHTML=`<div class="br1"><button id="pv" aria-label="Previous hole" ${r.cur>0?'':'disabled'}>‹</button><div class="bh"><b>Hole ${h.num||n} pin</b><small role="status">${P.msg||`Green ${Math.round(P.y1-P.y0)} yards deep`}</small></div><button id="nx" aria-label="Next hole" ${last?'disabled':''}>›</button><button id="pdn" class="hol">Done</button></div>
     <div class="pk">${key(1)+key(2)+key(3)+fl('F','Front')+key(4)+key(5)+key(6)+fl('L','Left')+key(7)+key(8)+key(9)+fl('C','Center')}<button data-k9="del" aria-label="Delete">⌫</button>${key(0)}<button id="pun" ${pinSet(P)?'':'disabled'}>Undo</button>${fl('R','Right')}</div>`;
   $('#pv').onclick=()=>pinHole(-1);$('#nx').onclick=()=>pinHole(1);$('#pdn').onclick=pinClose;
-  $('#pun').onclick=()=>{P.f=P.s=null;P.mid=false;P.fld='f';P.fresh=true;pinPut()};
+  $('#pun').onclick=()=>{P.f=P.s=null;P.mid=P.moved=false;P.base=toV(P.was,P.a);P.fld='f';P.fresh=true;pinPut()};
   el.querySelectorAll('[data-k9]').forEach(b=>b.onclick=()=>pinKey(b.dataset.k9));el.querySelectorAll('[data-pf]').forEach(b=>b.onclick=()=>pinFld(b.dataset.pf))}
 window.addEventListener('keydown',e=>{if(!S.pin||S.view!=='hole'||e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key;
   if(/^\d$/.test(k))pinKey(k);else if(k==='Backspace')pinKey('del');else if(/^[flcr]$/i.test(k))pinFld(k.toUpperCase());else return;e.preventDefault()});
+// drag the flag: it stays on the green, and lifts clear of the thumb on a touch screen. The numbers follow it
+function pinGrab(el){let d=null;
+  const place=()=>{const P=S.pin;if(!d||!P)return;const q=Math.min(1,(performance.now()-d.t0)/LIFTMS),up=d.touch?Math.min(0,-LIFT-d.oy)*(1-(1-q)**3):0;
+    P.f=P.s=null;P.mid=false;P.moved=true;P.fresh=true;P.base=toV(c2h(d.x+d.ox,d.y+d.oy+up),P.a);pinPut(true);if(q<1&&!d.raf)d.raf=requestAnimationFrame(()=>{if(d){d.raf=0;place()}})};
+  el.onpointerdown=e=>{if(d||!S.pin)return;e.preventDefault();try{el.setPointerCapture(e.pointerId)}catch(_){}const c=h2c(S.pin.h.pin);d={id:e.pointerId,x0:e.clientX,y0:e.clientY,ox:c.x-e.clientX,oy:c.y-e.clientY,touch:e.pointerType==='touch',on:false,raf:0}};
+  el.onpointermove=e=>{if(!d||e.pointerId!==d.id)return;d.x=e.clientX;d.y=e.clientY;if(!d.on){if(Math.hypot(d.x-d.x0,d.y-d.y0)<5)return;d.on=true;d.t0=performance.now()}
+    if(!d.raf)d.raf=requestAnimationFrame(()=>{if(d){d.raf=0;place()}})};
+  el.onpointerup=el.onpointercancel=e=>{if(!d||e.pointerId!==d.id)return;if(d.on)place();if(d.raf)cancelAnimationFrame(d.raf);const on=d.on;d=null;if(on&&S.pin)pinPut()}}
 // room round the green for the three numbers
 const PINPAD={t:44,b:74,s:72};
 function pinBox(cw,ch){const P=S.pin,s=Math.min((cw-2*PINPAD.s)/(P.x1-P.x0),Math.max(60,ch-PINPAD.t-PINPAD.b)/(P.y1-P.y0)),w=cw/s,h=ch/s;
   return{x:(P.x0+P.x1)/2-w/2,y:-P.y1-PINPAD.t/s-(Math.max(0,ch-PINPAD.t-PINPAD.b)/s-(P.y1-P.y0))/2,w,h,k:1/s}}
 // the hole's lines and numbers, drawn over either map: a plus sign without its top arm, the hole where the arms meet
 function pinDraw(){const P=S.pin,mw=$('#mw');if(!P||!mw)return;let l=$('#pnl');
-  if(!l){l=document.createElement('div');l.id='pnl';l.className='pnl';l.innerHTML='<svg></svg>'+[['L','Left'],['R','Right'],['F','Front']].map(([k,t])=>`<button data-pc="${k}"><b></b><small>${t}</small></button>`).join('');mw.appendChild(l);
-    l.querySelectorAll('[data-pc]').forEach(b=>b.onclick=()=>pinFld(b.dataset.pc))}
+  if(!l){l=document.createElement('div');l.id='pnl';l.className='pnl';l.innerHTML='<svg></svg><div class="pgrab" aria-label="Pin: drag it to move the hole"></div>'+[['L','Left'],['R','Right'],['F','Front']].map(([k,t])=>`<button data-pc="${k}"><b></b><small>${t}</small></button>`).join('');mw.appendChild(l);
+    l.querySelectorAll('[data-pc]').forEach(b=>b.onclick=()=>pinFld(b.dataset.pc));pinGrab(l.querySelector('.pgrab'))}
   const R0=mw.getBoundingClientRect(),at=(x,y)=>{const c=h2c(fromV({x,y},P.a));return c&&[c.x-R0.left,c.y-R0.top]},N=pinNums(P),c=at(N.p.x,N.p.y);if(!c)return;
   const A={L:at(N.l,N.p.y),R:at(N.r,N.p.y),F:at(N.p.x,P.y0)},q=P.q.map(p=>at(p.x,p.y)),b0=at(P.x0,P.y0),b1=at(P.x1,P.y0),act=pinAct(P),isA=k=>k===act||(act==='C'&&k!=='F'),ln=(a,b,st)=>`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" ${st}/>`;
   l.querySelector('svg').innerHTML=`<path d="M${q.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join('L')}Z" fill="none" stroke="#fff" stroke-width="1.5" opacity=".85"/>`+ln(b0,b1,'stroke="#fff" stroke-width="1.5" stroke-dasharray="3 5" opacity=".8"')
     +['L','R','F'].sort((a,b)=>isA(a)-isA(b)).map(k=>ln(c,A[k],'stroke="#fff" stroke-width="5" stroke-linecap="round"')+ln(c,A[k],`stroke="${isA(k)?'#007aff':'#1d1d1f'}" stroke-width="2.5" stroke-linecap="round"`)).join('')
     +`<g transform="translate(${c[0]-3} ${c[1]-37})">${FLAG.replace(/^<svg[^>]*>|<\/svg>$/g,'')}</g>`;
   // each number sits just outside its edge, along its arm
+  l.querySelector('.pgrab').style.transform=`translate(${c[0]}px,${c[1]}px)`;
   const W=mw.clientWidth,Hh=mw.clientHeight;l.querySelectorAll('[data-pc]').forEach(b=>{const k=b.dataset.pc,e=A[k],d=Math.hypot(e[0]-c[0],e[1]-c[1]),i={L:[-1,0],R:[1,0],F:[0,1]}[k],u=d>4?[(e[0]-c[0])/d,(e[1]-c[1])/d]:i,o=k==='F'?Math.max(34,56-d):36;
     b.style.transform=`translate(${Math.max(30,Math.min(W-30,e[0]+u[0]*o))}px,${Math.max(26,Math.min(Hh-26,e[1]+u[1]*o))}px) translate(-50%,-50%)`;b.classList.toggle('on',isA(k));b.classList.toggle('set',k==='F'?P.f!=null:P.mid||(P.s!=null&&P.side===k));b.querySelector('b').textContent=N[k];b.setAttribute('aria-label',N[k]+' yards from the '+({L:'left',R:'right',F:'front'})[k])})}
 function fieldPts(h){
