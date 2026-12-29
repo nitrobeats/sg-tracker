@@ -389,6 +389,8 @@ textarea{width:100%;min-height:110px}
 .tile{background:var(--card);border-radius:0;padding:12px 14px;display:grid;gap:2px}.tile small{color:var(--mute);font-size:14px}.tile b{font-size:26px;line-height:1.1}
 .big1{display:grid;margin:4px 0 10px}.big1 small{color:var(--mute)}.big1 b{font-size:44px;line-height:1;font-weight:700}
 .cat small{color:var(--mute);font-weight:400}
+.imp{border-top:2px solid var(--ink);padding:12px 0 18px}.imh{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start}.imh span{width:26px;height:26px;display:grid;place-items:center;background:var(--deep);color:#fff;font-weight:700}.imh h3{margin:0;font-size:20px;line-height:26px}
+.imn{display:grid;grid-template-columns:1fr 1fr;margin:12px 0;border:1px solid var(--line)}.imn div{display:grid;padding:8px 12px}.imn div+div{border-left:1px solid var(--line)}.imn b{font-size:26px;line-height:1.15}.imp small{color:var(--mute);font-size:14px}.imp p{margin:8px 0 0}.imp p small{display:block}
 .figw{max-width:420px;margin:6px auto 10px;border-radius:0;overflow:hidden}
 .fig{display:block;width:100%;height:auto}
 .fig .dot{fill:#fff;stroke:#0e1a13;stroke-width:1}.fig .dot.out{fill:none;stroke:#fff;stroke-width:1.4}
@@ -1447,7 +1449,7 @@ function collect(list=rounds){
     r.holes.forEach(h=>{if(!h.holed)return;holes++;any=true;const c=calc(h,r);if(c.pend)pend=true;
       const fg=h.shots.findIndex(s=>s.lie==='green');
       c.rows.forEach(x=>{const s=h.shots[x.i],n=h.shots[x.i+1]||null,end=n||h.pin;
-        const rec={ssi:x.cat==='arg'?ssiOf(h,s):null,h,r,i:x.i,cat:(x.cat==='app'||x.cat==='arg')&&isRec(s)?'rec':x.cat,d:x.d,lie:x.lie,sg:x.sg,pen:x.pen,s,n,endD:dist(end,h.pin),endLie:n?n.lie:'holed',made:!n};
+        const rec={ssi:x.cat==='arg'?ssiOf(h,s):null,h,r,i:x.i,cat:(x.cat==='app'||x.cat==='arg')&&isRec(s)?'rec':x.cat,d:x.d,e:x.e,lie:x.lie,sg:x.sg,pen:x.pen,s,n,endD:dist(end,h.pin),endLie:n?n.lie:'holed',made:!n};
         if(x.cat!=='putt'&&!x.pen){const t=s.tgt||(x.cat==='ott'?null:{x:h.pin.x,y:h.pin.y});
           if(t){const L=dist(s,t)||1,ax=(t.x-s.x)/L,ay=(t.y-s.y)/L,dx=end.x-s.x,dy=end.y-s.y;rec.right=dx*ay-dy*ax;rec.long=dx*ax+dy*ay-L}}
         if(x.cat==='putt'){const L=dist(s,h.pin)||1,ux=(h.pin.x-s.x)/L,uy=(h.pin.y-s.y)/L,ex=end.x-h.pin.x,ey=end.y-h.pin.y;
@@ -1473,6 +1475,93 @@ function dots(pts,sx,sy,r,cls2){return pts.map(p=>`<circle cx="${(p[0]*sx).toFix
 function stRounds(){return rounds.filter(r=>r.holes.some(h=>h.holed)).map(r=>{let n=0,k=0,par=0;
   r.holes.forEach(h=>{if(!h.holed)return;n++;par+=h.par;k+=h.shots.length+h.shots.reduce((q,s)=>q+(s.pen||0),0)});const d=k-par;
   return{r,n,score:`${k} (${d>0?'+':''}${d===0?'E':d})`,name:r.id==='demo-dunes-72'?'Demo round':r.course||'Untitled course'}})}
+// ---------- Improve ----------
+// Shots are sorted into small situations and ranked by strokes lost per round, so how bad and how often both count. A small sample is
+// pulled toward zero (half-way at 10 shots, as in True SG). Inside each one, the miss that costs the most names the card.
+const IMPMIN=5,IMPR=10;
+const IMPS=[
+  ...['D','3','5W','H','4','5','6','7','8','9','P'].map(c=>({k:'t'+c,g:'tee',club:c,m:20,has:x=>x.cat==='ott'&&(effClub(x.h,x.i)||'?')===c})),
+  ...[[50,100,5],[100,140,7],[140,180,8],[180,1e4,10]].map(([a,b,m])=>({k:'a'+a,g:'app',a,b,m,has:x=>x.cat==='app'&&x.d>=a&&x.d<b})),
+  {k:'gs',g:'arg',m:2,what:'bunker shots',one:'bunker shot',from:'from the sand',has:x=>x.cat==='arg'&&x.lie==='sand'},
+  {k:'gr',g:'arg',m:2,what:'chips from the rough',one:'chip from the rough',from:'on chips from the rough',has:x=>x.cat==='arg'&&x.lie==='rough'},
+  {k:'gf',g:'arg',m:2,what:'chips from short grass',one:'chip from short grass',from:'on chips from short grass',has:x=>x.cat==='arg'&&x.lie!=='sand'&&x.lie!=='rough'},
+  {k:'p0',g:'putt',what:'Putts inside 6 feet',has:x=>x.cat==='putt'&&x.ft<=6.05},
+  {k:'p6',g:'putt',what:'Putts from 6 to 16 feet',has:x=>x.cat==='putt'&&x.ft>6.05&&x.ft<=16},
+  {k:'p16',g:'putt',what:'Putts over 16 feet',has:x=>x.cat==='putt'&&x.ft>16}];
+const impSum=a=>a.reduce((q,x)=>q+(x.sg||0),0);
+const impYd=s=>s.b>999?s.a+'+ yards':`${s.a} to ${s.b} yards`;
+const impName=s=>s.g==='tee'?(s.club==='D'?'driver':teeName(s.club).toLowerCase()):s.g==='app'?impYd(s):s.what;
+const impCap=t=>t[0].toUpperCase()+t.slice(1);
+// a penalty is judged by where the ball went, not by where it was dropped
+function impMiss(x){if(!x.pen)return x.right==null?null:{right:x.right,long:x.long};
+  const e=ocEnd(x.h,x.i),t=x.s.tgt||(x.cat==='ott'?null:x.h.pin);if(!e||!t)return null;
+  const L=dist(x.s,t)||1,ax=(t.x-x.s.x)/L,ay=(t.y-x.s.y)/L,dx=e.x-x.s.x,dy=e.y-x.s.y;return{right:dx*ay-dy*ax,long:dx*ax+dy*ay-L}}
+const IMPD={right:(q,m)=>q.right>=m,left:(q,m)=>q.right<=-m,long:(q,m)=>q.long>=m,short:(q,m)=>q.long<=-m},IMPO={right:'left',left:'right',long:'short',short:'long'};
+// the one-sided miss behind most of the loss: 3 or more shots, 3 in 10 or more, and twice as common as the opposite miss
+function impPattern(s,a){const q=a.map(impMiss),lost=-impSum(a);let best=null;
+  for(const d of s.g==='tee'?['right','left']:['right','left','long','short']){
+    const hit=a.filter((x,i)=>q[i]&&IMPD[d](q[i],s.m)),opp=q.filter(v=>v&&IMPD[IMPO[d]](v,s.m)).length,c=-impSum(hit);
+    if(hit.length>=3&&hit.length>=.3*a.length&&hit.length>=2*opp&&c>=.5*lost&&(!best||c>best.c))best={d,hit,c}}
+  return best}
+// the same miss in your own range tests
+function impRange(s,d,share){if(s.g!=='tee'&&s.g!=='app')return'';
+  const sh=DT.sessions.filter(z=>plOf(z)===plOf(null)).flatMap(z=>z.shots).filter(z=>s.g==='tee'?z.type==='tee'&&z.club===s.club:(z.type==='app'||z.type==='wedge')&&z.target>=s.a&&z.target<s.b);
+  if(sh.length<IMPMIN)return'';
+  const k=sh.filter(z=>{const u=z.type==='wedge'?3:1;return IMPD[d]({right:z.right/u,long:(z.long||0)/u},s.m)}).length,r=k/sh.length;
+  return`${k} of your ${sh.length} range tests missed ${s.m}+ yards ${d}.`+(r<=share/2?' It shows up on the course more than on the range.':r>=share*.75?' It shows up on the range too, so you can work on it there.':'')}
+function impCalc(list){
+  const C=collect(list),per=C.per;
+  const all=IMPS.map(s=>{let a=C.shots.filter(s.has),off=null;
+    // one disaster isn't a pattern: a lone shot that lost a stroke or more is set aside, unless it belongs to the miss behind the loss
+    if(s.g!=='putt'){const bad=a.filter(x=>x.sg<=-1),p=bad.length===1?impPattern(s,a):null;if(bad.length===1&&!(p&&p.hit.includes(bad[0]))){off=bad[0];a=a.filter(x=>x!==off)}}
+    const n=a.length,sg=impSum(a);return{s,a,off,n,sg,pr:sg*per,score:-sg*per*n/(n+10)}}).filter(o=>o.n>=IMPMIN);
+  let putt=false;const top=all.filter(o=>o.pr<=-.15).sort((x,y)=>y.score-x.score).filter(o=>o.s.g!=='putt'||!putt&&(putt=true)).slice(0,3);
+  return{C,per,all,top,good:all.filter(o=>o.pr>=.1).sort((x,y)=>y.pr-x.pr).slice(0,3)}}
+const impSt=v=>{const t=Math.abs(v).toFixed(1);return`${v<0?'lost':'gained'} ${t} stroke${t==='1.0'?'':'s'}`};
+function impCard(o,j,per,nR,one){
+  const{s,a,n}=o,nm=impName(s);let ti,why,rg='',goal;
+  if(s.g==='putt'){
+    const miss=a.filter(x=>!x.made),made=n-miss.length,far=miss.filter(x=>x.endD*3>3.05);
+    if(s.k==='p16'){const lg=far.filter(x=>x.pl>0).length,sh=far.length-lg;
+      ti=far.length>=2?'Better speed on putts over 16 feet':'Hole more putts over 16 feet';
+      why=`${far.length} of ${n} finished more than 3 feet from the hole${far.length?` (${lg} long, ${sh} short)`:''}. You made ${made}.`;
+      goal=far.length>=2?(k=>k?`Leave no more than ${k} outside 3 feet.`:'Leave every one inside 3 feet.')(Math.floor(far.length*per/2)):'Give each one a chance to go in and leave it inside 3 feet.'}
+    else{const ex=a.reduce((q,x)=>q+Math.max(0,Math.min(1,2-(x.e??2))),0),near=miss.filter(x=>x.endD*3<=3.05).length;
+      ti=s.k==='p0'?'Clean up putts inside 6 feet':'Make more putts from 6 to 16 feet';
+      why=`You made ${made} of ${n}. A tour average player makes about ${Math.round(ex)} (estimate).`+(miss.length?` ${near===miss.length?(near===1?'The miss':near===2?'Both misses':'All '+near+' misses'):near+' of '+miss.length+' misses'} stopped within 3 feet${miss.length<4?'':near/miss.length>=.8?', so speed was good. Work on line and read':', so work on speed first'}.`:'');
+      const w=Math.max(1,Math.round(n*per)),k=Math.min(w,Math.max(1,Math.ceil((made+Math.max(0,ex-made)/2)*per)));goal=`Make ${k} of ${w} from this range.`}
+  }else{
+    const p=impPattern(s,a),un=s.g==='arg'?`${s.m*3} feet`:`${s.m} yards`,un2=un.replace(' ','+ '),noun=s.g==='tee'?(s.club==='D'?'drives':nm+' tee shots'):s.g==='app'?'approaches':s.what,wh=s.g==='tee'?'with '+nm:s.g==='app'?'from '+nm:s.from;
+    if(p){const rest=n-p.hit.length,k=Math.floor(p.hit.length*per/2),side=p.d==='left'||p.d==='right',r=a.filter(x=>!p.hit.includes(x));
+      ti=side?`${s.g==='tee'?'Get rid of the big':'Stop the'} ${p.d} miss ${wh}`:`Stop ${p.d==='short'?'coming up short':'going long'} ${wh}`;
+      why=`${p.hit.length} of ${n} ${noun} finished ${un} or more ${p.d}${side?' of your target':''}. Those ${p.hit.length} ${impSt(impSum(p.hit))}.${rest?` The other ${rest} ${impSt(impSum(r))}.`:''}`;
+      rg=impRange(s,p.d,p.hit.length/n);
+      goal=k?`No more than ${k} finishing ${un2} ${p.d}.`:`None finishing ${un2} ${p.d}.`}
+    else{const pen=a.filter(x=>x.pen),q=a.map(impMiss),ok=q.filter(v=>v&&Math.abs(v.right)<s.m&&(s.g==='tee'||Math.abs(v.long)<s.m)).length,w=Math.max(1,Math.round(n*per));
+      if(pen.length>=2){ti=`Cut out penalties ${wh}`;const k=Math.floor(pen.length*per/2);
+        why=`${pen.length} of ${n} ${noun} cost a penalty. Those ${pen.length} ${impSt(impSum(pen))}.`;goal=k?`No more than ${k} penalt${k===1?'y':'ies'}.`:'No penalties.'}
+      else{ti=s.g==='tee'?`Tighten up your ${nm} both ways`:s.g==='app'?`Hit it closer from ${nm}`:`Get ${s.what} closer`;
+        why=`${ok} of ${n} ${noun} finished within ${un} of your target${s.g==='tee'?', left or right':''}. The misses go more than one way, so there's no single side to fix yet.`;
+        goal=`${Math.min(w,Math.floor(ok*per)+1)} of ${w} within ${un}.`}}}
+  if(o.off)why+=` One shot on hole ${o.off.h.num||o.off.r.holes.indexOf(o.off.h)+1} that lost ${Math.abs(o.off.sg).toFixed(1)} is left out, since it only happened once.`;
+  const pr=n*per,early=nR<3||n<15;
+  return`<section class="imp"><div class="imh"><span>${j+1}</span><h3>${ti}</h3></div>
+    <div class="imn"><div><small>Costs you</small><b class="neg">${f2(o.pr)}</b><small>strokes ${one?'this':'a'} round</small></div><div><small>Comes up</small><b>${pr>=9.95||Math.abs(pr-Math.round(pr))<.05?Math.round(pr):pr.toFixed(1)}</b><small>times ${one?'this':'a'} round</small></div></div>
+    <p>${why}</p>${rg?`<p><small>Range check</small>${rg}</p>`:''}<p><small>Goal for next round</small>${goal}</p>${early?`<p class="note">Early sign, from ${n} shots in ${nR} round${nR===1?'':'s'}.</p>`:''}</section>`}
+// all rounds means the last 10 with a finished hole; the demo round only counts when there is nothing else
+function impBody(one){
+  let list=one?[one.r]:rounds.filter(r=>r.holes.some(h=>h.holed)).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+  if(!one){const mine=list.filter(r=>r.id!=='demo-dunes-72');list=(mine.length?mine:list).slice(0,IMPR)}
+  const I=impCalc(list),C=I.C;if(C.pend)return'';
+  if(C.holes<9)return'<p class="note">Finish at least 9 holes to see what to work on.</p>';
+  let o=`<p class="note">${one?'From this round only.':C.rounds===1?`From 1 round, ${C.holes} holes.`:`From your last ${C.rounds} rounds, ${C.holes} holes.`} Ranked by strokes lost, so how bad and how often both count. Small samples rank lower.</p>`;
+  o+=I.top.length?I.top.map((x,j)=>impCard(x,j,I.per,C.rounds,!!one)).join(''):'<p>Nothing stands out yet. No part of your game with 5 or more shots is losing much to a tour average player.</p>';
+  const g=I.good.map(x=>`<div class="dtsr"><span>${x.s.g==='app'?'Approaches from ':''}${x.s.g==='app'?impName(x.s):impCap(impName(x.s))}</span><b class="pos">${f2(x.pr)}</b></div>`);
+  // with a single round, name the worst one-off so it's clear why it isn't a card
+  if(C.rounds===1){const inTop=x=>I.top.some(t=>t.a.includes(x)),w=C.shots.filter(x=>x.sg<=-1&&!inTop(x)).sort((a,b)=>a.sg-b.sg)[0];
+    if(w)g.push(`<div class="dtsr"><span>${w.pen?'Penalty':'One shot'} on hole ${w.h.num||w.r.holes.indexOf(w.h)+1}. One shot isn't a pattern.</span><b class="neg">${f2(w.sg)}</b></div>`)}
+  return o+(g.length?`<h3>Leave alone for now</h3>${g.join('')}`:'')}
+
 function vStats(){
   // one round shows what really happened in it; all rounds together show an average 18 holes
   const opts=stRounds(),one=opts.find(o=>o.r.id===ST.rid)||null,list=one?[one.r]:rounds;if(!one)ST.rid=null;ST.stale=false;
@@ -1480,7 +1569,7 @@ function vStats(){
   // recovery shots (chip-outs from trees) say little about a player's skill, so they sit in their own group
   const by=c=>sh.filter(x=>x.cat===c);
   const tot={ott:0,app:0,arg:0,putt:0,rec:0};sh.forEach(x=>tot[x.cat]+=x.sg);const allC=by('rec').length?[...CATS,'rec']:CATS;
-  const tabs=[['ov','Overview'],['ott','Off the tee'],['app','Approach'],['arg','Short game'],['putt','Putting']];
+  const tabs=[['ov','Overview'],['imp','Improve'],['ott','Off the tee'],['app','Approach'],['arg','Short game'],['putt','Putting']];
   let body='';
   if(!C.holes){body=`<p class="note">No completed holes yet. Finish a round, or load the demo round from the main screen, to see stats here.</p>`}
   else if(ST.tab==='ov'){
@@ -1489,6 +1578,7 @@ function vStats(){
     <p class="note">${one?`Score ${one.score} · ${one.n} of ${one.r.holes.length} holes. Values are the totals for this round against the tour baseline.`:`${C.rounds} round${C.rounds===1?'':'s'} · ${C.holes} holes. Values are per 18 holes against the tour baseline.`}</p>
     ${one?'<div class="row"><button id="rsum">See it hole by hole</button></div>':`<h3>Export and backup</h3><div class="row"><button id="csv">Save shots as CSV</button><button id="cpj">Copy backup</button><button id="imp">Restore from backup</button></div><div id="io"></div>`}`;
   }
+  else if(ST.tab==='imp')body=impBody(one);
   else if(ST.tab==='ott'){const t=by('ott'),sub=ST.sub.ott;
     body=segBtns('sub',[['gen','General'],['disp','Dispersion']],sub);
     if(sub==='gen'){const ok=t.filter(x=>!x.pen&&x.n),fw=ok.filter(x=>x.endLie==='fairway'||x.endLie==='green').length;
