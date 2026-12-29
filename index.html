@@ -450,7 +450,7 @@ a{color:var(--link)}
 .ppl{border-top:2px solid var(--ink);margin-top:14px}.ppc{display:grid;gap:8px;width:100%;text-align:left;background:none;font-weight:400;padding:12px 0 14px;border-bottom:1px solid var(--line);line-height:1.25}
 .pph{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:8px;align-items:center}.pph>b{font-size:28px;line-height:1}.ppc small{display:block;color:var(--mute);font-size:14px;font-weight:400}.ppe{text-align:right;font-weight:600}.ppt b{font-size:18px}.ppw{color:var(--mute)}
 .ppg{width:100%;border-collapse:collapse;font-size:16px}.ppg th,.ppg td{text-align:left;vertical-align:top;padding:6px 8px 6px 0;border-top:1px solid var(--line);font-weight:400}.ppg th{width:32%;font-weight:600}.ppg td:nth-child(2){width:24%}.ppg thead th,.ppg thead td{font-size:14px;color:var(--mute);font-weight:400;border-top:0;padding-bottom:2px}.ppg .no td{color:var(--mute)}
-.ppd .mw{flex:1}#ppmap{width:100%;height:100%;display:block}.ppi{max-height:48%;display:flex;flex-direction:column;border-top:2px solid var(--ink)}.ppx{overflow-y:auto;padding:12px 14px}.ppx .plc{margin-bottom:10px}
+.ppd .mw{flex:1}#ppmap,#ppgm{width:100%;height:100%;display:block;touch-action:none}.ppi{max-height:48%;display:flex;flex-direction:column;border-top:2px solid var(--ink)}.ppx{overflow-y:auto;padding:12px 14px}.ppx .plc{margin-bottom:10px}
 .pptb{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border-bottom:1px solid var(--line)}.pptb button{background:none;padding:6px 2px;display:grid;line-height:1.15;min-height:48px;align-content:center;justify-items:center}.pptb b{font-size:15px}.pptb small{font-size:13px;color:var(--mute);font-weight:400}.pptb button.on{box-shadow:inset 0 -3px 0 var(--ink)}
 .ppx dl{margin:0;display:grid;gap:6px}.ppx dl div{display:grid;grid-template-columns:88px 1fr;gap:8px}.ppx dt{color:var(--mute)}.ppx dd{margin:0;font-weight:600}
 #ppsheet{display:none}
@@ -1708,9 +1708,9 @@ async function saveCsv(){
 const GMAPS_KEY='AIzaSyC8L7YUb4dxHwJ-jEMV_iQHnQKg6ViCwrE';
 let gReady=false,GM=null;
 function useG(h){return gReady&&!!h&&!!h.cid&&!!COURSES[h.cid]&&COURSES[h.cid].lat0!=null}
-window.gm_authFailure=()=>{gReady=false;setSync('Google Maps rejected the API key. Check the key and its website restriction.');if(S.view==='hole')vHole()};
+window.gm_authFailure=()=>{gReady=false;setSync('Google Maps rejected the API key. Check the key and its website restriction.');if(S.view==='hole')vHole();if(S.view==='prephole')vPrepHole()};
 if(GMAPS_KEY&&!GMAPS_KEY.startsWith('PASTE')){
-  window.__gInit=()=>{gReady=true;if(S.view==='hole'&&!drag)vHole();if(S.view==='trace')vTrace()};
+  window.__gInit=()=>{gReady=true;if(S.view==='hole'&&!drag)vHole();if(S.view==='trace')vTrace();if(S.view==='prephole')vPrepHole()};
   const sc=document.createElement('script');sc.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(GMAPS_KEY)+'&callback=__gInit&v=weekly';sc.async=true;
   sc.onerror=()=>setSync('Google Maps could not load. Using the drawn map.');document.head.appendChild(sc);
 }
@@ -3901,13 +3901,13 @@ function ppBar(el){const p=R(),h=H(),i=p.cur||0,last=i>=p.holes.length-1,pin=!!S
 /* ---- one hole in detail ---- */
 function vPrepHole(){const p=ppCur();if(!p)return go('rounds');const h=p.holes[PP.hole],s=h.sol,ok=ppFresh(p,h,ppBag())&&!s.err;
   const tabs=ok&&!s.app?['tee',...['F','L','R','S'].filter(k=>s.g[k]&&s.g[k].lie!=='green')]:['tee'];if(!tabs.includes(PP.tab))PP.tab='tee';
-  app.innerHTML=`<div class="play ppd"><div class="mw" id="mw"><svg id="ppmap" role="img" aria-label="Hole ${h.num} with the target and where the shots finish"></svg><div class="mtop"><button id="ppb">‹ All holes</button></div></div>
+  app.innerHTML=`<div class="play ppd"><div class="mw" id="mw"><svg id="ppmap" role="img" aria-label="Hole ${h.num} with the target and where the shots finish"></svg><div class="mtop"><button id="ppb">‹ All holes</button><button id="ppfit">Recenter</button></div></div>
     <div class="ppi">${tabs.length>1?`<div class="pptb" role="tablist">${tabs.map(k=>`<button role="tab" aria-selected="${PP.tab===k}" data-pt="${k}" class="${PP.tab===k?'on':''}"><b>${k==='tee'?'Tee':PPG[k]}</b><small>${k==='tee'?teeName(s.tee.c):ppPct(s.sh[k])}</small></button>`).join('')}</div>`:''}<div class="ppx" id="ppx">${ok?ppDetail(p,h):`<p id="ppcalc">${s&&s.err&&ppFresh(p,h,ppBag())?'Not enough of this hole is mapped to plan it.':'Working out this hole…'}</p>`}</div></div>
     <div class="bar"><div class="br1"><button id="pv" aria-label="Previous hole" ${PP.hole?'':'disabled'}>‹</button><div class="bh"><b>Hole ${h.num}</b><small>Par ${h.par} · ${ppYds(h)} yds · ${ppWindTxt(h,p)}</small></div><button id="nx" aria-label="Next hole" ${PP.hole<p.holes.length-1?'':'disabled'}>›</button><button id="ppe">Edit</button></div></div></div>`;
   $('#ppb').onclick=()=>{go('prep');window.scrollTo(0,PP.y||0)};const mv=d=>{PP.hole+=d;PP.tab='tee';vPrepHole();ppRun()};$('#pv').onclick=()=>mv(-1);$('#nx').onclick=()=>mv(1);$('#ppe').onclick=()=>ppWalk(PP.hole);
   app.querySelectorAll('[data-pt]').forEach(b=>b.onclick=()=>{PP.tab=b.dataset.pt;vPrepHole()});
   app.querySelectorAll('[data-pcl]').forEach(b=>b.onclick=()=>{const c=b.dataset.pcl;if(c===s.tee.c)return;if(c===s.tee.best)delete h.pc;else h.pc=c;ppSave(p);vPrepHole();ppRun()});
-  const m=$('#ppmap');ppMap(m,p,h,ok);new ResizeObserver(()=>ppMap(m,p,h,ok)).observe(m)}
+  ppMapInit(p,h,ok)}
 function ppDetail(p,h){const s=h.sol,o=PP.tab==='tee'?s.tee:s.g[PP.tab],li=[],b=(k,v)=>li.push(`<div><dt>${k}</dt><dd>${v}</dd></div>`),lay=(q,st)=>{if(!q.next)return;const n=q.next;b('Then',n.chip?`a pitch from ${Math.round(n.d)}`:`${Math.round(n.d)} yds${n.lay?`, ${ppGo(h,n).toLowerCase()}`:`, land ${ppOff(h,{x:n.sx,y:n.sy},n)}`}`)};
   if(PP.tab==='tee'&&!s.app){const x=s.sh;
     b('Aim',`${ppMidTxt(h,o)}, carrying ${Math.round(o.D)}`);b('Leaves',`about ${ppLeave(h,o)} yds to the pin`);b('Pin',ppPinTxt(h).replace(/^Pin /,''));
@@ -3922,23 +3922,64 @@ function ppDetail(p,h){const s=h.sol,o=PP.tab==='tee'?s.tee:s.g[PP.tab],li=[],b=
   if(o.alt)b(o.lay?'Going for it':'Laying up',`${o.lay?'':`to ${o.alt.left} yds `}costs ${Math.max(0,o.alt.d).toFixed(2)} strokes more`);
   if(o.blk>=.1)b('Trees',`block the line on ${ppPct(o.blk)} of these. This plan is for a clear one`);
   b('Average',`${o.e.toFixed(2)} strokes to finish`);return`<dl>${li.join('')}</dl>`}
-function ppMap(svg,p,h,ok){const cw=svg.clientWidth,ch=svg.clientHeight;if(!cw||!ch)return;const s=h.sol,tee=PP.tab==='tee',o=ok?(tee?s.tee:s.g[PP.tab]):null,st=tee?h.shots[0]:o&&{x:o.sx,y:o.sy},ap=o&&!(tee&&!s.app)&&!o.lay,a=ap?degTo(st,h.pin):0,V=q=>toV(q,a),P=[];
-  const gr=(greenOf(h)||[]).map(([x,y])=>({x,y}));
+/* the map behind a planned shot: Google satellite, or the course's own aerial (or drawing) when Google isn't there */
+// what to draw and what to frame. a: degrees the view turns, so an approach is seen from behind the ball
+function ppScene(p,h,ok){const s=h.sol,tee=PP.tab==='tee',o=ok?(tee?s.tee:s.g[PP.tab]):null,st=tee?h.shots[0]:o&&{x:o.sx,y:o.sy},ap=!!o&&!(tee&&!s.app)&&!o.lay,a=ap?degTo(st,h.pin):0,P=[],gr=(greenOf(h)||[]).map(([x,y])=>({x,y}));
   if(ap)P.push(...gr,h.pin,{x:o.x??h.pin.x,y:o.y??h.pin.y},...(gr.length?[]:[{x:h.pin.x-20,y:h.pin.y-20},{x:h.pin.x+20,y:h.pin.y+20}]));else P.push({x:st?st.x:0,y:st?st.y:0},h.pin,...gr,...(o?[{x:o.x,y:o.y}]:[]));
   if(!ap&&tee)geo(h).line.slice(1).forEach(([x,y])=>P.push({x,y}));
-  const pd=ap?14:26,Q=P.map(V),x0=Math.min(...Q.map(q=>q.x))-pd,x1=Math.max(...Q.map(q=>q.x))+pd,y0=Math.min(...Q.map(q=>q.y))-(ap?16:8),y1=Math.max(...Q.map(q=>q.y))+(ap?12:14),sc=Math.min(cw/(x1-x0),(ch-24)/(y1-y0)),k=1/sc,w=cw*k,hh=ch*k,cx=(x0+x1)/2,cy=(y0+y1)/2;
-  const vc=fromV({x:cx,y:cy},a),vd=Math.hypot(w,hh),BX={x:vc.x-vd/2,y:-vc.y-vd/2,w:vd,h:vd};let g=mapBase(h,k,BX,null,false);
-  if(o&&!o.chip){const R0=raster(h),sf=getSurf(h,condOf(p,h,0)),B=bag();let pts=[];
-    try{pts=inSurf(sf,()=>{const T={x:st.x,y:st.y,lie:tee?'tee':o.lie},t=tee&&!s.app,cl=t?{...teeClubs(B).find(c=>c.c===o.c),d:o.D}:lieClub(spreadAt(B,swingD(h,T,o,o.D)),T,false),aim={x:o.x,y:o.y};
-      const from=T;return ppFin(R0,h,from,aim,cl,rollCtx(h,from,t,o.D,cl))})}catch(e){}
-    if(!tee){const u=st;g+=`<line x1="${u.x}" y1="${-u.y}" x2="${o.x}" y2="${-o.y}" stroke="#fff" stroke-width="${2*k}" stroke-dasharray="${5*k} ${4*k}"/>`}
-    else g+=`<line x1="${st.x}" y1="${-st.y}" x2="${o.x}" y2="${-o.y}" stroke="#fff" stroke-width="${2*k}" stroke-dasharray="${5*k} ${4*k}"/>`;
-    pts.forEach((q,i)=>{if(i%2)return;const bad=q.c<2||q.c===6||q.c===3;g+=`<circle cx="${q.x.toFixed(1)}" cy="${(-q.y).toFixed(1)}" r="${2.6*k}" fill="${bad?'#e4002b':'#fff'}" stroke="#12402b" stroke-width="${.7*k}" opacity=".85"/>`})}
-  if(st&&!ap)g+=`<circle cx="${st.x}" cy="${-st.y}" r="${5.5*k}" fill="#fff" stroke="#0e1a13" stroke-width="${1.5*k}"/>`;
-  const up=(x,y,t)=>`<g transform="translate(${x} ${-y}) rotate(${a}) scale(${k})">${t}</g>`;
-  if(o&&o.x!=null&&!o.chip){g+=up(o.x,o.y,`<circle r="11" fill="none" stroke="#fff" stroke-width="5"/><circle r="11" fill="none" stroke="#e4002b" stroke-width="2.5"/><path d="M-16 0h10M6 0h10M0-16v10M0 6v10" stroke="#e4002b" stroke-width="2.5"/>`)}
-  g+=up(h.pin.x,h.pin.y,`<circle r="3" fill="#0e1a13"/><path d="M0 0V-32" stroke="#fff" stroke-width="2.4"/><path d="M0-32l16 5-16 5z" fill="#e4002b"/>`);
-  svg.setAttribute('viewBox',`${cx-w/2} ${-(cy+hh/2)} ${w} ${hh}`);svg.innerHTML=`<g transform="rotate(${-a})">${g}</g>`}
+  const pd=ap?14:26,Q=P.map(q=>toV(q,a)),X=Q.map(q=>q.x),Y=Q.map(q=>q.y);let pts=[];
+  if(o&&!o.chip)try{const B=bag(),T={x:st.x,y:st.y,lie:tee?'tee':o.lie},t=tee&&!s.app;pts=inSurf(getSurf(h,condOf(p,h,0)),()=>{const cl=t?{...teeClubs(B).find(c=>c.c===o.c),d:o.D}:lieClub(spreadAt(B,swingD(h,T,o,o.D)),T,false);
+    return ppFin(raster(h),h,T,{x:o.x,y:o.y},cl,rollCtx(h,T,t,o.D,cl))})}catch(e){}
+  return{h,o,st,a,pts,x0:Math.min(...X)-pd,x1:Math.max(...X)+pd,y0:Math.min(...Y)-(ap?16:8),y1:Math.max(...Y)+(ap?12:14)}}
+// the shot in yards, tee to green up the page. k: yards per pixel, u: turn that keeps the flag and target upright on screen
+function ppInk(c,k,u){const{h,o,st,pts}=c,up=(q,t)=>`<g transform="translate(${q.x} ${-q.y}) rotate(${u}) scale(${k})">${t}</g>`,tg=o&&o.x!=null&&!o.chip;let g='';
+  if(tg)g+=[['#0e1a13',3.6,.45],['#fff',2,1]].map(([f,w,op])=>`<line x1="${st.x}" y1="${-st.y}" x2="${o.x}" y2="${-o.y}" stroke="${f}" stroke-opacity="${op}" stroke-width="${w*k}" stroke-dasharray="${5*k} ${4*k}"/>`).join('');
+  pts.forEach((q,i)=>{if(i%2)return;g+=`<circle cx="${q.x.toFixed(1)}" cy="${(-q.y).toFixed(1)}" r="${2.6*k}" fill="${q.c<2||q.c===6||q.c===3?'#e4002b':'#fff'}" stroke="#12402b" stroke-width="${.7*k}" opacity=".85"/>`});
+  if(st)g+=`<circle cx="${st.x}" cy="${-st.y}" r="${5.5*k}" fill="#fff" stroke="#0e1a13" stroke-width="${1.5*k}"/>`;
+  if(tg)g+=up(o,`<circle r="11" fill="none" stroke="#fff" stroke-width="5"/><circle r="11" fill="none" stroke="#e4002b" stroke-width="2.5"/><path d="M-16 0h10M6 0h10M0-16v10M0 6v10" stroke="#e4002b" stroke-width="2.5"/>`);
+  return g+up(h.pin,`<circle r="3" fill="#0e1a13"/><path d="M0 0V-32" stroke="#fff" stroke-width="2.4"/><path d="M0-32l16 5-16 5z" fill="#e4002b"/>`)}
+// one Google map is made and then reused for every hole and tab
+let PMAP=null;
+// the view that holds the whole shot, clear of the buttons along the top
+function ppCam(c,cw,ch){const k=Math.max((c.x1-c.x0)/cw,(c.y1-c.y0)/Math.max(60,ch-68));return{k,x:(c.x0+c.x1)/2,y:(c.y0+c.y1)/2+24*k}}
+function ppMapInit(p,h,ok){const c=ppScene(p,h,ok);if(useG(h))ppMapG(c);else ppMapS(c)}
+function ppMapS(c){const svg=$('#ppmap');if(!svg)return;const{h,a}=c;let V=null,moved=false;
+  const fit=()=>{const cw=svg.clientWidth,ch=svg.clientHeight;if(!cw||!ch)return false;V=ppCam(c,cw,ch);return true};
+  const draw=()=>{const cw=svg.clientWidth,ch=svg.clientHeight,k=V.k,w=cw*k,hh=ch*k,vc=fromV({x:V.x,y:V.y},a),vd=Math.hypot(w,hh);svg.setAttribute('viewBox',`${V.x-w/2} ${-V.y-hh/2} ${w} ${hh}`);
+    svg.innerHTML=`<g transform="rotate(${-a})">${mapBase(h,k,{x:vc.x-vd/2,y:-vc.y-vd/2,w:vd,h:vd},COURSES[h.cid].sat,false)}${ppInk(c,k,a)}</g>`};
+  let raf=0;const soon=()=>{moved=true;if(!raf)raf=requestAnimationFrame(()=>{raf=0;if(svg.isConnected)draw()})};
+  // keep the spot under the fingers (or the pointer) where it is while the scale changes
+  const zoom=(f,px,py)=>{const r=svg.getBoundingClientRect(),dx=px-r.left-r.width/2,dy=py-r.top-r.height/2,k=Math.max(.03,Math.min(2.5,V.k*f));V={k,x:V.x+dx*(V.k-k),y:V.y-dy*(V.k-k)};soon()};
+  const pn=new Map();svg.onpointerdown=e=>{e.preventDefault();try{svg.setPointerCapture(e.pointerId)}catch(_){}pn.set(e.pointerId,{x:e.clientX,y:e.clientY})};
+  svg.onpointermove=e=>{const o=pn.get(e.pointerId);if(!o||!V)return;const q=[...pn.values()].find(z=>z!==o),n={x:e.clientX,y:e.clientY},f=q?.5:1;V={...V,x:V.x-(n.x-o.x)*V.k*f,y:V.y+(n.y-o.y)*V.k*f};
+    if(q)zoom((Math.hypot(o.x-q.x,o.y-q.y)||1)/(Math.hypot(n.x-q.x,n.y-q.y)||1),(n.x+q.x)/2,(n.y+q.y)/2);Object.assign(o,n);soon()};
+  svg.onpointerup=svg.onpointercancel=e=>pn.delete(e.pointerId);
+  svg.onwheel=e=>{e.preventDefault();if(V)zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY))*.004),e.clientX,e.clientY)};
+  $('#ppfit').onclick=()=>{moved=false;if(fit())draw()};
+  new ResizeObserver(()=>{if((!moved||!V)&&!fit())return;draw()}).observe(svg)}
+function ppMapG(c){const slot=$('#ppmap');if(!slot)return;const G=google.maps;
+  if(!PMAP){const div=document.createElement('div');div.id='ppgm';slot.replaceWith(div);const RT=G.RenderingType;
+    const map=new G.Map(div,{mapTypeId:'satellite',tilt:0,center:toLL(c.h,c.h.pin),zoom:17,heading:0,disableDefaultUI:true,zoomControl:true,gestureHandling:'greedy',clickableIcons:false,keyboardShortcuts:false,...(RT?{renderingType:RT.VECTOR,headingInteractionEnabled:true,tiltInteractionEnabled:false}:{})});
+    class Ink extends G.OverlayView{
+      constructor(){super();this.el=document.createElementNS('http://www.w3.org/2000/svg','svg');this.el.style.cssText='position:absolute;left:0;top:0;width:1px;height:1px;pointer-events:none;overflow:visible'}
+      onAdd(){this.getPanes().overlayLayer.appendChild(this.el)}draw(){ppPaintG()}onRemove(){this.el.remove()}}
+    PMAP={div,map,ov:new Ink(),c};PMAP.ov.setMap(map);map.addListener('renderingtype_changed',ppFitG);
+    new ResizeObserver(()=>{if(div.isConnected&&!PMAP.moved)ppFitG()}).observe(div);
+    for(const t of['pointerdown','wheel'])div.addEventListener(t,()=>{PMAP.moved=true},{capture:true,passive:true})}
+  else slot.replaceWith(PMAP.div);
+  PMAP.c=c;PMAP.k=0;$('#ppfit').onclick=ppFitG;ppFitG();requestAnimationFrame(()=>{if(PMAP&&PMAP.c===c&&!PMAP.moved)ppFitG()})}
+const ppRotG=()=>!!(PMAP.map.getRenderingType&&G_VEC()&&PMAP.map.getRenderingType()===G_VEC()),G_VEC=()=>google.maps.RenderingType&&google.maps.RenderingType.VECTOR;
+function ppFitG(){if(!PMAP||!PMAP.div.isConnected)return;const{c,map,div}=PMAP,cw=div.clientWidth,ch=div.clientHeight;if(!cw||!ch)return;PMAP.moved=false;PMAP.k=0;const at=(x,y)=>toLL(c.h,fromV({x,y},c.a));
+  if(ppRotG()){const v=ppCam(c,cw,ch),mid=at(v.x,v.y),k=v.k*.9144;
+    map.moveCamera({center:mid,zoom:Math.max(14,Math.min(21,Math.log2(156543.03*Math.cos(mid.lat*Math.PI/180)/k))),heading:holeBrg(c.h)+c.a,tilt:0})}
+  else{const b=new google.maps.LatLngBounds();for(const x of[c.x0,c.x1])for(const y of[c.y0,c.y1])b.extend(at(x,y));map.fitBounds(b,{top:56,bottom:8,left:4,right:4})}
+  ppPaintG()}
+// the drawing follows the map on every frame; it's only made again when the scale or angle has changed enough to matter
+function ppPaintG(){const pr=PMAP&&PMAP.ov.getProjection&&PMAP.ov.getProjection();if(!pr||!PMAP.div.isConnected)return;const{c,ov}=PMAP,P=(x,y)=>{const l=toLL(c.h,{x,y});return pr.fromLatLngToDivPixel(new google.maps.LatLng(l.lat,l.lng))},o=P(0,0),x=P(100,0),y=P(0,100);if(!o||!x||!y)return;
+  const ex={x:(x.x-o.x)/100,y:(x.y-o.y)/100},ey={x:(y.x-o.x)/100,y:(y.y-o.y)/100},k=1/Math.hypot(ex.x,ex.y),u=-Math.atan2(ex.y,ex.x)*180/Math.PI;if(!isFinite(k))return;
+  if(!ov.el.firstChild)ov.el.innerHTML='<g></g>';const g=ov.el.firstChild;
+  if(!PMAP.k||Math.abs(k/PMAP.k-1)>.02||Math.abs(norm180(u-PMAP.u))>1){g.innerHTML=ppInk(c,k,u);PMAP.k=k;PMAP.u=u}
+  g.setAttribute('transform',`matrix(${ex.x} ${ex.y} ${-ey.x} ${-ey.y} ${o.x} ${o.y})`)}
 
 /* ---- out of the app: a round, or paper ---- */
 function ppPlay(p){const bk=ppBag(),c=JSON.parse(JSON.stringify(p)),r={id:uid(),plan:p.id,cid:p.cid,course:p.course,date:p.date,cur:0,rough:p.rough,firm:p.firm,winds:c.winds,...(c.conds?{conds:c.conds}:{}),...((c.dadj||[]).length?{dadj:c.dadj}:{}),...(c.tee?{tee:c.tee}:{})};
