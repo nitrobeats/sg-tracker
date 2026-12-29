@@ -3821,6 +3821,9 @@ function ppOff(h,st,q,short){const d=dist(st,h.pin)||1,ux=(h.pin.x-st.x)/d,uy=(h
 const ppMidTxt=(h,o)=>{const st=h.shots[0],a=Math.atan2(o.x-st.x,o.y-st.y),m=ppMid(raster(h),h,st,o.D,a),v=Math.round(o.D*Math.sin(a-m.a)),n=m.fw?'the fairway':'the hole line';return v?`${Math.abs(v)} ${Math.abs(v)===1?'yd':'yds'} ${v>0?'right':'left'} of ${m.fw?'the middle':n}`:m.fw?'middle of the fairway':'on '+n};
 const ppLeave=(h,o)=>Math.round(Math.hypot(o.fx-h.pin.x,o.fy-h.pin.y));
 const ppTeeTxt=(h,o)=>`${o.cut<1?'Softer ':''}${o.cut<1?teeName(o.c).toLowerCase():teeName(o.c)}, ${ppMidTxt(h,o)}`;
+// how far the tee shot carries on the ground today, and the swing it takes: the club's distance with no wind and normal ball flight
+const ppPlays=(p,o)=>{const c=teeClubs(ppClubs(p)).find(c=>c.c===o.c);return Math.round(c?c.d*(o.cut||1):o.D)};
+const ppCarry=(p,o)=>`${Math.round(o.D)} yds, plays like ${ppPlays(p,o)}`;
 const ppGo=(h,o)=>o.lay?`Lay up to ${ppLeave(h,o)}`:ppOff(h,o.sx==null?h.shots[0]:{x:o.sx,y:o.sy},o,true);
 const PPC=['out of bounds','water','green','bunker','fairway','rough','trees'];
 function ppMissTxt(o){const m=o.miss;if(!m)return'';const a=m[0],z=m[3];return z.v-a.v<.15?'No side of the green is much worse than another.':`Best miss is ${a.n}. Avoid ${z.n}${z.c!==5&&z.c!==4?` (${PPC[z.c]})`:''}, which costs about ${(z.v-a.v).toFixed(1)} strokes more.`}
@@ -3837,7 +3840,7 @@ function ppRow(h,k,g,s){const n=PPG[k];if(!g)return s>0?`<tr class="no"><th>${n}
 function ppCard(p,i){const h=p.holes[i],s=h.sol,ok=ppFresh(p,h,ppBag()),hd=`<span class="pph"><b>${h.num}</b><span>Par ${h.par} · ${ppYds(h)} yds<small>${ppWindTxt(h,p)}</small></span>${ok&&!s.err?`<span class="ppe">${s.tee.e0.toFixed(2)}<small>tour avg</small></span>`:''}</span>`;
   if(!ok)return hd+`<span class="ppw">${PP.on===i?`Planning… ${Math.round(PP.pc*100)}%`:'Waiting'}</span>`;if(s.err)return hd+'<span class="ppw">Not enough of this hole is mapped to plan it.</span>';
   const o=s.tee;if(s.app)return hd+`<span class="ppt"><b>${ppTo(h,o)}</b><small>${o.lay?'':`${ppPct(o.gr)} of your shots hit the green. ${ppMissTxt(o)}`}</small></span>`;
-  return hd+`<span class="ppt"><b>${ppTeeTxt(h,o)}</b><small>Leaves about ${ppLeave(h,o)}</small></span><table class="ppg"><thead><tr><th>From</th><td>Yards</td><td>Land it, yds from the pin</td></tr></thead>${['F','L','R','S'].map(k=>k==='S'&&!s.g.S?'':ppRow(h,k,s.g[k],s.sh[k])).join('')}</table>`}
+  return hd+`<span class="ppt"><b>${ppTeeTxt(h,o)}</b><small>Carries ${ppCarry(p,o)}</small><small>Leaves about ${ppLeave(h,o)}</small></span><table class="ppg"><thead><tr><th>From</th><td>Yards</td><td>Land it, yds from the pin</td></tr></thead>${['F','L','R','S'].map(k=>k==='S'&&!s.g.S?'':ppRow(h,k,s.g[k],s.sh[k])).join('')}</table>`}
 const ppTo=(h,o)=>{const st=h.shots[0],d=Math.round(dist(st,h.pin));return o.lay?`${d} to the pin. ${ppGo(h,o)}`:`${d} to the pin${Math.abs(o.pl-o.D)>=2?`, plays ${Math.round(d*o.pl/o.D)}`:''}. Land ${ppOff(h,st,o)}`};
 function vPrep(){const p=ppCur();if(!p)return go('rounds');S.rid=null;const w=windAt(p,0,0),cn=x=>x[0].toUpperCase()+x.slice(1);
   app.innerHTML=`<div class="wrap ppv"><button class="prbk" id="ppx">‹ Rounds</button><h2>${esc(p.course)}</h2>
@@ -3922,7 +3925,7 @@ function vPrepHole(){const p=ppCur();if(!p)return go('rounds');const h=p.holes[P
   ppMapInit(p,h,ok)}
 function ppDetail(p,h){const s=h.sol,o=PP.tab==='tee'?s.tee:s.g[PP.tab],li=[],b=(k,v)=>li.push(`<div><dt>${k}</dt><dd>${v}</dd></div>`),lay=(q,st)=>{if(!q.next)return;const n=q.next;b('Then',n.chip?`a pitch from ${Math.round(n.d)}`:`${Math.round(n.d)} yds${n.lay?`, ${ppGo(h,n).toLowerCase()}`:`, land ${ppOff(h,{x:n.sx,y:n.sy},n)}`}`)};
   if(PP.tab==='tee'&&!s.app){const x=s.sh;
-    b('Aim',`${ppMidTxt(h,o)}, carrying ${Math.round(o.D)}`);b('Leaves',`about ${ppLeave(h,o)} yds to the pin`);b('Pin',ppPinTxt(h).replace(/^Pin /,''));
+    b('Aim',ppMidTxt(h,o));b('Carry',ppCarry(p,o));b('Leaves',`about ${ppLeave(h,o)} yds to the pin`);b('Pin',ppPinTxt(h).replace(/^Pin /,''));
     const cost=(k,n)=>s.g[k]&&s.g.F?`${n} rough costs ${Math.max(0,s.g[k].e-s.g.F.e).toFixed(2)}`:'',c=[cost('L','left'),cost('R','right')].filter(Boolean).join(', ');if(c)b('Misses',c[0].toUpperCase()+c.slice(1)+' strokes vs the fairway');
     const t=[['S','bunker'],['T','trees'],['P','penalty']].filter(([k])=>x[k]>=.005).map(([k,n])=>`${n} ${ppPct(x[k])}`).join(', ');if(t)b('Trouble',t[0].toUpperCase()+t.slice(1));
     return`<p class="note" style="margin:0 0 4px">Expected strokes gained with each club</p><div class="plc">${o.clubs.map(([c,v])=>`<button data-pcl="${c}" class="${c===o.c?'on':''}"><b>${esc(teeName(c))}</b><small>${f2(v)}</small></button>`).join('')}</div><dl>${li.join('')}</dl>${o.c!==o.best?`<p class="note">You picked this club. The best is ${teeName(o.best).toLowerCase()}.</p>`:''}`}
@@ -4002,7 +4005,7 @@ function ppPlay(p){const bk=ppBag(),c=JSON.parse(JSON.stringify(p)),r={id:uid(),
 function ppPrint(p){const bk=ppBag();let el=$('#ppsheet');if(el)el.remove();el=document.createElement('div');el.id='ppsheet';
   const c=(h,s,k)=>{const g=s.g[k];return g?`<b>${Math.round(g.d)}:</b> ${g.lie==='green'?'on green':g.chip?'pitch':ppGo(h,g)} <i>(${ppPct(s.sh[k])})</i>`:`<i>${s.sh[k]>0?'rare':'–'}</i>`};
   el.innerHTML=`<h1>${esc(p.course)}</h1><p>${esc(rDate(p.date).replace('<br>',' '))}. Yards to the pin, then where to land it from the pin.</p><table><thead><tr><th>Hole</th><th>Tee shot</th><th>Fairway</th><th>Left rough</th><th>Right rough</th></tr></thead>${p.holes.map(h=>{const s=h.sol,ok=ppFresh(p,h,bk)&&!s.err;
-    return`<tr><th>${h.num}<small>Par ${h.par}, ${ppYds(h)}<br>${ppPinTxt(h)}<br>${ppWindTxt(h,p)}</small></th>${!ok?'<td colspan="4">No plan</td>':s.app?`<td colspan="4">${ppTo(h,s.tee)}. ${ppMissTxt(s.tee)}</td>`:`<td>${ppTeeTxt(h,s.tee)}. Leaves ${ppLeave(h,s.tee)}</td><td>${c(h,s,'F')}</td><td>${c(h,s,'L')}</td><td>${c(h,s,'R')}</td>`}</tr>`}).join('')}</table>`;
+    return`<tr><th>${h.num}<small>Par ${h.par}, ${ppYds(h)}<br>${ppPinTxt(h)}<br>${ppWindTxt(h,p)}</small></th>${!ok?'<td colspan="4">No plan</td>':s.app?`<td colspan="4">${ppTo(h,s.tee)}. ${ppMissTxt(s.tee)}</td>`:`<td>${ppTeeTxt(h,s.tee)}. Carries ${ppCarry(p,s.tee)}. Leaves ${ppLeave(h,s.tee)}</td><td>${c(h,s,'F')}</td><td>${c(h,s,'L')}</td><td>${c(h,s,'R')}</td>`}</tr>`}).join('')}</table>`;
   document.body.appendChild(el);window.print()}
 
 /* ---------- backup & cloud sync ---------- */
