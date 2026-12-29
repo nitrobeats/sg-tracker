@@ -5,16 +5,16 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="TrueGolf"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
 <title>TrueGolf</title>
 <meta name="claude:search" content="A mobile web app for logging golf rounds shot by shot and scoring every shot in strokes gained against an approximate PGA Tour baseline. You drag ball markers onto a schematic hole, move the pin, and see the live distance to the hole while dragging. Results break down into off the tee, approach, around the green and putting, like golf stat apps such as Upgame or Golfmetrics.">
-<link rel="preload" href="fonts/archivo-narrow.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/national-park.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-@font-face{font-family:"TG Narrow";src:url(fonts/archivo-narrow.woff2) format("woff2");font-weight:400 700;font-display:swap}
+@font-face{font-family:"TG Sans";src:url(fonts/national-park.woff2) format("woff2");font-weight:200 800;font-display:swap}
 /* no double-tap zoom on taps; maps and sliders keep their own touch handling */
 html,body,*{touch-action:manipulation}
 
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1511);--ink:light-dark(#12402b,#e6efe9);--mute:light-dark(#4f6b5c,#9db3a6);--line:light-dark(#b9ccc0,#36493e);--card:light-dark(#e9f0eb,#1d2a23);--deep:light-dark(#12402b,#2c8159);--link:light-dark(#12402b,#7fcaa3);--acc:light-dark(#c4161c,#ff6b63);--pos:light-dark(#176b3c,#5fce92);--neg:light-dark(#c4161c,#ff6b63);--rough:#4a8c3d;--fw:#78bd5a;--gr:#a5df88;--sand:#ecdca6;--glass:var(--bg)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1511);--ink:light-dark(#0b5139,#e6efe9);--mute:light-dark(#4f6b5c,#9db3a6);--line:light-dark(#b9ccc0,#36493e);--card:light-dark(#e9f0eb,#1d2a23);--deep:light-dark(#0b5139,#2c8159);--link:light-dark(#0b5139,#7fcaa3);--acc:light-dark(#c4161c,#ff6b63);--pos:light-dark(#1a7a42,#5fce92);--neg:light-dark(#c4161c,#ff6b63);--rough:#4a8c3d;--fw:#78bd5a;--gr:#a5df88;--sand:#ecdca6;--glass:var(--bg)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "TG Narrow",-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "TG Sans",-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;overflow-x:clip}
 button,input,select,textarea{font:inherit;color:inherit}
 [hidden]{display:none!important}
 button{cursor:pointer;min-height:44px;border-radius:0;border:0;background:var(--card);padding:0 16px;font-weight:600;}
@@ -128,7 +128,7 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .len input{width:84px}
 .mw{position:relative;height:min(62svh,620px);min-height:340px;border-radius:0;overflow:hidden;background:var(--rough);user-select:none;-webkit-user-select:none}
 #map,#gmap{width:100%;height:100%;display:block;touch-action:none}
-#map text{font-family:"TG Narrow",-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;font-weight:700;pointer-events:none}
+#map text{font-family:"TG Sans",-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;font-weight:700;pointer-events:none}
 .mtop{position:absolute;top:10px;left:10px;right:72px;display:flex;flex-wrap:wrap;gap:5px}
 .mtop button{background:var(--glass);color:var(--ink);border:0;min-height:38px;padding:0 clamp(9px,3vw,14px);font-size:15px;border-radius:0;box-shadow:0 0 0 1px var(--line)}
 .mtop button.on{background:var(--deep);color:#fff}
@@ -227,7 +227,7 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .play.dtp{background:var(--bg);color:var(--ink)}
 .vts{flex:1;min-height:0;position:relative;overflow:hidden;background:#1c1c1e;touch-action:none;cursor:crosshair;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .vts img{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;pointer-events:none}.vts>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.vts text{font:600 12px "TG Narrow",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;fill:#fff;stroke:#000a;stroke-width:3px;paint-order:stroke;stroke-linejoin:round}.vts .vtb{font-size:15px;font-weight:700}
+.vts text{font:600 12px "TG Sans",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;fill:#fff;stroke:#000a;stroke-width:3px;paint-order:stroke;stroke-linejoin:round}.vts .vtb{font-size:15px;font-weight:700}
 .vtk{stroke:#fff;stroke-opacity:.38}.vtt{stroke:#ff3b30;stroke-width:2}
 .vth{position:absolute;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top));z-index:3;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;pointer-events:none}.vth>*{pointer-events:auto;background:var(--glass);box-shadow:0 0 0 1px var(--line);border-radius:0}
 .vth>div{padding:8px 14px;display:grid;line-height:1.2;pointer-events:none}.vth b{font-size:20px;white-space:nowrap}.vth small{color:var(--mute);font-size:14px}.vth button{flex:none}@media(max-width:360px){.vth button{padding:0 10px}.vth>div{padding:8px 10px}.vth b{font-size:17px}}
@@ -260,7 +260,7 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 #dtsvg{flex:1;max-height:min(60vh,420px);touch-action:none;cursor:crosshair}
 #dtline{width:100%;max-width:460px;touch-action:none;cursor:pointer}
 
-.dlb{font:600 8px "TG Narrow",-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;fill:#0e1a13aa}.dlb2{font:600 9px "TG Narrow",-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;fill:var(--mute)}
+.dlb{font:600 8px "TG Sans",-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;fill:#0e1a13aa}.dlb2{font:600 9px "TG Sans",-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;fill:var(--mute)}
 .dfw{fill:var(--fw);opacity:.6}
 .dth2{display:flex;align-items:center;gap:16px;color:var(--mute);font-size:14px}
 .dtyd{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700}.dtyd input{width:150px;font-size:28px;font-weight:700;text-align:center;min-height:56px;background:var(--card);border:0;border-radius:0}
@@ -268,7 +268,7 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .dtfull{position:absolute;inset:0}
 #dtsvg{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair;max-height:none}
 .drg{fill:none;stroke:var(--line);stroke-width:1}.dax{stroke:light-dark(#c7c7cc,#48484a);stroke-width:1}
-.dlb{font:500 11px "TG Narrow",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;fill:var(--mute)}.dlt{font:600 12px "TG Narrow",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;fill:var(--mute);letter-spacing:.02em}
+.dlb{font:500 11px "TG Sans",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;fill:var(--mute)}.dlt{font:600 12px "TG Sans",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;fill:var(--mute);letter-spacing:.02em}
 .dtg0{fill:var(--mute)}
 .dbl{fill:var(--deep);stroke:#fff;stroke-width:2;filter:drop-shadow(0 2px 4px rgba(0,0,0,.25))}
 .dsv{position:absolute;right:10px;top:8px;bottom:92px;width:56px;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:2}
@@ -294,11 +294,11 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .hml{position:absolute;left:0;top:0}
 .hm{position:absolute;left:0;top:0;touch-action:none;cursor:grab}
 .hm::before{content:"";position:absolute;left:-22px;top:-22px;width:44px;height:44px}
-.hm.ball b{position:absolute;left:-13px;top:-13px;width:26px;height:26px;border-radius:50%;background:#fff;border:2.5px solid #0e1a13;display:grid;place-items:center;font:700 12px "TG Narrow",-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;color:#0e1a13;box-sizing:border-box}
+.hm.ball b{position:absolute;left:-13px;top:-13px;width:26px;height:26px;border-radius:50%;background:#fff;border:2.5px solid #0e1a13;display:grid;place-items:center;font:700 12px "TG Sans",-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;color:#0e1a13;box-sizing:border-box}
 .hm.ball.old{pointer-events:none}
 .hm.ball.sel b{border-color:var(--acc);width:30px;height:30px;left:-15px;top:-15px}
 .hm.ball.dot b{width:12px;height:12px;left:-6px;top:-6px;border-width:1.5px;font-size:0}
-.hm span{position:absolute;left:17px;top:-9px;white-space:nowrap;color:#fff;font:700 12px "TG Narrow",-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;text-shadow:0 1px 2px #000a;pointer-events:none}
+.hm span{position:absolute;left:17px;top:-9px;white-space:nowrap;color:#fff;font:700 12px "TG Sans",-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;text-shadow:0 1px 2px #000a;pointer-events:none}
 .hm.pin svg{position:absolute;left:-3px;top:-37px}.hm.pin::before{top:-40px;height:50px}
 .hm.t .to{left:auto!important;right:12px}.hm.t.drag .to{right:24px}.hm.t.sl .to,.hm.t.sr .to{top:-16px}.hm.t.sl .lf,.hm.t.sr .lf{top:-2px}.hm.t.sr .to{left:12px!important;right:auto}.hm.t.sr.drag .to{left:24px!important}.hm.t.sl .lf{left:auto;right:12px}.hm.t.sl.drag .lf{right:24px}.hm.t span,.hm.ball.dot span{left:12px}.hm.t.drag span{left:24px}
 .hm.t i{position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:#ff3b30;border:1.5px solid #fff;box-sizing:border-box}
@@ -394,7 +394,7 @@ textarea{width:100%;min-height:110px}
 .figw{max-width:420px;margin:6px auto 10px;border-radius:0;overflow:hidden}
 .fig{display:block;width:100%;height:auto}
 .fig .dot{fill:#fff;stroke:#0e1a13;stroke-width:1}.fig .dot.out{fill:none;stroke:#fff;stroke-width:1.4}
-.fig .lab{font:600 9px "TG Narrow",-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;fill:#fff}.fig .lab.dk{fill:#0e1a13aa}.fig .lab2{font:600 7px "TG Narrow",-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;fill:#0e1a1399}
+.fig .lab{font:600 9px "TG Sans",-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;fill:#fff}.fig .lab.dk{fill:#0e1a13aa}.fig .lab2{font:600 7px "TG Sans",-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;fill:#0e1a1399}
 .chips.bins{margin:4px 0 8px}
 .pf{display:grid;gap:10px;justify-items:center}
 .cmp.small{width:150px;height:150px;grid-template-columns:repeat(3,38px);grid-template-rows:repeat(3,38px)}
@@ -415,7 +415,7 @@ input.need{box-shadow:0 0 0 2px var(--acc)!important}
 .start{display:block;width:100%;min-height:54px;font-size:19px;margin-top:16px}
 .rlist{margin-top:-10px}
 .rlist .rcw{border-bottom:1px solid var(--line)}
-.rlist .rc,.rlh{display:grid;grid-template-columns:50px minmax(0,1fr) auto 54px;gap:0 8px;align-items:center}
+.rlist .rc,.rlh{display:grid;grid-template-columns:56px minmax(0,1fr) auto 56px;gap:0 8px;align-items:center}
 .rlist .rc{box-shadow:none;padding:9px 36px 9px 0;min-height:48px;font-weight:400;line-height:1.2}
 .rlh{padding:12px 36px 4px 0;font-size:14px;border-bottom:1px solid var(--ink)}.rlh>:nth-child(n+3),.rlist .rc>:nth-child(n+3){text-align:right}
 .rlist .rc b{font-size:17px;font-weight:600}.rlist .rc .d,.rlist .rc small{font-size:15px;color:var(--ink)}
@@ -435,6 +435,9 @@ a{color:var(--link)}
 .nine em{font-style:normal;display:inline-grid;place-items:center;width:23px;height:23px;line-height:1}
 .nine .mb{border:1.5px solid;border-radius:50%}.nine .mo{border:1.5px solid}.nine .dd{outline:1.5px solid;outline-offset:1px}
 .nine .g td{font-size:12.5px}.nine .g .pos{color:var(--pos)}.nine .g .neg{color:var(--neg)}
+.rail button b{font-size:14px}
+main .cat{grid-template-columns:9.4em minmax(0,1fr) 3.6em}
+@media(max-width:360px){.nine .g td{font-size:10px;letter-spacing:-.04em}.nine tr>:first-child{width:40px;padding-left:3px;font-size:12px}.nine tr>:last-child{width:30px}.rlist .rc b,.tools button{font-size:15px}.rlist .rc,.rlh{gap:0 6px}main .cat{grid-template-columns:7.5em minmax(0,1fr) 3.6em}.top .wrap{gap:4px;padding:0 12px}.brand{font-size:17px}.bar .br2 button,.seg button{padding:0 10px;font-size:15px}#putt .mm button{font-size:16px;padding:0 4px}}
 .sumh{display:flex;align-items:baseline;justify-content:space-between;gap:12px}.sumh h2{border:0;margin-bottom:0;padding:0}.sumh .note{white-space:nowrap;margin:0}
 
 </style>
@@ -2364,7 +2367,7 @@ function vtStage(t,ph){
       for(const sg of [-1,1])for(let i=1;i<40&&i*st/u/D<1;i++){const x=at(sg*i*st);if(x<0||x>W)break;o+=`<line x1="${x}" y1="0" x2="${x}" y2="${H}" class="vtk"/><text x="${x}" y="${yl}" text-anchor="middle">${i*st}${i===1?(wd?' ft':' yds'):''}</text>`}}
     o+=`<line x1="${tx}" y1="0" x2="${tx}" y2="${H}" class="vtt" stroke-opacity="${hit?.7:.9}"/><circle cx="${tx}" cy="${ty}" r="9" fill="none" stroke="#fff" stroke-width="4"/><circle cx="${tx}" cy="${ty}" r="9" fill="none" stroke="#ff3b30" stroke-width="2.500"/>`;
     const lb=[];if(ph!=='aim'&&D)t.marks.forEach((m,i)=>{const [x,y]=sx(m),on=!hit&&i===VT.sel;let ly=y-14;while(lb.some(q=>Math.abs(q[0]-x)<68&&Math.abs(q[1]-ly)<17))ly-=17;lb.push([x,ly]);o+=`<circle cx="${x}" cy="${y}" r="${on?8:5}" fill="#ffd60a" stroke="#fff" stroke-width="2"/><text x="${x}" y="${ly}" text-anchor="middle" class="${on?'vtb':''}">${vtLR(vtTan(t,m)*D*(wd?3:1),wd?'ft':'yds')}</text>`});
-    if(hit){const x=sx(c.p)[0];o+=`<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="#fff" stroke-width="7"/><line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="#12402b" stroke-width="4"/>`}
+    if(hit){const x=sx(c.p)[0];o+=`<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="#fff" stroke-width="7"/><line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="#0b5139" stroke-width="4"/>`}
     g.innerHTML=o;const mk=$('#vtMk');if(mk&&t.marks[VT.sel])mk.textContent=vtLR(vtTan(t,t.marks[VT.sel])*D);
     if(hit&&c.sl)c.sl()};
   const lp=(p,x,y)=>{if(!p){if(loupe)loupe.remove();loupe=null;return}if(!loupe){loupe=document.createElement('div');loupe.className='vtl';loupe.style.backgroundImage=`url(${t.url})`;el.appendChild(loupe)}
@@ -3953,7 +3956,7 @@ function ppScene(p,h,ok){const s=h.sol,tee=PP.tab==='tee',o=ok?(tee?s.tee:s.g[PP
 function ppInk(c,k,u){const{h,o,st,pts}=c,up=(q,t)=>`<g transform="translate(${q.x} ${-q.y}) rotate(${u}) scale(${k})">${t}</g>`,tg=o&&o.x!=null&&!o.chip;let g='';
   if(tg)g+=[['#0e1a13',3.6,.45],['#fff',2,1]].map(([f,w,op])=>`<line x1="${st.x}" y1="${-st.y}" x2="${o.x}" y2="${-o.y}" stroke="${f}" stroke-opacity="${op}" stroke-width="${w*k}" stroke-dasharray="${5*k} ${4*k}"/>`).join('');
   // half the shots, for a clear picture: the first half, because every other one in this sequence is a small miss
-  pts.slice(0,Math.ceil(pts.length/2)).forEach(q=>{g+=`<circle cx="${q.x.toFixed(1)}" cy="${(-q.y).toFixed(1)}" r="${2.6*k}" fill="${q.c<2||q.c===6||q.c===3?'#e4002b':'#fff'}" stroke="#12402b" stroke-width="${.7*k}" opacity=".85"/>`});
+  pts.slice(0,Math.ceil(pts.length/2)).forEach(q=>{g+=`<circle cx="${q.x.toFixed(1)}" cy="${(-q.y).toFixed(1)}" r="${2.6*k}" fill="${q.c<2||q.c===6||q.c===3?'#e4002b':'#fff'}" stroke="#0b5139" stroke-width="${.7*k}" opacity=".85"/>`});
   if(st)g+=`<circle cx="${st.x}" cy="${-st.y}" r="${5.5*k}" fill="#fff" stroke="#0e1a13" stroke-width="${1.5*k}"/>`;
   if(tg)g+=up(o,`<circle r="11" fill="none" stroke="#fff" stroke-width="5"/><circle r="11" fill="none" stroke="#e4002b" stroke-width="2.5"/><path d="M-16 0h10M6 0h10M0-16v10M0 6v10" stroke="#e4002b" stroke-width="2.5"/>`);
   return g+up(h.pin,`<circle r="3" fill="#0e1a13"/><path d="M0 0V-32" stroke="#fff" stroke-width="2.4"/><path d="M0-32l16 5-16 5z" fill="#e4002b"/>`)}
@@ -4305,7 +4308,7 @@ function swDraw(c,P,s,xy,on,W,H){
     c.beginPath();c.arc(...q[0],r,a,a+d,d<0);c.lineWidth=2;c.stroke();const R=Math.abs(d)<.7?64:46;lab=[q[0][0]+Math.cos(a+d/2)*R,q[0][1]+Math.sin(a+d/2)*R]}
   if(on)for(const h of s.k==='circle'?q:q){c.beginPath();c.arc(...h,7,0,7);c.fillStyle='#fff';c.fill();c.lineWidth=2;c.strokeStyle='#1d1d1f';c.stroke()}
   if(lab&&W&&lab[0]>-20&&lab[0]<W+20&&lab[1]>-20&&lab[1]<H+20)swTag(c,Math.round(swDeg(s,P.vw,P.vh))+'°',lab[0],lab[1],W,H)}
-function swTag(c,t,X,Y,W,H){c.font='700 15px "TG Narrow",-apple-system,BlinkMacSystemFont,system-ui,sans-serif';const w=c.measureText(t).width+14,x=Math.max(w/2+2,Math.min(W-w/2-2,X)),y=Math.max(14,Math.min(H-14,Y));
+function swTag(c,t,X,Y,W,H){c.font='700 15px "TG Sans",-apple-system,BlinkMacSystemFont,system-ui,sans-serif';const w=c.measureText(t).width+14,x=Math.max(w/2+2,Math.min(W-w/2-2,X)),y=Math.max(14,Math.min(H-14,Y));
     c.beginPath();if(c.roundRect)c.roundRect(x-w/2,y-12,w,24,12);else c.rect(x-w/2,y-12,w,24);c.fillStyle='rgba(28,28,30,.82)';c.fill();c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';c.fillText(t,x+1,y+1)}
 const swShapes=P=>{const b=swBody(P);return[...(b?[b]:[]),...P.it.shapes,...(SW.draft&&SW.draft.P===P?[SW.draft.s]:[])]};
 
