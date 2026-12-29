@@ -3824,7 +3824,9 @@ const ppTeeTxt=(h,o)=>`${o.cut<1?'Softer ':''}${o.cut<1?teeName(o.c).toLowerCase
 // how far the tee shot carries on the ground today, and the swing it takes: the club's distance with no wind and normal ball flight
 const ppPlays=(p,o)=>{const c=teeClubs(ppClubs(p)).find(c=>c.c===o.c);return Math.round(c?c.d*(o.cut||1):o.D)};
 const ppCarry=(p,o)=>`${Math.round(o.D)} yds, plays like ${ppPlays(p,o)}`;
-const ppGo=(h,o)=>o.lay?`Lay up to ${ppLeave(h,o)}`:ppOff(h,o.sx==null?h.shots[0]:{x:o.sx,y:o.sy},o,true);
+// where the average shot comes to rest, after bounce and roll
+const ppEnd=o=>({x:o.fx??o.x,y:o.fy??o.y});
+const ppGo=(h,o)=>o.lay?`Lay up to ${ppLeave(h,o)}`:ppOff(h,o.sx==null?h.shots[0]:{x:o.sx,y:o.sy},ppEnd(o),true);
 const PPC=['out of bounds','water','green','bunker','fairway','rough','trees'];
 function ppMissTxt(o){const m=o.miss;if(!m)return'';const a=m[0],z=m[3];return z.v-a.v<.15?'No side of the green is much worse than another.':`Best miss is ${a.n}. Avoid ${z.n}${z.c!==5&&z.c!==4?` (${PPC[z.c]})`:''}, which costs about ${(z.v-a.v).toFixed(1)} strokes more.`}
 function ppPinTxt(h){const P=pinMk(h);if(!P)return'';const N=pinNums(P),w=N.r-N.l,l=N.p.x-N.l,r=N.r-N.p.x;return`Pin ${N.F} on, ${Math.abs(l-r)<1?'center':l<r?`${Math.round(l)} from left`:`${Math.round(r)} from right`}`}
@@ -3840,15 +3842,15 @@ function ppRow(h,k,g,s){const n=PPG[k];if(!g)return s>0?`<tr class="no"><th>${n}
 function ppCard(p,i){const h=p.holes[i],s=h.sol,ok=ppFresh(p,h,ppBag()),hd=`<span class="pph"><b>${h.num}</b><span>Par ${h.par} · ${ppYds(h)} yds<small>${ppWindTxt(h,p)}</small></span>${ok&&!s.err?`<span class="ppe">${s.tee.e0.toFixed(2)}<small>tour avg</small></span>`:''}</span>`;
   if(!ok)return hd+`<span class="ppw">${PP.on===i?`Planning… ${Math.round(PP.pc*100)}%`:'Waiting'}</span>`;if(s.err)return hd+'<span class="ppw">Not enough of this hole is mapped to plan it.</span>';
   const o=s.tee;if(s.app)return hd+`<span class="ppt"><b>${ppTo(h,o)}</b><small>${o.lay?'':`${ppPct(o.gr)} of your shots hit the green. ${ppMissTxt(o)}`}</small></span>`;
-  return hd+`<span class="ppt"><b>${ppTeeTxt(h,o)}</b><small>Carries ${ppCarry(p,o)}</small><small>Leaves about ${ppLeave(h,o)}</small></span><table class="ppg"><thead><tr><th>From</th><td>Yards</td><td>Land it, yds from the pin</td></tr></thead>${['F','L','R','S'].map(k=>k==='S'&&!s.g.S?'':ppRow(h,k,s.g[k],s.sh[k])).join('')}</table>`}
-const ppTo=(h,o)=>{const st=h.shots[0],d=Math.round(dist(st,h.pin));return o.lay?`${d} to the pin. ${ppGo(h,o)}`:`${d} to the pin${Math.abs(o.pl-o.D)>=2?`, plays ${Math.round(d*o.pl/o.D)}`:''}. Land ${ppOff(h,st,o)}`};
+  return hd+`<span class="ppt"><b>${ppTeeTxt(h,o)}</b><small>Carries ${ppCarry(p,o)}</small><small>Leaves about ${ppLeave(h,o)}</small></span><table class="ppg"><thead><tr><th>From</th><td>Yards</td><td>Finish, yds from the pin</td></tr></thead>${['F','L','R','S'].map(k=>k==='S'&&!s.g.S?'':ppRow(h,k,s.g[k],s.sh[k])).join('')}</table>`}
+const ppTo=(h,o)=>{const st=h.shots[0],d=Math.round(dist(st,h.pin));return o.lay?`${d} to the pin. ${ppGo(h,o)}`:`${d} to the pin${Math.abs(o.pl-o.D)>=2?`, plays ${Math.round(d*o.pl/o.D)}`:''}. Finish ${ppOff(h,st,ppEnd(o))}`};
 function vPrep(){const p=ppCur();if(!p)return go('rounds');S.rid=null;const w=windAt(p,0,0),cn=x=>x[0].toUpperCase()+x.slice(1);
   app.innerHTML=`<div class="wrap ppv"><button class="prbk" id="ppx">‹ Rounds</button><h2>${esc(p.course)}</h2>
   <p class="ppline">${esc(rDate(p.date).replace('<br>',' '))}${p.tee?` · ${esc(p.tee.name)} tees`:''} · ${w&&w.mph?`${w.mph} mph ${windFrom(w.brg).replace(/^Wind/,'wind').replace(/ ·.*/,'')}`:'no wind'} · ${condAt(p,0,'firm')==='normal'?'normal firmness':condAt(p,0,'firm')} · ${condAt(p,0,'rough')} rough${(t=>t?` · tee shots ${t[0].toLowerCase()+t.slice(1)}`:'')(ppTdTxt(p.td,teeClubs(bag0())))}</p>
   <div class="row"><button id="ppe">Tees and pins</button><button id="ppc" aria-expanded="${PP.wx}">Conditions</button></div><div id="ppwx"></div>
   <div id="ppst" role="status">${ppStatus(p)}</div><div id="ppsum">${ppSum(p)}</div>
   <div class="ppl">${p.holes.map((h,i)=>`<button class="ppc" data-ph="${i}">${ppCard(p,i)}</button>`).join('')}</div>
-  <p class="note">${PL.src==='mine'?`Spread: ${spm()==='round'?'your logged rounds':'your range test plus 30%'}.`:'Spread: average tour player. Play Dispersion testing to use your own.'} Percentages come from ${NS} simulated tee shots per hole. Each row is planned from the middle of where those shots finish, and targets are where the ball should land.</p>
+  <p class="note">${PL.src==='mine'?`Spread: ${spm()==='round'?'your logged rounds':'your range test plus 30%'}.`:'Spread: average tour player. Play Dispersion testing to use your own.'} Percentages come from ${NS} simulated tee shots per hole. Each row is planned from the middle of where those shots finish, and Finish is where the average shot stops after bounce and roll.</p>
   <div class="row"><button class="pri" id="ppr">Start round with this plan</button><button id="pppr">Print or save as PDF</button></div>
   <p class="note">In a competition, print the plan and use the paper. Under Rule 4.3 you can use notes made before the round, but not a device that recommends a club or line from where your ball is. Check your event's own rules too.</p>
   <button class="ghost" id="ppd">${PP.del?'Tap again to delete this plan':'Delete this plan'}</button></div>`;
@@ -3923,7 +3925,7 @@ function vPrepHole(){const p=ppCur();if(!p)return go('rounds');const h=p.holes[P
   app.querySelectorAll('[data-pt]').forEach(b=>b.onclick=()=>{PP.tab=b.dataset.pt;vPrepHole()});
   app.querySelectorAll('[data-pcl]').forEach(b=>b.onclick=()=>{const c=b.dataset.pcl;if(c===s.tee.c)return;if(c===s.tee.best)delete h.pc;else h.pc=c;ppSave(p);vPrepHole();ppRun()});
   ppMapInit(p,h,ok)}
-function ppDetail(p,h){const s=h.sol,o=PP.tab==='tee'?s.tee:s.g[PP.tab],li=[],b=(k,v)=>li.push(`<div><dt>${k}</dt><dd>${v}</dd></div>`),lay=(q,st)=>{if(!q.next)return;const n=q.next;b('Then',n.chip?`a pitch from ${Math.round(n.d)}`:`${Math.round(n.d)} yds${n.lay?`, ${ppGo(h,n).toLowerCase()}`:`, land ${ppOff(h,{x:n.sx,y:n.sy},n)}`}`)};
+function ppDetail(p,h){const s=h.sol,o=PP.tab==='tee'?s.tee:s.g[PP.tab],li=[],b=(k,v)=>li.push(`<div><dt>${k}</dt><dd>${v}</dd></div>`),lay=(q,st)=>{if(!q.next)return;const n=q.next;b('Then',n.chip?`a pitch from ${Math.round(n.d)}`:`${Math.round(n.d)} yds${n.lay?`, ${ppGo(h,n).toLowerCase()}`:`, finish ${ppOff(h,{x:n.sx,y:n.sy},ppEnd(n))}`}`)};
   if(PP.tab==='tee'&&!s.app){const x=s.sh;
     b('Aim',ppMidTxt(h,o));b('Carry',ppCarry(p,o));b('Leaves',`about ${ppLeave(h,o)} yds to the pin`);b('Pin',ppPinTxt(h).replace(/^Pin /,''));
     const cost=(k,n)=>s.g[k]&&s.g.F?`${n} rough costs ${Math.max(0,s.g[k].e-s.g.F.e).toFixed(2)}`:'',c=[cost('L','left'),cost('R','right')].filter(Boolean).join(', ');if(c)b('Misses',c[0].toUpperCase()+c.slice(1)+' strokes vs the fairway');
@@ -3932,8 +3934,8 @@ function ppDetail(p,h){const s=h.sol,o=PP.tab==='tee'?s.tee:s.g[PP.tab],li=[],b=
   const st=PP.tab==='tee'?h.shots[0]:{x:o.sx,y:o.sy},d=Math.round(dist(st,h.pin));
   b('Yards',`${d}${o.lo!=null&&o.lo!==o.hi?` (usually ${o.lo} to ${o.hi})`:''}${o.pl&&Math.abs(o.pl-o.D)>=2&&!o.lay?`, plays ${Math.round(d*o.pl/o.D)}`:''}`);b('Pin',ppPinTxt(h).replace(/^Pin /,''));
   if(o.chip)b('Play','chip or pitch at the pin');
-  else if(o.lay){b('Land',`${Math.round(o.D)} yds out, leaving ${ppLeave(h,o)}`);lay(o)}
-  else{b('Land',ppOff(h,st,o));const f={x:o.fx,y:o.fy};if(dist(f,o)>1)b('Finishes',ppOff(h,st,f)+' on average');b('Green hit',ppPct(o.gr));b('Miss',ppMissTxt(o))}
+  else if(o.lay){b('Finish',`${ppLeave(h,o)} yds from the pin, carrying ${Math.round(o.D)}`);lay(o)}
+  else{b('Finish',ppOff(h,st,ppEnd(o)));b('Green hit',ppPct(o.gr));b('Miss',ppMissTxt(o))}
   if(o.alt)b(o.lay?'Going for it':'Laying up',`${o.lay?'':`to ${o.alt.left} yds `}costs ${Math.max(0,o.alt.d).toFixed(2)} strokes more`);
   if(o.blk>=.1)b('Trees',`block the line on ${ppPct(o.blk)} of these. This plan is for a clear one`);
   b('Average',`${o.e.toFixed(2)} strokes to finish`);return`<dl>${li.join('')}</dl>`}
@@ -3945,7 +3947,8 @@ function ppScene(p,h,ok){const s=h.sol,tee=PP.tab==='tee',o=ok?(tee?s.tee:s.g[PP
   const pd=ap?14:26,Q=P.map(q=>toV(q,a)),X=Q.map(q=>q.x),Y=Q.map(q=>q.y);let pts=[];
   if(o&&!o.chip)try{const B=ppClubs(p),T={x:st.x,y:st.y,lie:tee?'tee':o.lie},t=tee&&!s.app;pts=inSurf(getSurf(h,condOf(p,h,0)),()=>{const cl=t?{...teeClubs(B).find(c=>c.c===o.c),d:o.D}:lieClub(spreadAt(B,swingD(h,T,o,o.D)),T,false);
     return ppFin(raster(h),h,T,{x:o.x,y:o.y},cl,rollCtx(h,T,t,o.D,cl))})}catch(e){}
-  return{h,o,st,a,pts,x0:Math.min(...X)-pd,x1:Math.max(...X)+pd,y0:Math.min(...Y)-(ap?16:8),y1:Math.max(...Y)+(ap?12:14)}}
+  // approaches: the target on the map is the finish, the same spot the words give. Tee shots keep the carry
+  return{h,o:o&&o.fx!=null&&!(tee&&!s.app)?{...o,...ppEnd(o)}:o,st,a,pts,x0:Math.min(...X)-pd,x1:Math.max(...X)+pd,y0:Math.min(...Y)-(ap?16:8),y1:Math.max(...Y)+(ap?12:14)}}
 // the shot in yards, tee to green up the page. k: yards per pixel, u: turn that keeps the flag and target upright on screen
 function ppInk(c,k,u){const{h,o,st,pts}=c,up=(q,t)=>`<g transform="translate(${q.x} ${-q.y}) rotate(${u}) scale(${k})">${t}</g>`,tg=o&&o.x!=null&&!o.chip;let g='';
   if(tg)g+=[['#0e1a13',3.6,.45],['#fff',2,1]].map(([f,w,op])=>`<line x1="${st.x}" y1="${-st.y}" x2="${o.x}" y2="${-o.y}" stroke="${f}" stroke-opacity="${op}" stroke-width="${w*k}" stroke-dasharray="${5*k} ${4*k}"/>`).join('');
@@ -4004,7 +4007,7 @@ function ppPlay(p){const bk=ppBag(),c=JSON.parse(JSON.stringify(p)),r={id:uid(),
 // words and numbers only: no pictures of greens, whose size on paper the rules limit
 function ppPrint(p){const bk=ppBag();let el=$('#ppsheet');if(el)el.remove();el=document.createElement('div');el.id='ppsheet';
   const c=(h,s,k)=>{const g=s.g[k];return g?`<b>${Math.round(g.d)}:</b> ${g.lie==='green'?'on green':g.chip?'pitch':ppGo(h,g)} <i>(${ppPct(s.sh[k])})</i>`:`<i>${s.sh[k]>0?'rare':'–'}</i>`};
-  el.innerHTML=`<h1>${esc(p.course)}</h1><p>${esc(rDate(p.date).replace('<br>',' '))}. Yards to the pin, then where to land it from the pin.</p><table><thead><tr><th>Hole</th><th>Tee shot</th><th>Fairway</th><th>Left rough</th><th>Right rough</th></tr></thead>${p.holes.map(h=>{const s=h.sol,ok=ppFresh(p,h,bk)&&!s.err;
+  el.innerHTML=`<h1>${esc(p.course)}</h1><p>${esc(rDate(p.date).replace('<br>',' '))}. Yards to the pin, then where the ball should finish from the pin.</p><table><thead><tr><th>Hole</th><th>Tee shot</th><th>Fairway</th><th>Left rough</th><th>Right rough</th></tr></thead>${p.holes.map(h=>{const s=h.sol,ok=ppFresh(p,h,bk)&&!s.err;
     return`<tr><th>${h.num}<small>Par ${h.par}, ${ppYds(h)}<br>${ppPinTxt(h)}<br>${ppWindTxt(h,p)}</small></th>${!ok?'<td colspan="4">No plan</td>':s.app?`<td colspan="4">${ppTo(h,s.tee)}. ${ppMissTxt(s.tee)}</td>`:`<td>${ppTeeTxt(h,s.tee)}. Carries ${ppCarry(p,s.tee)}. Leaves ${ppLeave(h,s.tee)}</td><td>${c(h,s,'F')}</td><td>${c(h,s,'L')}</td><td>${c(h,s,'R')}</td>`}</tr>`}).join('')}</table>`;
   document.body.appendChild(el);window.print()}
 
