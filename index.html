@@ -379,6 +379,7 @@ th:first-child,td:first-child{text-align:left}
 th{font-size:13px;color:var(--mute);font-weight:600}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 textarea{width:100%;min-height:110px}
+.strd{display:block;width:100%;max-width:520px;margin-bottom:12px;font-weight:600;text-overflow:ellipsis}
 .tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
 .tabs button{flex:none;border-radius:999px;min-height:36px;font-size:15px}.tabs button.on{background:var(--deep);color:#fff;border-color:var(--deep)}
 .seg.sub{margin:4px 0 14px}.seg.sub button{padding:0 14px}
@@ -1391,10 +1392,10 @@ function vSummary(){
 
 /* ---------- stats ---------- */
 const H1B=[[[-24.3,-6.4],[-25.4,-9.0],[-23.8,-10.8],[-22.5,-15.8],[-20.3,-17.6],[-16.3,-23.5],[-15.1,-24.4],[-13.1,-23.9],[-8.6,-19.3],[-8.2,-17.6],[-9.5,-15.0],[-12.2,-13.3],[-14.1,-7.2],[-16.7,-5.3],[-19.8,-6.6],[-22.5,-5.7],[-24.3,-6.4]],[[11.6,-13.3],[10.3,-16.7],[5.8,-19.9],[5.9,-22.9],[6.9,-23.8],[14.6,-25.1],[18.8,-21.4],[24.3,-18.8],[24.2,-10.6],[22.4,-8.8],[19.4,-8.2],[15.8,-12.6],[11.6,-13.3]]];
-const ST={ssi:new Set(),tab:'ov',sub:{ott:'gen',app:'gen',arg:'gen',putt:'gen'},appBins:new Set(),puttBins:new Set(),slopes:new Set()};
-function collect(){
+const ST={rid:null,stale:false,ssi:new Set(),tab:'ov',sub:{ott:'gen',app:'gen',arg:'gen',putt:'gen'},appBins:new Set(),puttBins:new Set(),slopes:new Set()};
+function collect(list=rounds){
   const out=[];let holes=0,nR=0,pend=false;
-  for(const r of rounds){let any=false;
+  for(const r of list){let any=false;
     r.holes.forEach(h=>{if(!h.holed)return;holes++;any=true;const c=calc(h,r);if(c.pend)pend=true;
       const fg=h.shots.findIndex(s=>s.lie==='green');
       c.rows.forEach(x=>{const s=h.shots[x.i],n=h.shots[x.i+1]||null,end=n||h.pin;
@@ -1420,8 +1421,14 @@ const APPB=[];for(let a=50;a<300;a+=25)APPB.push([a,a+25,`${a}–${a+25}`]);
 function puttBins(sh){const mx=Math.max(5,...sh.map(r=>r.ft));const b=[];for(let a=0;a<mx;a+=5)b.push([a,a+5,`${a}–${a+5} ft`]);return b}
 function dots(pts,sx,sy,r,cls2){return pts.map(p=>`<circle cx="${(p[0]*sx).toFixed(1)}" cy="${(-p[1]*sy).toFixed(1)}" r="${r}" class="${cls2||'dot'}"/>`).join('')}
 
+// the rounds you can pick in Stats, each with its score so two rounds on one course are easy to tell apart
+function stRounds(){return rounds.filter(r=>r.holes.some(h=>h.holed)).map(r=>{let n=0,k=0,par=0;
+  r.holes.forEach(h=>{if(!h.holed)return;n++;par+=h.par;k+=h.shots.length+h.shots.reduce((q,s)=>q+(s.pen||0),0)});const d=k-par;
+  return{r,n,score:`${k} (${d>0?'+':''}${d===0?'E':d})`,name:r.id==='demo-dunes-72'?'Demo round':r.course||'Untitled course'}})}
 function vStats(){
-  const C=collect(),sh=C.shots,per=C.per;
+  // one round shows what really happened in it; all rounds together show an average 18 holes
+  const opts=stRounds(),one=opts.find(o=>o.r.id===ST.rid)||null,list=one?[one.r]:rounds;if(!one)ST.rid=null;ST.stale=false;
+  const C=collect(list),sh=C.shots,per=one?1:C.per,PR1=one?'this round':'/ round';
   // recovery shots (chip-outs from trees) say little about a player's skill, so they sit in their own group
   const by=c=>sh.filter(x=>x.cat===c);
   const tot={ott:0,app:0,arg:0,putt:0,rec:0};sh.forEach(x=>tot[x.cat]+=x.sg);const allC=by('rec').length?[...CATS,'rec']:CATS;
@@ -1429,15 +1436,15 @@ function vStats(){
   let body='';
   if(!C.holes){body=`<p class="note">No completed holes yet. Finish a round, or load the demo round from the main screen, to see stats here.</p>`}
   else if(ST.tab==='ov'){
-    body=`<div class="big1"><small>Strokes gained per round</small><b class="${cls(allC.reduce((a,k)=>a+tot[k],0)*per)}">${f2(allC.reduce((a,k)=>a+tot[k],0)*per)}</b></div>${sgBars(allC.map(c=>({l:c==='rec'?'Recovery':CAT[c],n:by(c).length+' shots',v:tot[c]*per})))}
+    body=`<div class="big1"><small>Strokes gained ${one?'this':'per'} round</small><b class="${cls(allC.reduce((a,k)=>a+tot[k],0)*per)}">${f2(allC.reduce((a,k)=>a+tot[k],0)*per)}</b></div>${sgBars(allC.map(c=>({l:c==='rec'?'Recovery':CAT[c],n:by(c).length+(by(c).length===1?' shot':' shots'),v:tot[c]*per})))}
     ${by('rec').length?'<p class="note">Recovery shots are kept out of approach and short game, since a chip-out from the trees says little about your skill. They count toward your total here.</p>':''}
-    <p class="note">${C.rounds} round${C.rounds===1?'':'s'} · ${C.holes} holes. Values are per 18 holes against the tour baseline.</p>
-    <h3>Export and backup</h3><div class="row"><button id="csv">Save shots as CSV</button><button id="cpj">Copy backup</button><button id="imp">Restore from backup</button></div><div id="io"></div>`;
+    <p class="note">${one?`Score ${one.score} · ${one.n} of ${one.r.holes.length} holes. Values are the totals for this round against the tour baseline.`:`${C.rounds} round${C.rounds===1?'':'s'} · ${C.holes} holes. Values are per 18 holes against the tour baseline.`}</p>
+    ${one?'<div class="row"><button id="rsum">See it hole by hole</button></div>':`<h3>Export and backup</h3><div class="row"><button id="csv">Save shots as CSV</button><button id="cpj">Copy backup</button><button id="imp">Restore from backup</button></div><div id="io"></div>`}`;
   }
   else if(ST.tab==='ott'){const t=by('ott'),sub=ST.sub.ott;
     body=segBtns('sub',[['gen','General'],['disp','Dispersion']],sub);
     if(sub==='gen'){const ok=t.filter(x=>!x.pen&&x.n),fw=ok.filter(x=>x.endLie==='fairway'||x.endLie==='green').length;
-      body+=tiles([['SG off the tee / round',f2(tot.ott*per),cls(tot.ott)],['Fairways hit',pct(fw,ok.length)],['Avg driving distance',ok.length?Math.round(avg(ok.map(x=>dist(x.s,x.n))))+' yds':'–'],['Drives',String(t.length)]])}
+      body+=tiles([['SG off the tee '+PR1,f2(tot.ott*per),cls(tot.ott)],['Fairways hit',pct(fw,ok.length)],['Avg driving distance',ok.length?Math.round(avg(ok.map(x=>dist(x.s,x.n))))+' yds':'–'],['Drives',String(t.length)]])}
     else{const pts=t.filter(x=>x.right!=null);const W=100,inF=pts.filter(x=>Math.abs(x.right)<=15).length;
       let seed=7;const rnd=()=>(seed=(seed*9301+49297)%233280)/233280;
       const sc=1.6,yr=60;
@@ -1456,11 +1463,11 @@ function vStats(){
     if(sub==='rec'){const rc=by('rec');
       if(!rc.length)body+='<p class="note">No recovery shots yet. Shots from the trees, or ones you mark as Recovery, collect here instead of in your approach stats.</p>';
       else{const ra=rc.map(x=>recAdj(x.h,x.s)),fw=rc.filter(x=>x.endLie==='fairway'||x.endLie==='green').length,adv=rc.filter(x=>x.n).map(x=>x.d-x.endD);
-        body+=tiles([['SG recovery / round',f2(tot.rec*per),cls(tot.rec)],['SG per shot',f2(tot.rec/rc.length),cls(tot.rec)],['Recovery shots',String(rc.length)],['Back to fairway or green',pct(fw,rc.length)],['Avg spot rating',f2(avg(ra)),cls(avg(ra))],['Avg advanced',adv.length?Math.round(avg(adv))+' yds':'–']])
+        body+=tiles([['SG recovery '+PR1,f2(tot.rec*per),cls(tot.rec)],['SG per shot',f2(tot.rec/rc.length),cls(tot.rec)],['Recovery shots',String(rc.length)],['Back to fairway or green',pct(fw,rc.length)],['Avg spot rating',f2(avg(ra)),cls(avg(ra))],['Avg advanced',adv.length?Math.round(avg(adv))+' yds':'–']])
           +`<div class="scroll"><table><thead><tr><th>Round</th><th>Hole</th><th>From</th><th>Spot</th><th>Finished</th><th>SG</th></tr></thead><tbody>${rc.map((x,j)=>`<tr><td>${esc(x.r.date||'')}</td><td>${x.h.num||''}</td><td>${Math.round(x.d)} yds</td><td class="${cls(ra[j])}">${f2(ra[j])}</td><td>${esc(LN[x.endLie]||x.endLie)}${x.n?' · '+Math.round(x.endD)+' yds':''}</td><td class="${cls(x.sg)}">${f2(x.sg)}</td></tr>`).join('')}</tbody></table></div>
           <p class="note">Spot rating is how the spot compares with an average tour recovery position. It's charged to the shot that put you there, so the SG here reflects only how well each chip-out was played.</p>`}}
-    else if(sub==='gen'){let gir=0;rounds.forEach(r=>r.holes.forEach(h=>{if(!h.holed)return;const k=h.shots.findIndex(s=>s.lie==='green');const strokesTo=k<0?h.shots.length+h.shots.reduce((q,s)=>q+(s.pen||0),0):k+h.shots.slice(0,k).reduce((q,s)=>q+(s.pen||0),0);if(strokesTo<=h.par-2)gir++}));
-      body+=tiles([['SG approach / round',f2(tot.app*per),cls(tot.app)],['Greens in regulation',pct(gir,C.holes)],['Avg proximity',(q=>q.length?Math.round(avg(q))+' ft':'–')(a.filter(x=>!x.pen&&x.endD<=50).map(x=>x.endD*3))],['Approach shots',String(a.length)]])}
+    else if(sub==='gen'){let gir=0;list.forEach(r=>r.holes.forEach(h=>{if(!h.holed)return;const k=h.shots.findIndex(s=>s.lie==='green');const strokesTo=k<0?h.shots.length+h.shots.reduce((q,s)=>q+(s.pen||0),0):k+h.shots.slice(0,k).reduce((q,s)=>q+(s.pen||0),0);if(strokesTo<=h.par-2)gir++}));
+      body+=tiles([['SG approach '+PR1,f2(tot.app*per),cls(tot.app)],['Greens in regulation',pct(gir,C.holes)],['Avg proximity',(q=>q.length?Math.round(avg(q))+' ft':'–')(a.filter(x=>!x.pen&&x.endD<=50).map(x=>x.endD*3))],['Approach shots',String(a.length)]])}
     else if(sub==='sg'){body+=`<p class="note">Average strokes gained per shot, by distance to the pin. The small number is shots.</p>`+sgBars(APPB.map(([lo,hi,l])=>{const s=a.filter(x=>x.d>=lo&&x.d<hi);return{l:l+' yds',n:s.length,v:s.length?avg(s.map(x=>x.sg)):null}}))}
     else{const sel=ST.appBins,pts=a.filter(x=>x.right!=null&&(!sel.size||[...sel].some(j=>x.d>=APPB[j][0]&&x.d<APPB[j][1])));
       const V=45,sc=100/V;
@@ -1476,9 +1483,9 @@ function vStats(){
   }
   else if(ST.tab==='arg'){const gAll=by('arg'),sub=ST.sub.arg,g=gAll.filter(x=>!ST.ssi.size||(x.ssi!=null&&ST.ssi.has(ssiRate(x.ssi))));
     body=segBtns('sub',[['gen','General'],['disp','Dispersion']],sub)+`<div class="chips bins" id="ssif"><button data-f="all" class="${ST.ssi.size?'':'on'}">All</button>${['easy','med','hard'].map(k=>`<button data-f="${k}" class="${ST.ssi.has(k)?'on':''}">${RATEN[k]} <small>${gAll.filter(x=>x.ssi!=null&&ssiRate(x.ssi)===k).length}</small></button>`).join('')}</div>`;
-    if(sub==='gen'){let opp=0,ud=0;rounds.forEach(r=>r.holes.forEach(h=>{if(!h.holed)return;const c=calc(h,r);const k=c.rows.findIndex(x=>x.cat==='arg');if(k<0)return;opp++;const rest=h.shots.slice(k);if(rest.length<=2&&!rest.some(s=>s.pen))ud++}));
+    if(sub==='gen'){let opp=0,ud=0;list.forEach(r=>r.holes.forEach(h=>{if(!h.holed)return;const c=calc(h,r);const k=c.rows.findIndex(x=>x.cat==='arg');if(k<0)return;opp++;const rest=h.shots.slice(k);if(rest.length<=2&&!rest.some(s=>s.pen))ud++}));
       const sgF=g.reduce((a,x)=>a+x.sg,0);
-      body+=tiles([[ST.ssi.size?'SG per shot (filtered)':'SG short game / round',ST.ssi.size?(g.length?f2(sgF/g.length):'–'):f2(tot.arg*per),cls(ST.ssi.size?sgF:tot.arg)],['Avg short-sided index',g.length?avg(g.map(x=>x.ssi??0.5)).toFixed(2):'–'],['Up and down',pct(ud,opp)],['Avg proximity',g.length?Math.round(avg(g.filter(x=>!x.pen).map(x=>x.endD*3)))+' ft':'–'],['Short game shots',String(g.length)]])}
+      body+=tiles([[ST.ssi.size?'SG per shot (filtered)':'SG short game '+PR1,ST.ssi.size?(g.length?f2(sgF/g.length):'–'):f2(tot.arg*per),cls(ST.ssi.size?sgF:tot.arg)],['Avg short-sided index',g.length?avg(g.map(x=>x.ssi??0.5)).toFixed(2):'–'],['Up and down',pct(ud,opp)],['Avg proximity',(q=>q.length?Math.round(avg(q))+' ft':'–')(g.filter(x=>!x.pen).map(x=>x.endD*3))],['Short game shots',String(g.length)]])}
     else{const pts=g.filter(x=>x.right!=null).map(x=>[x.right*3,x.long*3]);const ext=Math.max(10,...pts.map(p=>Math.max(Math.abs(p[0]),Math.abs(p[1]))))*1.15,sc=96/ext;
       body+=`<div class="figw"><svg viewBox="-100 -100 200 200" class="fig" role="img" aria-label="Short game dispersion around the hole">
         <rect x="-100" y="-100" width="200" height="200" fill="var(--gr)"/>
@@ -1488,9 +1495,9 @@ function vStats(){
         ${tiles([['Shots',String(pts.length)],['Inside 6 ft',pct(pts.filter(p=>Math.hypot(...p)<=6).length,pts.length)],['Avg proximity',pts.length?n1(avg(pts.map(p=>Math.hypot(...p))))+' ft':'–']])}
         <p class="note">All chips, pitches and bunker shots combined, plotted in feet around the hole. The view zooms to fit your shots.</p>`}
   }
-  else if(ST.tab==='putt'){const p=by('putt'),sub=ST.sub.putt,PB=puttBins(p);
+  else if(ST.tab==='putt'){const p=by('putt'),sub=ST.sub.putt,PB=puttBins(p);[...ST.puttBins].forEach(j=>{if(j>=PB.length)ST.puttBins.delete(j)});
     body=segBtns('sub',[['gen','General'],['sg','By distance'],['disp','Dispersion']],sub);
-    if(sub==='gen'){body+=tiles([['SG putting / round',f2(tot.putt*per),cls(tot.putt)],['Putts per round',n1(p.length*per)],['One-putts',pct(C.holes?rounds.reduce((a,r)=>a+r.holes.filter(h=>h.holed&&h.shots.filter(s=>s.lie==='green').length===1).length,0):0,C.holes)],['Three-putts or worse',pct(rounds.reduce((a,r)=>a+r.holes.filter(h=>h.holed&&h.shots.filter(s=>s.lie==='green').length>=3).length,0),C.holes)]])}
+    if(sub==='gen'){body+=tiles([['SG putting '+PR1,f2(tot.putt*per),cls(tot.putt)],[one?'Putts':'Putts per round',one?String(p.length):n1(p.length*per)],['One-putts',pct(C.holes?list.reduce((a,r)=>a+r.holes.filter(h=>h.holed&&h.shots.filter(s=>s.lie==='green').length===1).length,0):0,C.holes)],['Three-putts or worse',pct(list.reduce((a,r)=>a+r.holes.filter(h=>h.holed&&h.shots.filter(s=>s.lie==='green').length>=3).length,0),C.holes)]])}
     else if(sub==='sg'){body+=`<p class="note">Average strokes gained per putt, with make rate. The small number is putts.</p>`+sgBars(PB.map(([lo,hi,l])=>{const s=p.filter(x=>x.ft>=lo&&x.ft<hi);return{l:l+(s.length?' · '+pct(s.filter(x=>x.made).length,s.length)+' made':''),n:s.length,v:s.length?avg(s.map(x=>x.sg)):null}}))}
     else{const sel=ST.puttBins,sl=ST.slopes;
       const f=p.filter(x=>(!sel.size||[...sel].some(j=>x.ft>=PB[j][0]&&x.ft<PB[j][1]))&&(!sl.size||x.brk.some(b=>sl.has(b))));
@@ -1506,7 +1513,9 @@ function vStats(){
         ${tiles([['Putts',String(f.length)],['Made',pct(made,f.length)],['Missed long',pct(miss.filter(x=>x.pl>0).length,miss.length)],['Missed short',pct(miss.filter(x=>x.pl<=0).length,miss.length)]])}
         <p class="note">Dots are where missed putts finished, in feet, as if every putt rolled straight up the page toward the hole. Tap distance chips and slope arrows to filter, and tap several to combine them.</p>`}
   }
-  app.innerHTML=`<div class="wrap"><h2>Stats</h2><div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-t="${k}" aria-selected="${ST.tab===k}" class="${ST.tab===k?'on':''}">${l}</button>`).join('')}</div>${C.pend?'<p class="note" role="status">Still scoring some holes. These figures will settle in a moment.</p>':''}${body}</div>`;
+  app.innerHTML=`<div class="wrap"><h2>Stats</h2>${opts.length?`<select id="strd" class="strd" aria-label="Round to show"><option value="">All rounds</option>${opts.map(o=>`<option value="${esc(o.r.id)}" ${o===one?'selected':''}>${esc(o.r.date||'')} · ${o.score} · ${esc(o.name)}</option>`).join('')}</select>`:''}<div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-t="${k}" aria-selected="${ST.tab===k}" class="${ST.tab===k?'on':''}">${l}</button>`).join('')}</div>${C.pend?'<p class="note" role="status">Still scoring some holes. These figures will settle in a moment.</p>':''}${body}</div>`;
+  if($('#strd')){$('#strd').onchange=e=>{ST.rid=e.target.value||null;vStats()};$('#strd').onblur=()=>{if(ST.stale)setTimeout(()=>{if(ST.stale&&S.view==='stats')vStats()},0)}}
+  if($('#rsum'))$('#rsum').onclick=()=>{S.rid=one.r.id;go('summary')};
   app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{ST.tab=b.dataset.t;vStats()});
   app.querySelectorAll('#sub button').forEach(b=>b.onclick=()=>{ST.sub[ST.tab]=b.dataset.v;vStats()});
   app.querySelectorAll('#bins button').forEach(b=>b.onclick=()=>{const set=ST.tab==='app'?ST.appBins:ST.puttBins,v=b.dataset.b;if(v==='all')set.clear();else{const j=+v;set.has(j)?set.delete(j):set.add(j)}vStats()});
@@ -3039,7 +3048,8 @@ function evQueue(k,h,c,s,r){let q=EVQ.find(q=>q.k===k);if(!q)EVQ.push(q={k,h,c,w
   // each finished hole scores the shots that were waiting for it straight away, so nothing is solved twice
   const next=()=>{const q=EVQ[0];if(!q){EVT=0;evShow();return}try{q.sf=getSurf(q.h,q.c)}catch(e){EVBAD.add(q.k);EVQ.shift();setTimeout(next,0);return}
     warmUp(q.sf,()=>{SURF.set(q.sf.k,q.sf);EVQ.shift();for(const[h,s,r] of q.want)if(h.shots.includes(s))try{Ev(h,s,dist(s,h.pin),r)}catch(e){}if(S.view==='hole')evShow();setTimeout(next,0)})};setTimeout(next,30)}
-function evShow(){if(S.view==='hole'){if(!drag&&$('#hinfo'))hinfo()}else if(['rounds','summary','stats'].includes(S.view)&&!/^(INPUT|TEXTAREA)$/.test((document.activeElement||{}).tagName||''))render()}
+function evShow(){if(S.view==='stats'&&(document.activeElement||{}).id==='strd'){ST.stale=true;return} // redrawing would shut the round list while it's open
+  if(S.view==='hole'){if(!drag&&$('#hinfo'))hinfo()}else if(['rounds','summary','stats'].includes(S.view)&&!/^(INPUT|TEXTAREA)$/.test((document.activeElement||{}).tagName||''))render()}
 // how much harder (+) or easier (−) a spot is than the tour average for its distance and lie, on a grid of spots around the hole
 function nodeD(sf,i,j,lie){const k=lie+i+','+j;let v=sf.n.get(k);if(v!==undefined)return v===null?0:v;
   const p={x:i*NODE,y:j*NODE,lie},d=dist(p,sf.h.pin);if(d<=SGR+5){sf.n.set(k,0);return 0}
