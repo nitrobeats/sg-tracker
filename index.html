@@ -242,6 +242,12 @@ input[type=text],input[type=date],input[type=number],textarea{font-size:16px;min
 .vte{flex:1;display:grid;place-content:center;justify-items:stretch;gap:12px;padding:24px;text-align:center}.vte h2{margin:0}.vte .note{margin:0 auto 8px;max-width:320px}
 .vtf{position:relative;display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:0;padding:0 18px;font-weight:600;background:var(--card);cursor:pointer}.vtf.pri{background:var(--deep)}.vtf input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.vtf:focus-within{outline:3px solid color-mix(in srgb,var(--deep) 55%,transparent);outline-offset:2px}.vtf.sm{min-height:44px;padding:0 14px}
 .vtmd{display:flex;margin:14px 0 8px}.vtmd button{flex:auto;min-height:42px;padding:0 8px;white-space:nowrap}
+.vtmd{display:grid;grid-template-columns:1fr 1fr}.vtq.calq>div:first-child b{font-size:26px;white-space:normal}.calsl{stroke:#fff;stroke-width:2.500;stroke-dasharray:9 7}.calst{stroke:#fff;stroke-width:2;stroke-opacity:.75}.calpb{fill:none;stroke:#000a;stroke-width:7;stroke-linecap:round;stroke-linejoin:round}.calpl{fill:none;stroke:#ffd60a;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.calt p{margin:0;font-size:16px;line-height:1.35}.calt .call{color:var(--mute);font-size:14px;padding-bottom:8px;border-bottom:1px solid var(--line)}.vtn .calp{border-radius:0;width:auto;padding:0 14px;font-size:15px;white-space:nowrap}.bar .hol.off{opacity:.45}
+.cals{flex:1;min-height:0;overflow-y:auto;padding:4px 16px 12px}.cals h3{margin:14px 0 8px}.calh{display:flex}.calh button{flex:1 1 auto;min-height:48px;padding:0 6px;white-space:nowrap}
+.calf{display:block;width:100%}.calf.big{touch-action:none;cursor:crosshair;max-width:520px;margin:0 auto}.calb{fill:var(--card);stroke:var(--mute);stroke-width:3}.calo{fill:var(--mute)}.calg line{stroke:var(--line);stroke-width:1.500}.calc{fill:none;stroke:var(--link);stroke-width:2.500}.cald{fill:var(--acc);stroke:var(--bg);stroke-width:3}.calf text{font-size:18px;fill:var(--mute)}
+.calx p{margin:0 0 8px;font-size:18px;line-height:1.35}.calgr{display:grid;grid-template-columns:auto 1fr 1fr 1fr;gap:4px;align-items:stretch;margin:8px 0}.calgr>b{align-self:center;text-align:center;font-size:14px;color:var(--mute)}.calgr>div{display:grid;place-content:center;justify-items:center;min-height:84px;background:color-mix(in srgb,var(--deep) var(--p,0%),var(--bg));box-shadow:inset 0 0 0 1px var(--line);line-height:1.25}.calgr span{font-size:19px;font-weight:700}.calgr small{font-size:13px}.calgr .dk{color:#fff}.calgr .few{color:var(--mute)}
+.calfs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.calfs figure{margin:0;text-align:center}.calfs figcaption{font-size:14px;color:var(--mute)}
 .dtmain{flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column}
 .dthd{position:absolute;left:0;right:0;text-align:center;transition:top .45s ease,transform .45s ease;line-height:1}
 .dthd.intro{top:50%;transform:translateY(-55%)}
@@ -2030,7 +2036,7 @@ const myName=()=>((DT.set&&DT.set.name)||'').trim();
 const plOf=s=>(s&&s.player)||myName()||'Me';
 // warm-ups sit beside the tests, never in them: their long/short is assumed, so Plan and the test results must not read them
 const WU=()=>Array.isArray(DT.warm)?DT.warm:(DT.warm=[]);
-const plAll=()=>[...DT.sessions,...WU(),...WT.sessions,...PTD.sessions];
+const plAll=()=>[...DT.sessions,...WU(),...CAL(),...WT.sessions,...PTD.sessions];
 const plNewest=()=>plOf(plAll().filter(s=>s.player).sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0]);
 // nothing under this phone's own name: show the newest results that are here rather than an empty page
 const plCur=()=>dtTab.pl||(plAll().some(s=>plOf(s)===plOf(null))?plOf(null):plNewest());
@@ -2045,7 +2051,7 @@ function plBind(re){app.querySelectorAll('#plf [data-pl]').forEach(b=>b.onclick=
   const m=app.querySelector('#plmine');if(m)m.onclick=()=>{if(dtTab.mine!==plCur()){dtTab.mine=plCur();re();return}plMine(plCur());re()}}
 async function shareMine(){
   const me=myName()||'Player',own=a=>a.filter(s=>plOf(s)===plOf(null)).map(s=>({...s,player:me}));
-  const data={app:'sg-tracker',v:1,from:me,at:new Date().toISOString(),dt:{set:DT.set,sessions:own(DT.sessions),warm:own(WU())},wt:{sessions:own(WT.sessions)},pt:{sessions:own(PTD.sessions)}};
+  const data={app:'sg-tracker',v:1,from:me,at:new Date().toISOString(),dt:{set:DT.set,sessions:own(DT.sessions),warm:own(WU()),cal:own(CAL())},wt:{sessions:own(WT.sessions)},pt:{sessions:own(PTD.sessions)}};
   const name=`Testing ${me.replace(/[^\p{L}\p{N} _.-]/gu,'').trim()||'Player'} ${today()}.json`,file=new File([JSON.stringify(data)],name,{type:'application/json'});
   try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:`${me}'s testing`});return}}catch(e){if(e&&e.name==='AbortError')return}
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
@@ -2070,13 +2076,20 @@ const sdv=a=>{if(a.length<2)return null;const m=avg(a);return Math.sqrt(a.reduce
 function vDT(){
   const st=DT.set;
   const editor=(k,v)=>`<form class="dte" data-f="${k}"><input type="number" inputmode="numeric" min="20" max="350" value="${v}" aria-label="Yards"><span>yds</span><button class="pri">Save</button></form>`;
-  let body='';const warm=st.warm===true,vis=!warm&&st.vis===true;
+  let body='';const cal=st.cal===true,warm=!cal&&st.warm===true,vis=!cal&&!warm&&st.vis===true;
   if(dtTab.t==='play'){
     body=`<label class="pl" for="dtName">Your name</label><input id="dtName" class="dtname" autocomplete="name" placeholder="First and last name" value="${esc(st.name||'')}">
     <p class="note" id="dtNameMsg" hidden>Add your name first, so your results are labelled when you send them.</p>
-    <div class="seg vtmd" id="dtMd"><button data-md="grid" class="${vis||warm?'':'on'}">Grid</button><button data-md="vis" class="${vis?'on':''}">Visual target</button><button data-md="warm" class="${warm?'on':''}">Warm-up</button></div>
-    <button class="pri dtgo" id="dtStart">${warm?'Start warm-up':vis?'Start visual target':'Start game'}</button>
-    <div class="dtset">
+    <div class="seg vtmd" id="dtMd"><button data-md="grid" class="${vis||warm||cal?'':'on'}">Grid</button><button data-md="vis" class="${vis?'on':''}">Visual target</button><button data-md="warm" class="${warm?'on':''}">Warm-up</button><button data-md="cal" class="${cal?'on':''}">Swing calibration</button></div>
+    <button class="pri dtgo" id="dtStart">${cal?'Start calibration':warm?'Start warm-up':vis?'Start visual target':'Start game'}</button>
+    ${cal?`<div class="dtset">
+      <button class="dtr" data-e="calC"><span>Driver carry<small>${st.calC?'Your usual carry':'Estimated from your testing. Tap to change it'}</small></span><b>${calC(st)} yds</b></button>
+      ${dtTab.edit==='calC'?editor('calC',calC(st)):''}
+      <button class="dtr" id="calAb"><span>Start line for draws and fades<small>About ${Math.round(calC(st)*Math.tan(calA(st)*D2R))} yds of curve to get back to the target</small></span><b>${calA(st)}°</b></button>
+      <button class="dtr" id="calHb"><span>You play</span><b>${st.hand==='L'?'Left-handed':'Right-handed'}</b></button>
+    </div>
+    <p class="note">18 driver shots: low, medium and high, each as a draw, a straight shot and a fade, twice, in random order. Take a photo of the range and tap your target. After each shot, mark where it started, where it finished, how high it flew and where it hit the face.</p>
+    <p class="note">Keep the same tee height for every shot. Foot powder spray on the face shows you the contact. Stop whenever you like: your next session picks up the shots you haven't hit. These shots don't change Plan or your test results.</p>`:`<div class="dtset">
       <button class="dtr" data-e="min"><span>Shortest full-swing club<small>Carry with a full swing of your shortest wedge</small></span><b>${st.min} yds</b></button>
       ${dtTab.edit==='min'?editor('min',st.min):''}
       <button class="dtr" data-e="max"><span>Longest club off the ground<small>Carry with your longest club from the fairway</small></span><b>${st.max} yds</b></button>
@@ -2085,19 +2098,21 @@ function vDT(){
       <button class="dtr" id="dtWg"><span>Wedge shots, 50–100 yds<small>Yards long/short, feet left/right, and strokes gained</small></span><b>${st.wedge===false?'Off':'On'}</b></button>
       ${dtTab.edit==='bag'?`<div class="chips bagc">${TEEBAG.map(c=>`<button data-c="${c}" class="${st.bag.includes(c)?'on':''}" aria-label="${teeName(c)}">${c}</button>`).join('')}</div>`:''}
     </div>
-    ${vis?'<p class="note">Take a photo of the range and tap your target. For each shot, set the carry, then drag the blue line to where the ball finished. Left and right come from the angle in the photo and the carry.</p>':''}${warm?`<p class="note">Half a round, ${st.wedge===false?14:16} shots in random order: 7 tee shots and ${st.wedge===false?7:9} approaches. Take a photo of the range and tap your target. For each shot, drag the blue line to where the ball finished. There's no yardage to enter.</p><p class="note">You get an estimated dispersion and true strokes gained from your left/right misses, with your usual long/short. Warm-ups are kept apart from your tests and don't change Plan.</p>`:`<p class="note">Each game is one round of full swings, 32 shots in random order: 14 tee shots (8 driver, 4 three wood, 2 hybrid or long iron from your tee bag) and 18 approaches${st.wedge===false?' (wedges from 50 to 100 are off, so 14)':''}: 4 from 50–100 yds, 3 from 100–125, 3 from 125–150, 3 from 150–175, 2 from 175–200, 2 from 200–225 and 1 from 225+ (capped at your longest club). Everything you hit here feeds the strokes gained projections in Plan.</p>`}`;
+    ${vis?'<p class="note">Take a photo of the range and tap your target. For each shot, set the carry, then drag the blue line to where the ball finished. Left and right come from the angle in the photo and the carry.</p>':''}${warm?`<p class="note">Half a round, ${st.wedge===false?14:16} shots in random order: 7 tee shots and ${st.wedge===false?7:9} approaches. Take a photo of the range and tap your target. For each shot, drag the blue line to where the ball finished. There's no yardage to enter.</p><p class="note">You get an estimated dispersion and true strokes gained from your left/right misses, with your usual long/short. Warm-ups are kept apart from your tests and don't change Plan.</p>`:`<p class="note">Each game is one round of full swings, 32 shots in random order: 14 tee shots (8 driver, 4 three wood, 2 hybrid or long iron from your tee bag) and 18 approaches${st.wedge===false?' (wedges from 50 to 100 are off, so 14)':''}: 4 from 50–100 yds, 3 from 100–125, 3 from 125–150, 3 from 150–175, 2 from 175–200, 2 from 200–225 and 1 from 225+ (capped at your longest club). Everything you hit here feeds the strokes gained projections in Plan.</p>`}`}`;
   } else body=dtTab.t==='oc'?ocResults():dtResults();
   app.innerHTML=`<div class="wrap"><h2>Dispersion testing</h2><div class="tabs">${[['play','Play'],['res','Dispersion testing results'],['oc','On course']].map(([k,l])=>`<button data-dt="${k}" class="${dtTab.t===k?'on':''}">${l}</button>`).join('')}</div>${body}</div>`;
   app.querySelectorAll('[data-dt]').forEach(b=>b.onclick=()=>{dtTab.t=b.dataset.dt;dtTab.edit=null;vDT()});
   app.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{dtTab.edit=dtTab.edit===b.dataset.e?null:b.dataset.e;vDT();const i=app.querySelector('.dte input');if(i)i.focus()});
   app.querySelectorAll('.dte').forEach(f=>f.onsubmit=e=>{e.preventDefault();const k=f.dataset.f,v=Math.round(+f.querySelector('input').value);if(!v)return;
-    if(k==='min')st.min=Math.max(20,Math.min(v,st.max-20));else st.max=Math.min(350,Math.max(v,st.min+20));dtTab.edit=null;dtSave();vDT()});
+    if(k==='calC')st.calC=Math.max(120,Math.min(380,v));else if(k==='min')st.min=Math.max(20,Math.min(v,st.max-20));else st.max=Math.min(350,Math.max(v,st.min+20));dtTab.edit=null;dtSave();vDT()});
   app.querySelectorAll('.bagc [data-c]').forEach(b=>b.onclick=()=>{const c=b.dataset.c,i=st.bag.indexOf(c);if(i>=0)st.bag.splice(i,1);else st.bag.push(c);st.bag.sort((a,b2)=>TEEBAG.indexOf(a)-TEEBAG.indexOf(b2));dtSave();vDT()});
-  app.querySelectorAll('[data-md]').forEach(b=>b.onclick=()=>{st.name=$('#dtName').value.trim();st.warm=b.dataset.md==='warm';if(!st.warm)st.vis=b.dataset.md==='vis';dtTab.edit=null;dtSave();vDT()});
+  app.querySelectorAll('[data-md]').forEach(b=>b.onclick=()=>{st.name=$('#dtName').value.trim();st.cal=b.dataset.md==='cal';if(!st.cal){st.warm=b.dataset.md==='warm';if(!st.warm)st.vis=b.dataset.md==='vis'}dtTab.edit=null;dtSave();vDT()});
+  if($('#calAb'))$('#calAb').onclick=()=>{st.calA=calA(st)>=5?3:calA(st)+1;dtSave();vDT()};
+  if($('#calHb'))$('#calHb').onclick=()=>{st.hand=st.hand==='L'?'R':'L';dtSave();vDT()};
   if($('#dtWg'))$('#dtWg').onclick=()=>{st.wedge=st.wedge===false;dtSave();vDT()};
   if($('#dtName'))$('#dtName').onchange=e=>{st.name=e.target.value.trim();dtSave()};
   if($('#dtStart'))$('#dtStart').onclick=()=>{st.name=($('#dtName')?$('#dtName').value:st.name||'').trim();dtSave();if(!st.name){$('#dtNameMsg').hidden=false;$('#dtName').focus();return}
-    if(vis||warm){vtStart(st,warm);return}
+    if(cal){calStart(st);return}if(vis||warm){vtStart(st,warm);return}
     const q=dtRound(st);DS={mode:'dt',id:uid(),date:today(),player:st.name,set:JSON.parse(JSON.stringify(st)),shots:[],teeQ:[],queue:q,n:q.length};dtNext(true);go('dtplay')};
   dtBindResults();
 }
@@ -2123,6 +2138,7 @@ function dtRound(set,half){
   for(let k=0;k<4;k++)for(let i=1;i<q.length;i++)if(q[i].type==='tee'&&q[i-1].type==='tee'){const j=q.findIndex((x,m)=>x.type!=='tee'&&(m===0||q[m-1].type!=='tee')&&(m+1>=q.length||q[m+1].type!=='tee'));if(j>=0)[q[i],q[j]]=[q[j],q[i]]}
   return q}
 function dtNext(first){
+  if(DS.cal){calNext();return}
   if(DS.mode==='dt'&&DS.queue){const x=DS.queue[dtLog().length];DS.cur=x.type==='tee'?{type:'tee',club:x.club,right:0,dist:DS.warm?wuCarry(x.club):null}:{type:x.type,target:x.target,long:0,right:0};DS.phase='intro';return}
   if(DS.mode==='wt'){const done=DS.shots.length,prev=DS.shots.at(-1);
     const y=DS.queue?DS.queue[done]:pickY(50,125,prev&&prev.target,8,DS.shots.map(x=>x.target));
@@ -2160,7 +2176,7 @@ function dtSkip(){clearTimeout(dtTimer);
 function dtDone(){if(!DS.n||(DS.mode==='wt'?DS.shots.length:dtLog().length)<DS.n)return false;clearTimeout(dtTimer);
   if(DS.mode==='wt'){wtTab.t='res';wtTab.last=DS.id;DS=null;go('wt')}else dtOver();return true}
 // leave the game for its results
-function dtOver(){const any=DS.shots.length;if(any){dtTab.t='res';if(DS.warm){dtTab.r='warm';dtTab.wu=DS.id;dtTab.pl=null}else{dtTab.sess='all';if(dtTab.r==='warm')dtTab.r='true'}}DS=null;go('dt')}
+function dtOver(){const any=DS.shots.length;if(any){dtTab.t='res';if(DS.cal){dtTab.r='cal';dtTab.cal='all';dtTab.pl=null}else if(DS.warm){dtTab.r='warm';dtTab.wu=DS.id;dtTab.pl=null}else{dtTab.sess='all';if(dtTab.r==='warm'||dtTab.r==='cal')dtTab.r='true'}}DS=null;go('dt')}
 function dtBar(){const L=dtLog();if(DS.edit)return`<div class="br2"><button id="dtEx">Cancel</button><span class="dtn">Shot ${DS.edit.k+1}</span><button id="dtNx" class="hol">Save</button></div>`;
   const n=(DS.mode==='wt'?DS.shots.length:L.length)+1;
   return`<div class="br2 dtb1"><button id="dtPv" ${L.length?'':'disabled'}>Previous shots</button><span class="dtn">Shot ${n}${DS.n?'/'+DS.n:''}${DS.mode==='wt'?`<small>SG ${f2(DS.shots.reduce((a,x)=>a+wSG(x),0))}</small>`:''}</span><button id="dtSk">Skip</button></div>
@@ -2244,6 +2260,7 @@ function vDTPlay(){
 }
 function dtStore(){if(!DS||!DS.shots.length)return;
   if(DS.mode==='wt'){const rec={id:DS.id,date:DS.date,player:myName()||undefined,mode:DS.queue?'combine':'random',n:DS.n,shots:DS.shots};const i=WT.sessions.findIndex(s=>s.id===DS.id);if(i>=0)WT.sessions[i]=rec;else WT.sessions.unshift(rec);wtSave();return}
+  if(DS.cal){const rec={id:DS.id,date:DS.date,player:DS.player||myName()||undefined,club:'D',...DS.cal,shots:DS.shots},L=CAL(),i=L.findIndex(s=>s.id===DS.id);if(i>=0)L[i]=rec;else L.unshift(rec);dtSave();return}
   const rec={id:DS.id,date:DS.date,player:DS.player||myName()||undefined,set:DS.set,shots:DS.shots};const L=DS.warm?WU():DT.sessions,i=L.findIndex(s=>s.id===DS.id);if(i>=0)L[i]=rec;else L.unshift(rec);dtSave()}
 /* ---------- visual target: dispersion testing on a photo of the range ----------
    Sideways distance comes from the angle between the target and where the ball landed, seen from where the photo was taken:
@@ -2289,11 +2306,11 @@ async function vtStart(st,warm){
 
 function vVisual(){
   clearTimeout(dtTimer);
-  const ph=DS.phase,hit=ph==='hit'||ph==='intro',t=hit?(DS.edit&&DS.log[DS.edit.k].t||VT.cur):VD,n=DS.shots.length;
+  const ph=DS.phase,hit=ph==='hit'||ph==='intro',t=hit?(DS.edit&&DS.log[DS.edit.k].t||VT.cur):VD,n=DS.shots.length;if(DS.cal&&hit)return vCal(t);
   const file=(l,cap,c)=>`<label class="vtf ${c}">${l}<input type="file" data-vf accept="image/jpeg,image/png" ${cap?'capture="environment"':''} aria-label="${l}"></label>`;
   let main='',bar='';
   if(!t){
-    main=`<div class="vte"><h2>Visual target</h2><p class="note">Stand where you'll hit from. Hold the phone level and fit the whole landing area in the picture.</p>${file('Take a photo',1,'pri')}${file('Choose a photo',0,'')}<p class="note" id="vtMsg" role="alert">${esc(VT.msg)}</p></div>`;
+    main=`<div class="vte"><h2>${DS.cal?'Swing calibration':'Visual target'}</h2><p class="note">Stand where you'll hit from. Hold the phone level and fit the whole landing area in the picture.</p>${file('Take a photo',1,'pri')}${file('Choose a photo',0,'')}<p class="note" id="vtMsg" role="alert">${esc(VT.msg)}</p></div>`;
     bar=`<button id="vtBack">${DS.hit?'Back':'Cancel'}</button>`;
   }else if(hit){const c=DS.cur,T=c.type==='tee',u=c.type==='wedge'?'foot':'yard',ti=T?esc(teeName(c.club)):c.target,wu=DS.warm,su=T?'Tee shot'+(wu?` · about ${c.dist} yds`:''):c.type==='wedge'?'yds · wedge':'yds';if(!c.p)c.p={...t.tgt};
     main=`<div class="vtq"><div><b>${ti}</b><small>${su}</small></div>${wu?'':T?`<label class="vty"><input id="dtDist" type="number" inputmode="numeric" placeholder="Yards" value="${c.dist??''}" aria-label="Tee shot yardage"></label>`:'<div class="vtc"><b id="vtCy"></b><small>Carry</small></div>'}<div class="vtc"><b id="vtRt"></b><small>Offline</small></div></div>
@@ -2316,7 +2333,7 @@ function vVisual(){
   app.innerHTML=`<div class="play dtp">${main}<div class="bar">${hit?bar:`<div class="br2">${bar}</div>`}</div>
     <div class="dtm" id="dtm" hidden><div class="dtmc"><b>Finish session?</b><p>${n} shot${n===1?'':'s'} recorded. The shot on screen isn't saved until you press Next shot.</p><div class="row"><button id="dtNo">No</button><button id="dtYes" class="pri">Yes</button></div></div></div></div>`;
   app.querySelectorAll('[data-vf]').forEach(i=>i.onchange=async()=>{const f=i.files[0],ds=DS;if(!f)return;const o=VD||VT.cur;
-    try{const p=await vtPhoto(f);if(DS!==ds||DS.phase!=='aim')return;VD={...p,dist:o&&o.dist||150};VT.msg='';VT.v=VT.z=null}catch(e){VT.msg="That picture couldn't be opened. Try taking it again."}
+    try{const p=await vtPhoto(f);if(DS!==ds||DS.phase!=='aim')return;VD={...p,dist:DS.cal?DS.cal.carry:o&&o.dist||150};VT.msg='';VT.v=VT.z=null}catch(e){VT.msg="That picture couldn't be opened. Try taking it again."}
     vVisual()});
   const back=$('#vtBack');if(back)back.onclick=()=>{VT.msg='';if(ph==='marks')DS.phase='aim';else if(DS.hit){DS.phase='hit';VT.v=VT.z=null}else{DS=null;VD=null;go('dt');return}vVisual()};
   if(!t)return;
@@ -2367,24 +2384,25 @@ function vtStage(t,ph){
       for(const sg of [-1,1])for(let i=1;i<40&&i*st/u/D<1;i++){const x=at(sg*i*st);if(x<0||x>W)break;o+=`<line x1="${x}" y1="0" x2="${x}" y2="${H}" class="vtk"/><text x="${x}" y="${yl}" text-anchor="middle">${i*st}${i===1?(wd?' ft':' yds'):''}</text>`}}
     o+=`<line x1="${tx}" y1="0" x2="${tx}" y2="${H}" class="vtt" stroke-opacity="${hit?.7:.9}"/><circle cx="${tx}" cy="${ty}" r="9" fill="none" stroke="#fff" stroke-width="4"/><circle cx="${tx}" cy="${ty}" r="9" fill="none" stroke="#ff3b30" stroke-width="2.500"/>`;
     const lb=[];if(ph!=='aim'&&D)t.marks.forEach((m,i)=>{const [x,y]=sx(m),on=!hit&&i===VT.sel;let ly=y-14;while(lb.some(q=>Math.abs(q[0]-x)<68&&Math.abs(q[1]-ly)<17))ly-=17;lb.push([x,ly]);o+=`<circle cx="${x}" cy="${y}" r="${on?8:5}" fill="#ffd60a" stroke="#fff" stroke-width="2"/><text x="${x}" y="${ly}" text-anchor="middle" class="${on?'vtb':''}">${vtLR(vtTan(t,m)*D*(wd?3:1),wd?'ft':'yds')}</text>`});
-    if(hit){const x=sx(c.p)[0];o+=`<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="#fff" stroke-width="7"/><line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="#0b5139" stroke-width="4"/>`}
+    if(hit&&c.ov)o+=c.ov(sx,W,H);
+    if(hit&&!(c.ov&&!c.set)){const x=sx(c.p)[0];o+=`<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="#fff" stroke-width="7"/><line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="#0b5139" stroke-width="4"/>`}
     g.innerHTML=o;const mk=$('#vtMk');if(mk&&t.marks[VT.sel])mk.textContent=vtLR(vtTan(t,t.marks[VT.sel])*D);
     if(hit&&c.sl)c.sl()};
   const lp=(p,x,y)=>{if(!p){if(loupe)loupe.remove();loupe=null;return}if(!loupe){loupe=document.createElement('div');loupe.className='vtl';loupe.style.backgroundImage=`url(${t.url})`;el.appendChild(loupe)}
     const z=VT.v.s*2.5,ly=y<170?y+110:y-100;loupe.style.left=Math.max(62,Math.min(W-62,x))+'px';loupe.style.top=ly+'px';loupe.style.backgroundSize=`${t.w*z}px ${t.h*z}px`;loupe.style.backgroundPosition=`${55-p.x*t.w*z}px ${55-p.y*t.h*z}px`};
   const ps=new Map();let act=null,pin=null,raf=0;
   const xy=e=>{const r=el.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
-  const put=()=>{if(!act)return;if(hit){c.p.x=inv(act.x+act.off,0).x;draw();return}const p=inv(act.x,act.y);act.o.x=p.x;act.o.y=p.y;lp(p,act.x,act.y);draw()};
+  const put=()=>{if(!act)return;if(hit){c.p.x=inv(act.x+act.off,0).x;c.set=true;draw();return}const p=inv(act.x,act.y);act.o.x=p.x;act.o.y=p.y;lp(p,act.x,act.y);draw()};
   // holding a drag near the edge slides the photo along
   const slide=()=>{raf=0;if(!act||!el.isConnected)return;const e=act.moved?(act.x<34?6:act.x>W-34?-6:0):0;if(e){const x0=VT.v.x;VT.v.x+=e;clamp();if(VT.v.x!==x0)put()}raf=requestAnimationFrame(slide)};
   el.onpointerdown=e=>{if(e.target.closest('button,.dsv,.vtn,label'))return;e.preventDefault();if(!VT.v)return;const ae=document.activeElement;if(ae&&ae.tagName==='INPUT')ae.blur();if(hit&&ph==='intro'&&DS.phase==='intro')return;
     try{el.setPointerCapture(e.pointerId)}catch(x){}const q=xy(e);ps.set(e.pointerId,q);
     if(ps.size===2){if(act){if(act.isNew)t.marks.pop();else{act.o.x=act.x0;act.o.y=act.y0}act=null;lp()}const[a,b]=[...ps.values()];pin={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,m:[(a[0]+b[0])/2,(a[1]+b[1])/2],v:{...VT.v}};draw();return}
-    if(ps.size>2||pin)return;
+    if(ps.size>2||pin||hit&&c.lock)return;
     let o=hit?c.p:t.tgt,isNew=false;
     if(ph==='marks'){let bi=-1,bd=26;t.marks.forEach((m,i)=>{const s=sx(m),d=Math.hypot(s[0]-q[0],s[1]-q[1]);if(d<bd){bd=d;bi=i}});
       if(bi<0){if(t.marks.length>=8)return;t.marks.push(inv(...q));bi=t.marks.length-1;isNew=true}act={i:bi};o=t.marks[bi]}
-    const gx=hit?sx(c.p)[0]-q[0]:0;act={...act,off:Math.abs(gx)<30?gx:0,o,isNew,x0:o.x,y0:o.y,x:q[0],y:q[1],sx:q[0],sy:q[1],keep:ph==='marks'&&!isNew};if(act.keep){lp(o,q[0],q[1])}else put();if(!raf)raf=requestAnimationFrame(slide)};
+    const gx=hit&&!(c.ov&&!c.set)?sx(c.p)[0]-q[0]:0;act={...act,off:Math.abs(gx)<30?gx:0,o,isNew,x0:o.x,y0:o.y,x:q[0],y:q[1],sx:q[0],sy:q[1],keep:ph==='marks'&&!isNew};if(act.keep){lp(o,q[0],q[1])}else put();if(!raf)raf=requestAnimationFrame(slide)};
   el.onpointermove=e=>{if(!ps.has(e.pointerId))return;const q=xy(e);ps.set(e.pointerId,q);
     if(pin&&ps.size>=2){const[a,b]=[...ps.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2],v=VT.v;v.s=pin.v.s*d/pin.d;const s0=v.s;clamp();const r=v.s/pin.v.s;v.x=m[0]-(pin.m[0]-pin.v.x)*r;v.y=m[1]-(pin.m[1]-pin.v.y)*r;clamp();if(hit)VT.z=v.s;draw();return}
     if(!act)return;if(Math.hypot(q[0]-act.sx,q[1]-act.sy)>5)act.moved=true;act.x=q[0];act.y=q[1];if(!act.keep||act.moved)put()};
@@ -2393,10 +2411,161 @@ function vtStage(t,ph){
   const ro=new ResizeObserver(()=>{if(!el.isConnected){ro.disconnect();return}if(W&&VT.v&&(el.clientWidth!==W)&&!act)VT.v=null;fit();draw()});ro.observe(el);
   fit();draw();return draw}
 
+/* ---------- swing calibration: nine driver shapes on the range photo ----------
+   Each shot is asked for as low, medium or high and draw, straight or fade. A shaped shot starts a few degrees off the target
+   and should curve back to it, so every miss is measured from its own plan. Sessions sit beside the tests, never in them:
+   deliberate low cuts must not reach Plan. Angles are degrees from the target, right positive, as seen on the photo. */
+const CAL=()=>Array.isArray(DT.cal)?DT.cal:(DT.cal=[]);
+const CALN=18,CALH={h:'High',m:'Medium',l:'Low'},CALS={d:'draw',s:'straight',f:'fade'},CALW=Object.keys(CALH).flatMap(h=>Object.keys(CALS).map(s=>h+s));
+const calName=w=>CALH[w[0]]+' '+CALS[w[1]],calHand=st=>st.hand==='L'?-1:1,calC=st=>st.calC||Math.round(wuCarry('D')),calA=st=>st.calA||4;
+const D2R=Math.PI/180,calPlan=(w,a,H)=>(w[1]==='d'?1:w[1]==='f'?-1:0)*a*H;
+// Off-center hits: what the strike itself did to start (degrees) and curve (share of carry), for a hit x inches toward the toe
+// and y inches above the middle. Right-hander, right positive. Fitted to an impact and flight simulation of a head like a
+// Titleist GT2 (4,850 g·cm², 12 in face curve): a half-inch toe hit starts 2.7° right and curves back 5.3% of the carry, less when low, more when
+// high. An estimate, so the curve part is rescaled by g from the player's own shots. Past 3/4 in it isn't trusted.
+const CALX=.75,calGear=(x,y,g=1)=>Math.abs(x)>CALX?null:{s:5.4*x,k:-g*.1091*x*(1-.114*x*x)*(1+.52*Math.max(-.8,Math.min(.8,y)))};
+const calSolid=r=>Math.hypot(r.x,r.y)<=.35;
+// every shot against its plan, in right-hander terms: S start miss and K curve miss (yards, strike removed), F finish miss as hit, F0 finish miss from the center
+function calRows(ss,g){return ss.flatMap(q=>q.shots.map(r=>{const H=q.hand==='L'?-1:1,C=q.carry,p=calPlan(r.w,q.start,1),ts=Math.tan(H*r.s*D2R),tf=Math.tan(H*r.f*D2R),tp=Math.tan(p*D2R),e=calGear(r.x,r.y,g),o={w:r.w,h:r.w[0],s:r.w[1],x:r.x,y:r.y,ht:r.h,C,F:C*tf,ok:calSolid(r)};
+  if(e){const ts0=Math.tan(Math.atan(ts)-e.s*D2R);o.S=C*(ts0-tp);o.K=C*(tf-ts-e.k+tp);o.F0=o.S+o.K;o.Kr=C*(tf-ts+tp);o.G=C*calGear(r.x,r.y).k}
+  // height missed, or made, because of where on the face it was hit
+  o.hc=r.h&&r.h*r.y>=.25?'face':r.h?'swing':(r.w[0]==='h'&&r.y>=.25)||(r.w[0]==='l'&&r.y<=-.25)?'lucky':'ok';return o}))}
+const calGrp=(R,f,k)=>{const m={};R.forEach(r=>(m[f(r)]=m[f(r)]||[]).push(r[k]));return m};
+// mean with every shape counted equally, its standard error, and the shot-to-shot spread left once shapes are allowed their own averages
+function calMean(R,k){const G=Object.values(calGrp(R,r=>r.s,k)),n=R.length,m=avg(G.map(avg));let ss=0;G.forEach(a=>{const b=avg(a);a.forEach(v=>ss+=(v-b)**2)});
+  const sd=n>G.length?Math.sqrt(ss/(n-G.length)):null;return{m,sd,se:sd==null?null:sd*Math.sqrt(G.reduce((t,a)=>t+1/a.length,0))/G.length,n}}
+// how much this player's strikes really curve the ball, against the simulation: least squares on their own shots, held near 1 until there are enough
+function calLearn(ss){const R=calRows(ss,1).filter(r=>r.S!=null);if(R.length<CALN)return{g:1,n:R.length};
+  const M={};for(const k of ['Kr','G']){const G=calGrp(R,r=>r.w,k);for(const w in G)M[w+k]=avg(G[w])}
+  const df=Math.max(1,R.length-new Set(R.map(r=>r.w)).size-1);let gy=0,gg=0;R.forEach(r=>{const a=r.G-M[r.w+'G'];gy+=a*(r.Kr-M[r.w+'Kr']);gg+=a*a});if(!gg)return{g:1,n:R.length};
+  const b=gy/gg;let s2=0;R.forEach(r=>{s2+=(r.Kr-M[r.w+'Kr']-b*(r.G-M[r.w+'G']))**2});s2=Math.max(9,s2/df);const pr=1/.09;
+  return{g:Math.max(.4,Math.min(1.7,(pr+gy/s2)/(pr+gg/s2))),n:R.length}}
+function calCalc(ss){
+  const L=calLearn(ss),R=calRows(ss,L.g),V=R.filter(r=>r.S!=null),n=R.length,o={n,R,g:L.g,gn:L.n,lvl:n<9?0:n<CALN?1:n<2*CALN?2:3};if(n<9||V.length<6)return{...o,lvl:0};
+  const sure=q=>q.se!=null&&Math.abs(q.m)>(n<CALN?3:2.5)*q.se;
+  o.S=calMean(V,'S');o.K=calMean(V,'K');o.F0=calMean(V,'F0');o.F=calMean(R,'F');for(const k of ['S','K','F0','F'])o[k].sure=sure(o[k]);
+  const sh=V.filter(r=>r.s!=='s').map(r=>({...r,E:(r.K-o.K.m)*(r.s==='d'?-1:1)}));o.E=sh.length>5?{...calMean(sh,'E')}:null;if(o.E)o.E.sure=sure(o.E);
+  const pool=o.F.sd||1,stat=a=>{const f=a.map(r=>r.F),sd=sdv(f),k=a.length;return{n:k,m:avg(f),sd:sd==null?null:Math.sqrt(((k-1)*sd*sd+4*pool*pool)/(k+3)),raw:sd,ok:a.filter(r=>r.ok).length/k,ht:a.filter(r=>!r.ht).length/k,x:avg(a.map(r=>r.x)),xs:k>1?sdv(a.map(r=>r.x))/Math.sqrt(k):null}};
+  const by=(f,ks)=>Object.fromEntries(ks.map(k=>[k,R.filter(r=>f(r)===k)]).filter(q=>q[1].length).map(([k,a])=>[k,stat(a)]));
+  o.shape=by(r=>r.s,Object.keys(CALS));o.height=by(r=>r.h,Object.keys(CALH));o.win=by(r=>r.w,CALW);
+  // the tightest group, and whether its lead over the next is more than luck: a test on the log of the two spreads
+  const best=(G,mn)=>{const a=Object.entries(G).filter(q=>q[1].n>=mn&&q[1].raw>0).sort((p,q)=>p[1].raw-q[1].raw);if(a.length<2)return null;const[p,q]=[a[0][1],a[1][1]],z=Math.log(q.raw/p.raw)/Math.sqrt(.5/(p.n-1)+.5/(q.n-1));const[u,w]=[a.at(-1)[1],a.at(-2)[1]],zw=a.length>2?Math.log(u.raw/w.raw)/Math.sqrt(.5/(u.n-1)+.5/(w.n-1)):0;return{k:a[0][0],z,v:z>2?2:z>1.2?1:0,w:zw>2?a.at(-1)[0]:null}};
+  o.bs=best(o.shape,5);o.bh=best(o.height,5);o.bw=best(o.win,4);
+  const lim=R.reduce((t,r)=>t+r.C,0)/n*.037;o.lim=Math.round(lim);o.right=R.filter(r=>r.F>lim).length;o.left=R.filter(r=>r.F<-lim).length;
+  o.hc={face:R.filter(r=>r.hc==='face').length,swing:R.filter(r=>r.hc==='swing').length,lucky:R.filter(r=>r.hc==='lucky').length};return o}
+// next session's order: always one of the shots hit least so far, picked at random, so each nine covers the grid and skipped ones come back
+function calOrder(ss){const c=Object.fromEntries(CALW.map(w=>[w,0])),q=[];ss.forEach(s=>s.shots.forEach(r=>{if(r.w in c)c[r.w]++}));const lo=Math.min(...Object.values(c));for(const w of CALW)c[w]=Math.min(c[w]-lo,1);
+  while(q.length<CALN){const m=Math.min(...CALW.map(w=>c[w]));let p=CALW.filter(w=>c[w]===m);if(p.length>1)p=p.filter(w=>w!==q.at(-1));const w=p[Math.floor(Math.random()*p.length)];q.push(w);c[w]++}return q}
+async function calStart(st){
+  await vtLoad();const mine=CAL().filter(s=>plOf(s)===plOf(null)),q=calOrder(mine);
+  DS={mode:'dt',vis:true,cal:{carry:calC(st),start:calA(st),hand:st.hand==='L'?'L':'R'},id:uid(),date:today(),player:st.name,shots:[],queue:q,n:q.length,hit:false};
+  VD=vtClone(VT.cur);if(VD)VD.dist=DS.cal.carry;DS.phase='aim';VT.v=VT.z=null;VT.msg='';go('dtplay')}
+const calCur=(w,x)=>({type:'tee',club:'D',dist:DS.cal.carry,right:0,w,step:0,ps:null,pf:null,h:x?x.h:null,x:x?x.x:null,y:x?x.y:null});
+function calNext(){DS.cur=calCur(DS.queue[dtLog().length]);DS.phase='hit'}
+const calDeg=v=>Math.abs(v)<.05?'On line':`${Math.abs(v).toFixed(1)}° ${v<0?'L':'R'}`;
+const calSay=(v,u=' yds')=>Math.abs(v)<.5?'on target':`${Math.round(Math.abs(v))}${u} ${v<0?'left':'right'}`;
+function calFace(H,dots,big){const X=v=>-H*v*100,Y=v=>-v*100;// the face as you look at it: toe on the left for a right-hander
+  return`<svg viewBox="-225 -125 450 ${big?266:250}" ${big?'id="calF" role="img" aria-label="Tap where the ball hit the face"':'aria-hidden="true"'} class="calf${big?' big':''}">
+    <g transform="scale(${H} 1)"><path class="calb" d="M-205 8C-208-52-150-108-40-114C70-118 165-92 196-46C208-20 204 34 186 66C160 100 70 110-30 108C-130 106-200 72-205 8Z"/><path class="calo" d="M176-62L190-125L222-125L200-34Z"/></g>
+    <g class="calg">${[-1.5,-1,-.5,.5,1,1.5].map(v=>`<line x1="${v*100}" x2="${v*100}" y1="-78" y2="78"/>`).join('')}${[-.5,.5].map(v=>`<line y1="${v*100}" y2="${v*100}" x1="-172" x2="172"/>`).join('')}</g><circle r="35" class="calc"/>
+    ${dots.map(d=>`<circle cx="${X(d.x)}" cy="${Y(d.y)}" r="${big?17:11}" class="cald"/>`).join('')}
+    ${big?`<text x="-198" y="122" text-anchor="middle">${H>0?'Toe':'Heel'}</text><text x="198" y="122" text-anchor="middle">${H>0?'Heel':'Toe'}</text>`:''}</svg>`}
+const calWhere=(x,y)=>{const a=y>.3?'high':y<-.3?'low':'',b=x>.3?'toe':x<-.3?'heel':'';return a||b?[a,b].filter(Boolean).join(' ')+(b?'':' on the face'):'center'};
+function vCal(t){
+  const c=DS.cur,q=DS.cal,H=q.hand==='L'?-1:1,pl=calPlan(c.w,q.start,H),st=c.step,wd=v=>v<0?'left':'right',last=!DS.edit&&DS.calMsg;
+  const inch=Math.round(120*Math.tan(Math.abs(pl)*D2R)),body=Math.round(q.carry*Math.tan(Math.abs(pl)*1.5*D2R));
+  c.p=st===1?c.ps||{...t.tgt}:st===2?c.pf||{...t.tgt}:{...t.tgt};c.set=st===1?!!c.ps:st===2?!!c.pf:false;
+  const tips=[pl?`Start it <b>${q.start}° ${wd(pl)}</b>: over a spot ${inch} inches ${wd(pl)} of your target line, 10 feet ahead.`:'Start it <b>at the target</b>.',
+    pl?`Aim your feet and shoulders about ${body} yards ${wd(pl)} of the target.`:'Aim your feet and shoulders at the target.',
+    c.w[0]==='l'?'Ball slightly back. Keep your usual tee height.':c.w[0]==='h'?'Ball slightly forward. Keep your usual tee height.':'Your usual ball position and tee height.'];
+  const rd=st===1?'Started':st===2?'Finished':'';
+  app.innerHTML=`<div class="play dtp"><div class="vtq calq"><div><b>${calName(c.w)}</b><small>${st===0?`Driver · about ${q.carry} yds`:st===1?'Where did it start?':st===2?'Where did it finish?':'Height and contact'}</small></div>${rd?`<div class="vtc"><b id="calR">–</b><small>${rd}</small></div>`:''}</div>
+    ${st<3?`<div class="vts" id="vts"><img src="${t.url}" alt="Your photo of the range"><svg id="vtg" aria-hidden="true"></svg><div class="vth"><i></i>${st===0&&!DS.edit?'<button id="vtSw">Switch target</button>':''}</div>
+      ${st?`<div class="vtn"><button id="dRm" aria-label="A little left">−</button><button id="calP" class="calp">${st===1?(pl?'On the start line':'At the target'):'On target'}</button><button id="dRp" aria-label="A little right">+</button></div>`:''}</div>
+      ${st===0?`<div class="vtp calt">${last?`<p class="call">${last}</p>`:''}${tips.map(x=>`<p>${x}</p>`).join('')}</div>`:''}`
+    :`<div class="cals"><h3>How high did it fly?</h3><div class="seg calh">${[[-1,'Lower'],[0,'As planned'],[1,'Higher']].map(([v,l])=>`<button data-h="${v}" class="${c.h===v?'on':''}">${l}</button>`).join('')}</div>
+      <h3>Where on the face?</h3>${calFace(H,c.x==null?[]:[c],1)}<p class="note" id="calW">${c.x==null?'Tap the spot. Foot powder spray on the face makes it easy to see.':'Hit '+calWhere(c.x,c.y)+'. Lines are half an inch apart.'}</p></div>`}
+    <div class="bar"><div class="br2 dtb1">${DS.edit?`<span class="dtn">Changing shot ${DS.edit.k+1}</span>`:`<button id="dtPv" ${dtLog().length?'':'disabled'}>Previous shots</button><span class="dtn">Shot ${dtLog().length+1}/${DS.n}</span><button id="dtSk">Skip</button>`}</div>
+      <div class="br2">${st===0?(DS.edit?'<button id="dtEx">Cancel</button>':'<button id="dtLeave">Leave</button>'):'<button id="calB">Back</button>'}<button id="calN" class="hol">${st===0?(DS.edit?'Change it':"I've hit it"):st===3?(DS.edit?'Save':'Save shot'):'Next'}</button></div></div>
+    <div class="dtm" id="dtm" hidden><div class="dtmc"><b>Leave calibration?</b><p>${DS.shots.length} shot${DS.shots.length===1?'':'s'} saved. Your next session picks up the shots you haven't hit.</p><div class="row"><button id="dtNo">Stay</button><button id="dtYes" class="pri">Leave</button></div></div></div></div>`;
+  const to=k=>{if(st===1&&c.set)c.ps={...c.p};if(st===2&&c.set)c.pf={...c.p};c.step=k;vVisual()};
+  const ang=p=>Math.atan(vtTan(t,p))/D2R;let paint=null;
+  if(st<3){
+    // the planned flight as it looks from the tee: up the start line, then across to the target as it comes down
+    c.ov=(sx,W,Hh)=>{const at=a=>sx({x:vtX(t,t.tgt.y,Math.tan(a*D2R)),y:t.tgt.y}),[tx,ty]=at(0),[px]=at(pl),dg=Math.abs(at(1)[0]-tx);
+      let o=pl?`<line x1="${px}" x2="${px}" y1="0" y2="${Hh}" class="calsl"/>`:'';
+      if(st===2&&c.ps){const x=sx(c.ps)[0];o+=`<line x1="${x}" x2="${x}" y1="0" y2="${Hh}" class="calst"/><text x="${x}" y="${ty+50}" text-anchor="middle" class="vtb">Start</text>`}
+      if(st===0){const top=Math.min({l:6,m:10,h:14}[c.w[0]]*dg,ty-26),pt=[];for(let i=0;i<=40;i++){const u=i/40;pt.push([at(pl*(1-u**1.4))[0],ty-top*(1-u**1.8)*Math.min(1,u/.12)**.6+(Hh-ty)*Math.max(0,1-u/.12)**2])}
+        const d='M'+pt.map(q=>q.map(v=>v.toFixed(1)).join(' ')).join('L');o+=`<path d="${d}" class="calpb"/><path d="${d}" class="calpl"/>${pl?`<text x="${px}" y="${ty+34}" text-anchor="middle" class="vtb">Start</text>`:''}<text x="${tx+(pl>0?-1:1)*16}" y="${ty+(pl?5:26)}" text-anchor="${pl>0?'end':'start'}" class="vtb">Finish</text>`}
+      return o};
+    c.lock=st===0;c.sl=()=>{const e=$('#calR');if(e){const v=ang(c.p);e.textContent=!c.set?'–':st===1?calDeg(v):vtLR(q.carry*vtTan(t,c.p));$('#calN').classList.toggle('off',!c.set)}};
+    paint=vtStage(t,'hit');
+    const nud=d=>{c.p.x=Math.max(0,Math.min(1,vtX(t,c.p.y,vtTan(t,c.p)+d/q.carry)));c.set=true;paint()};
+    if(st){$('#dRm').onclick=()=>nud(-1);$('#dRp').onclick=()=>nud(1);$('#calP').onclick=()=>{c.p.x=vtX(t,c.p.y,st===1?Math.tan(pl*D2R):0);c.set=true;paint()}}
+  }else{const ok=()=>c.h!=null&&c.x!=null,B=$('#calN');B.classList.toggle('off',!ok());
+    app.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{c.h=+b.dataset.h;vVisual()});
+    const f=$('#calF'),put=e=>{const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(f.getScreenCTM().inverse()),r=(v,m)=>Math.round(Math.max(-m,Math.min(m,v))*20)/20;c.x=r(-H*p.x/100,1.9)||0;c.y=r(-p.y/100,1)||0;
+      let d=f.querySelector('.cald');if(!d){d=document.createElementNS('http://www.w3.org/2000/svg','circle');d.setAttribute('r',17);d.setAttribute('class','cald');f.appendChild(d)}d.setAttribute('cx',-H*c.x*100);d.setAttribute('cy',-c.y*100);$('#calW').textContent='Hit '+calWhere(c.x,c.y)+'. Lines are half an inch apart.';B.classList.toggle('off',!ok())};
+    f.onpointerdown=e=>{e.preventDefault();f.setPointerCapture(e.pointerId);put(e);f.onpointermove=put};f.onpointerup=f.onpointercancel=()=>{f.onpointermove=null}}
+  $('#calN').onclick=()=>{
+    if(st===0)return to(1);if(st<3){if(!c.set){const r=$('#calR');r.textContent='Tap the photo';return}return to(st+1)}
+    if(c.h==null||c.x==null){$('#calW').textContent=c.h==null?'Pick how high it flew first.':'Tap where it hit the face first.';return}
+    const x={w:c.w,s:+ang(c.ps).toFixed(2),f:+ang(c.pf).toFixed(2),h:c.h,x:c.x,y:c.y},e={x,c:{w:c.w},t,ps:c.ps,pf:c.pf};
+    if(DS.edit)DS.log[DS.edit.k]=e;else dtLog().push(e);DS.shots=DS.log.filter(v=>v.x).map(v=>v.x);dtStore();
+    // from the center, in words
+    const g=calGear(x.x,x.y,calLearn(CAL().filter(s=>plOf(s)===plOf(null))).g),F=q.carry*Math.tan(x.f*D2R),F0=g&&F-H*q.carry*(Math.tan(g.s*D2R)+g.k);
+    DS.calMsg=`Last shot finished <b>${calSay(F)}</b>. ${!g?'Too far off center to work out the rest.':calSolid(x)?'Solid contact.':`From the center, about <b>${calSay(F0)}</b>.`}${x.h&&x.h*x.y>=.25?` It flew ${x.h<0?'low':'high'}, probably because you hit it ${x.h<0?'low':'high'} on the face.`:''}`;
+    if(DS.edit){calEditEnd();return}if(!dtDone()){calNext();vVisual()}};
+  if($('#calB'))$('#calB').onclick=()=>to(st-1);
+  if($('#dtEx'))$('#dtEx').onclick=calEditEnd;
+  if($('#dtSk'))$('#dtSk').onclick=()=>{dtLog().push({x:null,c:{w:c.w},t});DS.calMsg='';if(!dtDone()){calNext();vVisual()}};
+  if($('#vtSw'))$('#vtSw').onclick=()=>{VD=vtClone(VT.cur);DS.phase='aim';VT.v=VT.z=null;VT.msg='';vVisual()};
+  if($('#dtLeave'))$('#dtLeave').onclick=()=>{$('#dtm').hidden=false};$('#dtNo').onclick=()=>{$('#dtm').hidden=true};
+  $('#dtYes').onclick=()=>{VD=null;dtOver()};
+  if($('#dtPv'))$('#dtPv').onclick=()=>{const d=document.createElement('div'),off=()=>d.remove();d.className='dtm';
+    d.innerHTML=`<div class="dtmc dtls" role="dialog" aria-label="Previous shots"><b>Previous shots</b><p>Tap a shot to change it.</p><div class="dtlb">${DS.log.map((e,k)=>`<button data-k="${k}"><i>${k+1}</i><span>${calName(e.c.w)}<small>${e.x?`Finished ${calSay(q.carry*Math.tan(e.x.f*D2R))}, ${calWhere(e.x.x,e.x.y)}`:'Skipped'}</small></span></button>`).reverse().join('')}</div><button id="dtLx" class="pri">Done</button></div>`;
+    app.querySelector('.play').appendChild(d);d.onclick=e=>{if(e.target===d)off()};d.querySelector('#dtLx').onclick=off;
+    d.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=+b.dataset.k,e=DS.log[k];DS.edit={k,cur:DS.cur,msg:DS.calMsg};DS.cur=calCur(e.c.w,e.x);if(e.x){DS.cur.ps={...e.ps};DS.cur.pf={...e.pf};DS.cur.step=1}VT.v=VT.z=null;vVisual()})}}
+function calEditEnd(){const e=DS.edit;DS.edit=null;DS.cur=e.cur;DS.calMsg='';VT.v=VT.z=null;vVisual()}
+function calResults(){
+  const all=plFilter(CAL());if(!all.length)return'<p class="note">No calibration yet. Pick Swing calibration on the Play tab: 18 driver shots, two of each shape and height.</p>';
+  if(!all.some(s=>s.id===dtTab.cal))dtTab.cal='all';const use=dtTab.cal==='all'?all:all.filter(s=>s.id===dtTab.cal),r=calCalc(use),H=use[0].hand==='L'?-1:1;
+  const lr=v=>v*H<0?'left':'right',y=v=>`${Math.round(Math.abs(v))} yds ${lr(v)}`,av=v=>Math.abs(v)<.5?'Center':`${Math.round(Math.abs(v))} ${v*H<0?'L':'R'}`,cap=s=>s[0].toUpperCase()+s.slice(1),PL={d:'draws',s:'straight shots',f:'fades',h:'high shots',m:'medium shots',l:'low shots'};
+  let o=all.length>1?`<div class="chips bins" id="calss">${[['all','All sessions'],...all.map(s=>[s.id,`${s.date} · ${s.shots.length}`])].map(([k,l])=>`<button data-cs="${esc(k)}" class="${dtTab.cal===k?'on':''}">${esc(l)}</button>`).join('')}</div>`:'';
+  const say=[];
+  if(!r.lvl)o+=`<h3>Swing calibration</h3><p class="note">${r.n} of ${CALN} shots so far. You'll get an early look after 9.</p>`;
+  else{
+    const C=avg(use.map(s=>s.carry)),dg=v=>Math.abs(Math.atan(v/C)/D2R).toFixed(1);
+    if(r.S.sure&&r.K.sure)say.push(`The ball starts about <b>${dg(r.S.m)}° ${lr(r.S.m)}</b> of plan and curves <b>${y(r.K.m)}</b> more than planned.`);
+    else if(r.S.sure)say.push(`The ball starts about <b>${dg(r.S.m)}° ${lr(r.S.m)}</b> of plan, whatever the shape. That's mostly the face pointing ${lr(r.S.m)}.`);
+    else if(r.K.sure)say.push(`The ball curves about <b>${y(r.K.m)}</b> more than planned, whatever the shape. That's the face pointing ${lr(r.K.m)} of your path.`);
+    else say.push('<b>No clear built-in bias</b> in start or curve. Your misses go both ways.');
+    if(r.E&&r.E.sure)say.push(r.E.m>0?`You <b>overdo the shapes</b>: draws and fades both curve about ${Math.round(r.E.m)} yards too much.`:`You <b>underdo the shapes</b>: draws and fades both curve about ${Math.round(-r.E.m)} yards too little.`);
+    const bt=(b,G,what)=>{if(!b)return;const s=G[b.k];say.push(b.v===2?`<b>${cap(PL[b.k])}</b> are your most repeatable ${what}, with ${Math.round(s.ok*100)}% center contact.`:b.v===1?`${cap(PL[b.k])} look most repeatable by ${what}, but it's close.`:b.w?`<b>${cap(PL[b.w])}</b> are your least repeatable ${what}.`:`Your ${what}s are too close to call.`)};bt(r.bs,r.shape,'shape');bt(r.bh,r.height,'height');
+    for(const k in r.shape){const s=r.shape[k];if(s.n>=5&&Math.abs(s.x)>.2&&s.xs!=null&&Math.abs(s.x)>2.8*s.xs)say.push(`Your ${PL[k]} tend to come off the <b>${s.x>0?'toe':'heel'}</b>.`)}
+    if(r.lvl===3&&r.bw&&r.bw.v===2)say.push(`Your best single shot so far is the <b>${calName(r.bw.k).toLowerCase()}</b>.`);
+    const um=r.right===r.left?`${r.right} each way`:`${Math.max(r.right,r.left)} of ${r.n} ${lr(r.right-r.left)}`;
+    o+=`<h3>${r.lvl===1?'Early look':'Your swing'}</h3><div class="calx">${say.map(s=>`<p>${s}</p>`).join('')}</div>${r.lvl===1?`<p class="note">From only ${r.n} shots, so this can still change. ${CALN} gives a proper result.</p>`:''}`;
+    o+=tiles([['Start bias',Math.abs(r.S.m)<.5?'None':`${dg(r.S.m)}° ${lr(r.S.m)[0].toUpperCase()}`],['Curve bias',Math.abs(r.K.m)<.5?'None':av(r.K.m)+' yds'],[`Misses over ${r.lim} yds`,um],['Center contact',pct(r.R.filter(q=>q.ok).length,r.n)]]);
+    o+=`<p class="note">Start is good to about ±${dg(r.S.se)}° and curve to ±${Math.max(1,Math.round(r.K.se))} yds. Both have the effect of off-center hits taken out. Misses are as they finished.</p>`;
+    // the grid, darker = tighter
+    const sd=Object.values(r.win).filter(s=>s.n>=4).map(s=>s.sd),lo=Math.min(...sd),hi=Math.max(...sd);
+    o+=`<h3>The nine shots</h3><div class="calgr" role="table" aria-label="Average finish and spread for each shot"><i></i>${['Draw','Straight','Fade'].map(x=>`<b>${x}</b>`).join('')}${Object.keys(CALH).map(h=>`<b>${CALH[h]}</b>`+Object.keys(CALS).map(s=>{const q=r.win[h+s];if(!q)return'<div class="few"><span>–</span></div>';const few=q.n<4,p0=few?0:hi-lo<.5?30:12+Math.round(73*(hi-q.sd)/(hi-lo)),p=p0>38&&p0<64?64:p0;
+      return`<div class="${few?'few':''}${p>50?' dk':''}" style="--p:${p}%"><span>${av(q.m)}</span>${few?'':`<small>±${Math.round(q.sd)} yds</small>`}<small>${q.n} shot${q.n===1?'':'s'}</small></div>`}).join('')).join('')}</div>
+      <p class="note">Average finish from the target, in yards. ${sd.length?'± is the spread, and stronger green is more repeatable. ':''}Shots with fewer than 4 tries stay faded.</p>`;
+    const row=(k,s)=>`<tr><td>${{d:'Draw',s:'Straight',f:'Fade'}[k]||CALH[k]}</td><td>${s.n}</td><td style="white-space:nowrap">${av(s.m)}</td><td>${s.raw==null?'–':'±'+Math.round(s.raw)}</td><td>${Math.round(s.ok*100)}%</td><td>${Math.round(s.ht*100)}%</td></tr>`;
+    o+=`<h3>By shape and height</h3><div class="scroll"><table><thead><tr><th>Shot</th><th>Shots</th><th>Avg</th><th>Spread</th><th>Center hits</th><th>Height right</th></tr></thead><tbody>${Object.entries(r.shape).map(q=>row(...q)).join('')}${Object.entries(r.height).map(q=>row(...q)).join('')}</tbody></table></div>`;
+    const hc=r.hc,ht=[];if(hc.face)ht.push(`${hc.face} flew the wrong height because of where you hit the face`);if(hc.swing)ht.push(`${hc.swing} came from the swing or setup`);if(hc.lucky)ht.push(`${hc.lucky} got the right height only from a high or low strike`);
+    if(ht.length)o+=`<p class="note">Height: ${ht.join(', ')}.</p>`;
+    o+=`<h3>Contact</h3><div class="calfs">${Object.keys(CALS).filter(k=>r.shape[k]).map(k=>`<figure>${calFace(H,r.R.filter(q=>q.s===k),0)}<figcaption>${cap(PL[k])}</figcaption></figure>`).join('')}</div>
+      <p class="note">Looking at the face, with the toe on the ${H>0?'left':'right'}. The ring is a center hit. ${r.gn<CALN?`A half-inch heel hit is counted as ${Math.round(C*Math.abs(calGear(.5,0).k))} yards of extra curve, from a simulation of a driver like the Titleist GT2. It adjusts to your own shots after ${CALN}.`:`Your shots curve about ${Math.round(C*Math.abs(calGear(.5,0,r.g).k))} yards on a half-inch miss. The simulation started at ${Math.round(C*Math.abs(calGear(.5,0).k))}.`}</p>`}
+  o+=`<h3>Sessions</h3>${all.map(s=>`<div class="dtsr"><span>${esc(s.date)} · ${s.shots.length} shots</span><button data-caldel="${esc(s.id)}">${dtTab.del===s.id?'Tap again to delete':'Delete'}</button></div>`).join('')}`;return o}
+
 function dtResults(){
-  const ss=plFilter(DT.sessions),own=plCur()===plOf(null),tabsH=`<div class="dtwho"><b>${esc(plCur())}</b>${own?'<button id="dtShare" class="ghost">Send my results</button>':`<button id="plmine" class="ghost">${dtTab.mine===plCur()?`Tap again to add to ${esc(plOf(null))}`:'These are mine'}</button>`}</div>${plChips()}<div class="tabs" id="dtrt">${[['true','True SG'],['wedge','Wedges'],['app','Approach'],['tee','Driver'],['putt','Putting'],['warm','Warm-up']].map(([k,l])=>`<button data-rt="${k}" class="${dtTab.r===k?'on':''}">${l}</button>`).join('')}</div>`;
+  const ss=plFilter(DT.sessions),own=plCur()===plOf(null),tabsH=`<div class="dtwho"><b>${esc(plCur())}</b>${own?'<button id="dtShare" class="ghost">Send my results</button>':`<button id="plmine" class="ghost">${dtTab.mine===plCur()?`Tap again to add to ${esc(plOf(null))}`:'These are mine'}</button>`}</div>${plChips()}<div class="tabs" id="dtrt">${[['true','True SG'],['wedge','Wedges'],['app','Approach'],['tee','Driver'],['putt','Putting'],['warm','Warm-up'],['cal','Calibration']].map(([k,l])=>`<button data-rt="${k}" class="${dtTab.r===k?'on':''}">${l}</button>`).join('')}</div>`;
   if(dtTab.r==='putt')return tabsH+puttTab();
   if(dtTab.r==='warm')return tabsH+wuResults();
+  if(dtTab.r==='cal')return tabsH+calResults();
   if(!ss.length)return tabsH+'<p class="note">No sessions yet. Play a round of dispersion testing and your results will collect here.</p>';
   const use=dtTab.sess==='all'?ss:ss.filter(s=>s.id===dtTab.sess);const sh=use.flatMap(s=>s.shots),RT=dtTab.r;
   let o=`<div class="chips bins" id="dtss"><button data-s="all" class="${dtTab.sess==='all'?'on':''}">All sessions</button>${ss.map(s=>`<button data-s="${esc(s.id)}" class="${dtTab.sess===s.id?'on':''}">${esc(s.date)} · ${s.shots.length}</button>`).join('')}</div>`;
@@ -2520,6 +2689,8 @@ function wuResults(){
     <p class="note">Your misses, scaled to 150 yards, sit on the line. The solid ellipse holds about 4 in 10 shots, and the dashed one about 9 in 10. All shots are pooled into one left/right spread. Long/short is ${c.mine.length?`from your own tests for ${c.mine.join(' and ').replace(/ and (?=.* and )/,', ')}${c.mine.length<3?', and the tour average for the rest':''}`:'the tour average until you have 8 test shots of a kind'}. Spreads are one standard deviation.</p>`}
   return o+`<h3>Warm-ups</h3>${ss.map(x=>{const v=wuCalc(x.shots,own);return`<div class="dtsr"><span>${esc(x.date)} · ${x.shots.length} shot${x.shots.length===1?'':'s'}${v?` · SG ${f2(v.tot)}`:''}</span><button data-wudel="${esc(x.id)}">${dtTab.del===x.id?'Tap again to delete':'Delete'}</button></div>`}).join('')}`}
 function dtBindResults(){
+  app.querySelectorAll('#calss [data-cs]').forEach(b=>b.onclick=()=>{dtTab.cal=b.dataset.cs;vDT()});
+  app.querySelectorAll('[data-caldel]').forEach(b=>b.onclick=()=>{const id=b.dataset.caldel;if(dtTab.del!==id){dtTab.del=id;vDT();return}gone('d',id);DT.cal=CAL().filter(s=>s.id!==id);dtTab.del=null;dtSave();vDT()});
   app.querySelectorAll('#wuss [data-wu]').forEach(b=>b.onclick=()=>{dtTab.wu=b.dataset.wu;vDT()});
   app.querySelectorAll('[data-wudel]').forEach(b=>b.onclick=()=>{const id=b.dataset.wudel;if(dtTab.del!==id){dtTab.del=id;vDT();return}gone('d',id);DT.warm=WU().filter(s=>s.id!==id);dtTab.del=null;dtSave();vDT()});
   app.querySelectorAll('#ocr [data-or]').forEach(b=>b.onclick=()=>{dtTab.ocr=b.dataset.or;vDT()});
@@ -4035,9 +4206,12 @@ function mergeIn(sn){
   const sd=sn.dt&&Array.isArray(sn.dt.sessions)?sn.dt:null;
   if(sd){const had=DT.sessions.length,have=new Set(DT.sessions.map(s=>s.id));for(const s of sd.sessions)if(s&&s.id&&!have.has(s.id)){DT.sessions.push(s);nD++}
     const hw=new Set(WU().map(s=>s.id));for(const s of Array.isArray(sd.warm)?sd.warm:[])if(s&&s.id&&Array.isArray(s.shots)&&!hw.has(s.id)){DT.warm.push(s);nD++}
+    // a session still being hit grows, so the longer copy wins
+    const hc=new Map(CAL().map(s=>[s.id,s]));for(const s of Array.isArray(sd.cal)?sd.cal:[]){if(!s||!s.id||!Array.isArray(s.shots))continue;const l=hc.get(s.id);if(!l){DT.cal.push(s);nD++}else if(s.shots.length>l.shots.length)Object.assign(l,s)}
     if(!had&&sd.set)DT.set={...sd.set,name:DT.set.name}}
   DT.sessions=DT.sessions.filter(s=>!GONE.d[s.id]).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
   DT.warm=WU().filter(s=>!GONE.d[s.id]).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  DT.cal=CAL().filter(s=>!GONE.d[s.id]).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   if(sn.wt&&Array.isArray(sn.wt.sessions)){const have=new Set(WT.sessions.map(s=>s.id));for(const s of sn.wt.sessions)if(s&&s.id&&!have.has(s.id)){WT.sessions.push(s);nD++}}
   WT.sessions=WT.sessions.filter(s=>!GONE.w[s.id]).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   if(sn.pt&&Array.isArray(sn.pt.sessions)){const have=new Map(PTD.sessions.map(s=>[s.id,s]));for(const s of sn.pt.sessions){if(!s||!s.id)continue;const l=have.get(s.id);if(!l){PTD.sessions.push(s);nD++}else if((s.holes||[]).length>l.holes.length)Object.assign(l,s)}}
@@ -4069,7 +4243,7 @@ async function cloudSync(manual){
     let changed=false;
     if(BK.gist){const g=await gh('/gists/'+BK.gist),f=g.files&&g.files[GFILE];
       if(f){let txt=f.content;if(f.truncated)txt=await (await fetch(f.raw_url)).text();
-        const sig=()=>JSON.stringify([PREPS.map(p=>[p.id,p.upd]),rounds.map(r=>[r.id,r.upd,r.holes.map(h=>h.fz?h.fz.at:0)]),DT.sessions.length,WU().length,WT.sessions.length,PTD.sessions.map(s=>s.holes.length)]),before=sig();mergeIn(JSON.parse(txt));changed=before!==sig()}}
+        const sig=()=>JSON.stringify([PREPS.map(p=>[p.id,p.upd]),rounds.map(r=>[r.id,r.upd,r.holes.map(h=>h.fz?h.fz.at:0)]),DT.sessions.length,WU().length,CAL().map(s=>s.shots.length),WT.sessions.length,PTD.sessions.map(s=>s.holes.length)]),before=sig();mergeIn(JSON.parse(txt));changed=before!==sig()}}
     const body=JSON.stringify({description:GDESC,files:{[GFILE]:{content:JSON.stringify(snapshot())}}});
     if(BK.gist)await gh('/gists/'+BK.gist,{method:'PATCH',body});else{const g=await gh('/gists',{method:'POST',body:JSON.stringify({...JSON.parse(body),public:false})});BK.gist=g.id}
     BK.cloud=Date.now();BK.err=null;bkSave();
@@ -4081,7 +4255,7 @@ const ago=t=>{if(!t)return'never';const m=Math.round((Date.now()-t)/60000);retur
 function bkLine(){return BK.tok?(BK.err?`Cloud sync problem: ${esc(BK.err)}`:`Cloud backup: ${ago(BK.cloud)}`):`Only on this device · last file backup ${ago(BK.file)}`}
 function bkStatus(t){const el=$('#bkst');if(el)el.innerHTML=t?esc(t):bkLine();const c=$('#bkcard small');if(c)c.innerHTML=t?esc(t):bkLine()}
 function vBackup(){
-  const n=rounds.length,ns=DT.sessions.length+WU().length+WT.sessions.length+PTD.sessions.length,std=!!(window.navigator.standalone||matchMedia('(display-mode: standalone)').matches);
+  const n=rounds.length,ns=DT.sessions.length+WU().length+CAL().length+WT.sessions.length+PTD.sessions.length,std=!!(window.navigator.standalone||matchMedia('(display-mode: standalone)').matches);
   app.innerHTML=`<div class="wrap"><h2>Backup &amp; sync</h2>
   <p class="note">This device has ${n} round${n===1?'':'s'} and ${ns} testing session${ns===1?'':'s'}. They're stored in this browser only, unless you back them up.</p>
   ${std?'':`<div class="card"><b>Add TrueGolf to your Home Screen</b><p class="note">Safari can delete a website's saved data after about 7 days without a visit. Apps on the Home Screen are exempt. In Safari tap Share, then Add to Home Screen, and open it from there. The Home Screen app has its own storage, so turn on cloud sync (or download a backup) here first, then sync or restore inside the app.</p></div>`}
