@@ -977,7 +977,7 @@ function vHole(){
       <div class="row"><button id="rsum" class="pri">Round summary</button><button id="exit">Exit to rounds</button></div>
       ${h.cid?`<div class="row"><button id="edit">Edit course hazards</button><button id="teesv">Save tee box</button>${teeSaved(h)?'<button id="teers">Reset tee box</button>':''}</div>
       <p class="help">Tee box in the wrong place? Drag the tee ball to where it really is, then tap Save tee box. Every future round${h.tee?` from the ${esc((getCard(h.cid)||{tees:[]}).tees.find(t=>t.k===h.tee)?.name||'same')} tees`:''} and Plan will start there.</p>`:''}
-      <p class="help">Drag the target to where you want the ball to finish, or tap Auto lock for the best one. The numbers beside it are the measured distance from the ball to the target, and from the target to the hole. Then drag the ball to where the shot finished. Within 50 yards of the hole there is no target: just drag the ball. Hold the ball still over the green to zoom in close. If the map has the green's edge wrong, tap On green or Off green after you drop the ball, or use the Lie button. Drop an icon back on the tray to cancel. Swipe to move the map. Tap Pin to set the hole from a pin sheet: yards from the front, then yards from the left or right edge, or Center. You can also drag the flag there. Tap Angle, or twist the map with two fingers, to turn it and face the approach. To move an earlier ball, tap it first, then drag it. Tap a ball, target or the flag to zoom in, and tap again to zoom out.</p>
+      <p class="help">Each shot starts with the Plan target in place. Aiming somewhere else? Drag the target to where you want the ball to finish. Auto lock puts it back on the best one. The numbers beside it are the measured distance from the ball to the target, and from the target to the hole. Then drag the ball to where the shot finished. Within 50 yards of the hole there is no target: just drag the ball. Hold the ball still over the green to zoom in close. If the map has the green's edge wrong, tap On green or Off green after you drop the ball, or use the Lie button. Drop an icon back on the tray to cancel. Swipe to move the map. Tap Pin to set the hole from a pin sheet: yards from the front, then yards from the left or right edge, or Center. You can also drag the flag there. Tap Angle, or twist the map with two fingers, to turn it and face the approach. To move an earlier ball, tap it first, then drag it. Tap a ball, target or the flag to zoom in, and tap again to zoom out.</p>
     </div>
   </div>
   <div class="bar" id="bar"></div>
@@ -1014,11 +1014,11 @@ function renderBar(){
     <div class="bh"><b>Hole ${h.num||n}</b><small>Par ${h.par} · ${yds} yds${h.cid?` · tee to pin <span id="t2p">${Math.round(dist(h.shots[0],h.pin))}</span>`:''}</small></div>
     <button id="nx" aria-label="Next hole">›</button><button id="more" aria-label="Hole summary" class="more">⋯</button></div>
     <div class="br2"><div class="bs">${h.holed?`<b>Holed · ${c.strokes} (${sc>0?'+':''}${sc===0?'E':sc})</b><small>SG ${c.pend?'…':f2(c.tot)}</small>`:`<b>Shot ${h.shots.length}${h.shots.length===1?' · tee':''}</b><small>${fmtD(last.lie,dist(last,h.pin))} to the pin</small>`}</div>
-    <button id="un" ${h.shots.length<2&&!h.holed&&!(last.tgt&&aims(h,h.shots.length-1))?'disabled':''}>Undo</button>
+    <button id="un" ${h.shots.length<2&&!h.holed&&!(last.tgt&&!last.tgt.auto&&aims(h,h.shots.length-1))?'disabled':''}>Undo</button>
     <button id="ho" class="${h.holed?'holed':'hol'}">${h.holed?'Holed ✓':'Holed out'}</button></div>`;
   $('#pv').onclick=()=>goHole(-1);$('#nx').onclick=()=>goHole(1);
   $('#more').onclick=()=>{S.sheet=!S.sheet;$('#sheet').hidden=!S.sheet};
-  $('#un').onclick=()=>{if(h.holed)h.holed=false;else if(last.tgt&&aims(h,h.shots.length-1)){last.tgt=null;HP.lock=null}else if(h.shots.length>1){h.shots.pop();const p=h.shots.at(-1);delete p.hit;unMiss(p);S.sel=null;fitShot(h)}S.sel=null;S.zoomOn=null;persist(r);drawMap();hinfo()};
+  $('#un').onclick=()=>{if(h.holed)h.holed=false;else if(last.tgt&&!last.tgt.auto&&aims(h,h.shots.length-1)){last.tgt=null;HP.lock=null}else if(h.shots.length>1){h.shots.pop();const p=h.shots.at(-1);delete p.hit;unMiss(p);S.sel=null;fitShot(h)}S.sel=null;S.zoomOn=null;persist(r);drawMap();hinfo()};
   $('#ho').onclick=()=>{h.holed=!h.holed;if(h.holed)PS.open=false;persist(r);drawMap();hinfo()};
 }
 function renderNote(){const el=$('#note');if(!el)return;el.hidden=!S.note;if(S.note){el.innerHTML=`<span>${S.note}</span><button aria-label="Dismiss">✕</button>`;el.querySelector('button').onclick=()=>{S.note='';renderNote()}}}
@@ -1198,7 +1198,7 @@ function mapBase(h,k,BX,sat,mid){const G=geo(h);let o='';
      +(!mid?'':`<polyline points="${G.line.map(([x,y])=>x+','+(-y)).join(' ')}" fill="none" stroke="#fff" stroke-width="${1.2*k}" opacity=".35"/>`);
   return o}
 function drawMap(){
-  if(useG(H()))return drawMapG();
+  presetT(H());if(useG(H()))return drawMapG();
   const svg=$('#map');if(!svg)return;
   const h=H(),cw=svg.clientWidth||360,ch=svg.clientHeight||480;
   if(!drag||!VB)VB=S.zoomV||vbox(h,cw,ch);
@@ -1360,14 +1360,14 @@ function dockUI(){
 function bindDock(){
   const grab=(b,kind)=>{b.oncontextmenu=e=>e.preventDefault();b.onpointerdown=e=>{
     const h=H();if(drag||(useG(h)&&!(GM&&GM.ov&&GM.ov.getProjection())))return;
-    if(kind==='ball'&&!canBall(h)){e.preventDefault();S.note='Set your target first: drag it onto the map, or tap Auto lock.';renderNote();return}
+    if(kind==='ball'&&!canBall(h)){e.preventDefault();S.note=HP.lock===lockKey(h)?'Still working out the best target. Give it a moment, or drag your own onto the map.':'Set your target first: drag it onto the map, or tap Auto lock.';renderNote();return}
     const ti=activeT(h);if(kind==='t'&&ti==null)return;
     try{b.setPointerCapture(e.pointerId)}catch(_){}
     const lock=HP.lock;startDrag(e,kind==='t'?'t':String(h.shots.length),false);HP.lock=lock;
     drag.dock={kind,tgt:kind==='t'?h.shots[ti].tgt:null};renderNote()}};
   grab($('#dtgt'),'t');grab($('#dball'),'ball');
   $('#dauto').onclick=()=>{const h=H(),ti=activeT(h);if(ti==null)return;S.note='';
-    if(!h.cid||!COURSES[h.cid]){h.shots[ti].tgt=defT(h,ti);persist(R())}else HP.lock=lockKey(h);
+    if(!h.cid||!COURSES[h.cid]){h.shots[ti].tgt=defT(h,ti);persist(R())}else{HP.lock=lockKey(h);HP.pre=null;const t=h.shots[ti].tgt;if(t&&t.auto){delete t.auto;persist(R())}}
     drawMap();hinfo()};
 }
 function bindMap(){
@@ -1858,10 +1858,10 @@ function shotNote(h,i){
   const s=h.shots[i];
   if(s.lie==='green'){const b=s.brk&&s.brk.length?' · '+brkLabel(s.brk):'';return b+(s.miss?` · missed ${MISSN[s.miss].toLowerCase()}, left ${s.leave} ft`:noDir(s)?` · left ${s.leave} ft`:'')}
   const m=missOf(h,i);if(!m)return'';
-  const lr=Math.abs(m.right)<1?'':Math.round(Math.abs(m.right))+' yds '+(m.right>0?'right':'left');
-  if(m.long==null)return' · '+(lr?lr+' of target line':'on target line');
+  const T=s.tgt.auto?'Plan target':'target',lr=Math.abs(m.right)<1?'':Math.round(Math.abs(m.right))+' yds '+(m.right>0?'right':'left');
+  if(m.long==null)return' · '+(lr?lr+` of ${T} line`:`on ${T} line`);
   const ls=Math.abs(m.long)<1?'':Math.round(Math.abs(m.long))+' yds '+(m.long>0?'long':'short');
-  return' · '+([ls,lr].filter(Boolean).join(', ')||'on target')+(ls||lr?' of target':'');
+  return' · '+([ls,lr].filter(Boolean).join(', ')||`on ${T}`)+(ls||lr?` of ${T}`:'');
 }
 
 /* ---------- green zoom + putting ---------- */
@@ -1986,7 +1986,7 @@ function renderRail(noPane){
   if(s&&!isTee)tabs.push(['lie','Lie',s.lieD==='thick'&&s.lie==='rough'?'Thick':({fairway:'Fwy',rough:'Rgh',sand:'Sand',recovery:'Rec',tee:'Tee',green:'Grn'})[s.lie]]);if(s&&!isPutt&&!isTee){tabs.push(['circ','Shot',s.circ?({clear:'Clear',obstructed:'Obst',chipout:'Rec',recovery:'Rec',penalty:'Pen'})[s.circ]:'–'])}
   if(S.pane&&!tabs.some(t=>t[0]===S.pane))S.pane=null;
   el.innerHTML=tabs.map(([k,l,v])=>`<button data-p="${k}" class="${S.pane===k?'on':''}"><small>${l}</small><b>${v}</b></button>`).join('');
-  el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{S.pane=S.pane===b.dataset.p?null:b.dataset.p;if(S.pane&&HP.open){HP.open=false}renderRail();if(S.plan&&S.view==='hole')hpInfo(H())});
+  el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{S.pane=S.pane===b.dataset.p?null:b.dataset.p;if(S.pane&&HP.open){HP.open=false}if(S.pane&&S.note){S.note='';renderNote()}renderRail();if(S.plan&&S.view==='hole')hpInfo(H())});
   if(!noPane)renderPane();
 }
 function renderPane(){
@@ -2030,10 +2030,10 @@ function renderPane(){
   const wtxt=()=>{const w=windFor(r,r.cur||0),pn=el.querySelector('.pn'),wf=q('#wfrom');if(!w)return;
     if(pn)pn.textContent=windWords(windRel(h,w))+' · arrow shows where it blows';if(wf){wf.hidden=false;wf.textContent=windFrom(w.brg)}
     const sl=q('#wmph');if(sl){sl.value=w.mph;q('#wmphv').textContent=w.mph+' mph'}};
-  const wm=q('#wmph');if(wm){wm.oninput=()=>{q('#wmphv').textContent=wm.value+' mph'};wm.onchange=()=>{const w=windFor(r,r.cur||0)||{brg:holeBrg(h)};setWind(r,r.cur||0,w.brg,+wm.value);wtxt();persist(r);renderRail(true);if(S.plan){HP.key=null;drawMap()}}}
+  const wm=q('#wmph');if(wm){wm.oninput=()=>{q('#wmphv').textContent=wm.value+' mph'};wm.onchange=()=>{const w=windFor(r,r.cur||0)||{brg:holeBrg(h)};setWind(r,r.cur||0,w.brg,+wm.value);wtxt();persist(r);renderRail(true);if(S.plan||HP.lock){HP.key=null;drawMap()}}}
   const wc=q('#wc');if(wc){const set=e=>{const b=wc.getBoundingClientRect(),dx=e.clientX-(b.left+b.width/2),dy=e.clientY-(b.top+b.height/2);
       const up=screenUp(h),z=hasNorth(h)?up:0,ang=Math.round((Math.atan2(dx,-dy)*180/Math.PI+z)/5)*5-z,w=windFor(r,r.cur||0);setWind(r,r.cur||0,ang+up,w?w.mph:10);wc.querySelector('g').setAttribute('transform',`rotate(${ang})`);wtxt()};
-    wc.onpointerdown=e=>{e.preventDefault();wc.setPointerCapture(e.pointerId);set(e);wc.onpointermove=set;wc.onpointerup=wc.onpointercancel=()=>{wc.onpointermove=null;persist(r);renderRail(true);if(S.plan){HP.key=null;drawMap()}}}}
+    wc.onpointerdown=e=>{e.preventDefault();wc.setPointerCapture(e.pointerId);set(e);wc.onpointermove=set;wc.onpointerup=wc.onpointercancel=()=>{wc.onpointermove=null;persist(r);renderRail(true);if(S.plan||HP.lock){HP.key=null;drawMap()}}}}
 }
 
 /* ---------- dispersion testing ---------- */
@@ -2767,7 +2767,7 @@ function teeNorm(a,c){const T=teeLon(c),ref=Math.max(T.d,a.length>=4?median(a.ma
   const v=sdv(ok.map(s=>s.dist)),u=avg(ok.map(s=>s.dist));if(v>cap)ok.forEach(s=>{s.dist=u+(s.dist-u)*cap/v});
   return{ok,far,cap:{raw,to:Math.min(v,cap),mine:T.mine}}}
 function ocShots(rs,not){const sh=[],skip={},cap={};
-  rs.forEach(r=>r.holes.forEach(h=>h!==not&&h.shots.forEach((s,i)=>{const o=ocShot(r,h,i);if(!o)return;if(o.skip)skip[o.skip]=(skip[o.skip]||0)+1;else sh.push(o)})));
+  rs.forEach(r=>r.holes.forEach(h=>h!==not&&h.shots.forEach((s,i)=>{const o=ocShot(r,h,i);if(!o)return;if(o.skip)skip[o.skip]=(skip[o.skip]||0)+1;else{if(s.tgt&&s.tgt.auto)o.pre=1;sh.push(o)}})));
   const by={},bad=new Set();sh.filter(s=>s.type==='tee').forEach(s=>(by[s.club]=by[s.club]||[]).push(s));
   Object.entries(by).forEach(([c,a])=>{const t=teeNorm(a,c);if(t.cap)cap[c]=t.cap;if(t.far){skip.far=(skip.far||0)+t.far;a.forEach(s=>t.ok.includes(s)||bad.add(s))}});
   return{sh:sh.filter(s=>!bad.has(s)),skip,cap}}
@@ -2780,7 +2780,7 @@ function ocResults(){
   let o=`<div class="chips bins" id="ocr"><button data-or="all" class="${pick?'':'on'}">All rounds</button>${rounds.map(r=>`<button data-or="${esc(r.id)}" class="${pick===r?'on':''}">${esc(r.date)} · ${esc(r.id==='demo-dunes-72'?'Demo round':r.course||'Round')}</button>`).join('')}</div>
     <div class="tabs" id="ocv">${[['true','True SG'],['wedge','Wedges'],['app','Approach'],['tee','Driver']].map(([k,l])=>`<button data-ov="${k}" class="${V===k?'on':''}">${l}</button>`).join('')}</div>`;
   const sk=Object.entries(skip).map(([k,n])=>`${n} ${OCSKIP[k]}`).join(', ');
-  const foot=`<p class="note">Built from ${sh.length} full shot${sh.length===1?'':'s'} you logged, measured from the target you set. Put the target where you want the ball to finish, or use Auto lock, or the miss is measured from the wrong place.${sk?` Left out: ${sk}.`:''}</p>`,held=V==='tee'?Object.keys(cap).length:V==='true'&&cap.D,
+  const foot=`<p class="note">Built from ${sh.length} full shot${sh.length===1?'':'s'} you logged, measured from the target you set. Put the target where you want the ball to finish, or use Auto lock, or the miss is measured from the wrong place.${(n=>n?` ${n} used the Plan target just as it was set for you. If you aimed somewhere else, open that hole, tap the ball you hit and drag its target.`:'')(sh.filter(s=>s.pre).length)}${sk?` Left out: ${sk}.`:''}</p>`,held=V==='tee'?Object.keys(cap).length:V==='true'&&cap.D,
     capn=held?`<p class="note">Tee shot long/short spread is held to ${Object.values(cap)[0].mine?'your range test':'the tour player\'s spread'} +30%${cap.D?`: ±${cap.D.to.toFixed(0)} yds for driver, where your logged distances varied by ±${cap.D.raw.toFixed(0)}`:''}. Logged distances also pick up slope, conditions and entry mistakes. Left/right is as logged.</p>`:'';
   if(!sh.length)return o+'<p class="note">No full shots logged yet. Play a round and every tee shot, approach and wedge from 50 yards or more collects here by itself.</p>'+(sk?foot:'');
   if(V!=='true')return o+dtViews(V,sh,true)+capn+foot;
@@ -3863,13 +3863,28 @@ function pickClub(h,c){const r=HP.res,same=HP.club===c;HP.club=c;HP.picked=true;
   persist(R())}
 // auto lock: puts this shot's target on the best aim and keeps it there if the wind, club or lie changes; dragging the target releases it
 const lockKey=h=>R().id+':'+(R().cur||0)+':'+activeT(h);
+// The shot about to be played starts with Plan's target in place, by turning auto lock on for it. tgt.auto marks a target nobody has touched:
+// it follows the ball, wind, lie and club, and dragging it or tapping Auto lock makes it yours. tgt.c is the tee club that came with it.
+// Only the newest shot of a hole still being played is ever filled in, so shots already logged keep what they had.
+const noAim=h=>{const s=h.shots.at(-1);return[lockKey(h),s.x,s.y,s.lie,s.lieD,s.circ,h.pin.x,h.pin.y].join()};
+function presetT(h){const r=R(),n=h.shots.length-1,s=h.shots[n];if(drag||S.edit||S.pin||r.prep||h.holed)return;
+  if(s.tgt&&s.tgt.auto&&!aims(h,n)){s.tgt=null;persist(r)}
+  if(activeT(h)!==n||(s.tgt&&!s.tgt.auto))return;
+  if(!h.cid||!COURSES[h.cid]){const d=defT(h,n);if(!s.tgt||dist(s.tgt,d)>.05){s.tgt={...d,auto:1};persist(r)}return}
+  if(HP.none!==noAim(h)&&HP.lock!==lockKey(h)){HP.lock=lockKey(h);HP.pre=HP.lock}}
 function autoLock(h){
   const r=HP.res;if(!HP.lock||drag||!r||r.busy||r.ti!==activeT(h))return;const s=h.shots[r.ti];
-  if(!r.best){HP.lock=null;S.note='No clear chip-out found from here, so there is no best aim. Drag the target yourself.';dockUI();renderNote();return}
-  const c=r.tee?(S.plan&&r.clubs[HP.club])||(s.club&&r.clubs[s.club])||r.best:r.best;
+  const pre=HP.pre===HP.lock&&(!s.tgt||!!s.tgt.auto);
+  if(!r.best){HP.none=noAim(h);HP.lock=null;if(pre&&s.tgt){s.tgt=null;persist(R())}S.note='No clear chip-out found from here, so there is no best aim. Drag the target yourself.';dockUI();renderNote();return}
+  const c=r.tee?(S.plan&&r.clubs[HP.club])||(s.club&&!(pre&&s.tgt&&s.tgt.c===s.club)&&r.clubs[s.club])||r.best:r.best;
   if(keepClub(h)){persist(R());renderRail()}
   const f=hpFinOf(h,r,c);if(s.tgt&&dist(s.tgt,f)<=.5){s.tgt.pl=1;return}
-  s.tgt={...f,pl:1};persist(R());if(c.c&&c.c!==effClub(h,r.ti))S.note=`Best aim is with ${teeName(c.c)}, carry ${Math.round(dist(s,c))} yds.`;
+  if(pre){const mine=s.club&&!(s.tgt&&s.tgt.c===s.club),q={...f,pl:1,auto:1};
+    if(r.tee&&c.c&&!mine){if(c.c!==effClub(h,r.ti)&&!S.note)S.note=`Plan likes ${teeName(c.c)} here, carry ${Math.round(dist(s,c))} yds. Hitting something else? Change it under Club.`;
+      if(s.club||c.c!=='D')s.club=c.c;if(s.club)q.c=s.club}
+    s.tgt=q;persist(R())}
+  else{s.tgt={...f,pl:1};persist(R())}
+  if(!pre&&c.c&&c.c!==effClub(h,r.ti))S.note=`Best aim is with ${teeName(c.c)}, carry ${Math.round(dist(s,c))} yds.`;
   requestAnimationFrame(()=>{if(S.view==='hole'&&!drag){drawMap();hinfo()}})}
 function planSync(h){
   const hk=R().id+':'+(R().cur||0),sk=hk+':'+activeT(h);if(HP.shot!==sk){HP.shot=sk;HP.picked=false}
